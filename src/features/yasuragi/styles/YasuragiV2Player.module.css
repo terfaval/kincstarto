@@ -26,6 +26,7 @@
 .picture { width: 100%; height: min(52dvh, 430px); min-height: 185px; position: relative; display: flex; align-items: center; justify-content: center; }
 .picture img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .poseFigure figcaption { color: var(--faint); font-size: clamp(11px, 1vw, 14px); margin-top: 8px; }
+.poseOrder { position: absolute; top: 9px; left: 9px; z-index: 1; display: grid; place-items: center; min-width: 27px; height: 27px; padding-inline: 5px; border: 1px solid var(--line); border-radius: 50%; background: rgba(250, 247, 239, .9); color: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; }
 .missing { color: #993c34; font-size: 12px; }
 .poseInfo, .equipmentButton { position: absolute; display: grid; place-items: center; border: 1px solid var(--line); background: rgba(247, 244, 236, .93); color: var(--ink); border-radius: 50%; min-height: 44px; min-width: 44px; font-size: 15px; }
 .poseInfo { top: 8px; right: 8px; font-family: Georgia, serif; font-style: italic; }
@@ -35,15 +36,19 @@
 .equipmentPopover { position: absolute; bottom: 18px; left: 2%; z-index: 5; max-width: min(340px, 90%); padding: 20px; border: 1px solid var(--line); background: #fffbf3; box-shadow: 0 9px 28px rgba(35,31,28,.13); border-radius: 12px; font-size: 13px; line-height: 1.55; }
 .equipmentPopover > button { float: right; background: transparent; border: 0; min-width: 44px; min-height: 44px; padding: 3px 7px; }
 .equipmentPopover p { margin-bottom: 0; white-space: pre-line; }
+.equipmentPopover strong { display: block; margin-top: 7px; font-size: 16px; color: var(--ink); }
+.equipmentEyebrow { display: block; font-size: 10px; color: var(--brush); letter-spacing: .1em; font-weight: 700; }
 .tipChoices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .tipChoices button { border: 1px solid var(--line); border-radius: 8px; background: transparent; min-height: 44px; padding: 6px 8px; }
 .tipChoices button[aria-pressed="true"] { border-color: var(--brush); }
 .textStage { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 0; padding: 20px clamp(0px, 2vw, 36px); }
 .eyebrow { font-size: 11px; letter-spacing: .19em; color: var(--brush); font-weight: 650; }
 .textStage h2 { font-family: var(--font-display), Georgia, serif; font-size: clamp(23px, 2.7vw, 36px); font-weight: 500; line-height: 1.2; margin: 15px 0 20px; }
-.primaryText { white-space: pre-line; font-size: clamp(16px, 1.65vw, 20px); line-height: 1.75; max-width: 670px; min-height: 90px; margin: 0; }
+.primaryText { white-space: pre-line; font-size: clamp(16px, 1.65vw, 20px); line-height: 1.75; max-width: 670px; min-height: 90px; margin: 0; overflow-wrap: anywhere; }
+.activeCue { border-left: 2px solid var(--brush); padding-left: clamp(12px, 1.6vw, 20px); }
 .infoPanel { position: relative; width: 100%; max-height: 65dvh; overflow-y: auto; }
 .infoPanel h2 { margin: 14px 0; }
+.infoPauseNotice { margin: 0 52px 10px 0; color: var(--brush); font-size: 12px !important; line-height: 1.5 !important; font-weight: 600; }
 .infoPanel p, .infoPanel li { white-space: pre-line; font-size: 16px; line-height: 1.75; }
 .infoPanel ul { padding-left: 20px; }
 .infoPanel li { margin-bottom: 9px; }
@@ -61,10 +66,18 @@
 .miniControl input { accent-color: var(--brush); width: 18px; height: 18px; }
 .phase { text-align: right; }
 .backgroundNotice { max-width: 650px; align-self: center; text-align: center; margin: 0 15px 15px; font-size: 13px; color: #8b473c; }
-.decisionArtwork { font-size: clamp(110px, 20vw, 250px); font-weight: 200; color: rgba(147,91,78,.38); line-height: 1; }
+/* The actual option images, rather than a decorative symbol, anchor the decision view. */
+.decisionScene { grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); }
+.decisionChoiceStage { width: 100%; min-width: 0; align-self: center; }
+.decisionChoiceStage .optionGrid { margin-top: 15px; }
+.decisionScene .textStage { justify-content: center; }
+.decisionDefault { margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--faint); font-size: 13px; line-height: 1.6; }
+.decisionDefault strong { color: var(--ink); font-weight: 650; }
 .optionGrid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; width: 100%; margin-top: 22px; }
 .option { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; text-align: center; border: 1px solid var(--line); color: var(--ink); background: rgba(255,255,255,.33); border-radius: 13px; padding: 12px; min-width: 0; font-size: 13px; min-height: 100px; }
 .option img { display: block; object-fit: contain; width: 100%; height: clamp(75px, 10vw, 135px); }
+.decisionChoiceStage .option { min-height: 174px; padding: clamp(10px, 1.2vw, 18px); background: rgba(255,255,255,.27); font-size: 14px; line-height: 1.45; }
+.decisionChoiceStage .option:hover:not(:disabled), .decisionChoiceStage .option:focus-visible { border-color: var(--brush); background: rgba(166,94,79,.07); }
 .option.selected { border: 2px solid var(--brush); background: rgba(173,98,80,.08); }
 .noImage { font-size: 11px; }
 .prestart { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 35px clamp(16px, 5vw, 48px) 70px; }
@@ -76,9 +89,11 @@
 .primaryButton { min-height: 50px; border: 1px solid #8b4e41; background: #8b4e41; color: #fff8ef; border-radius: 27px; padding: 12px 28px; margin-top: 20px; }
 .hint { color: var(--faint); font-size: 12px; }
 .endScreen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px; }
-.enso { font-size: 130px; line-height: 1; font-family: Georgia, serif; color: rgba(137,82,68,.58); }
-.endScreen h1 { font-family: var(--font-display), Georgia, serif; font-weight: 450; font-size: clamp(30px, 5vw, 50px); }
-.endScreen p { color: var(--faint); font-size: 16px; line-height: 1.65; max-width: 550px; }
+.enso { font-size: clamp(98px, 17vw, 148px); line-height: 1; font-family: Georgia, serif; color: rgba(137,82,68,.48); transform: rotate(-16deg); }
+.endEyebrow { margin-top: 18px; color: var(--brush); font-size: 11px; letter-spacing: .18em; font-weight: 650; }
+.endScreen h1 { font-family: var(--font-display), Georgia, serif; font-weight: 450; font-size: clamp(30px, 5vw, 50px); margin: 16px 0 2px; }
+.endScreen p { color: var(--faint); font-size: 16px; line-height: 1.75; max-width: 440px; }
+.endScreen .primaryButton { margin-top: 28px; }
 .backdrop { position: fixed; inset: 0; z-index: 30; background: rgba(24, 20, 16, .54); display: grid; place-items: center; padding: 16px; }
 .dialog { width: min(100%, 470px); border-radius: 18px; background: #faf6ee; color: var(--ink); padding: 28px; box-shadow: 0 18px 65px rgba(0,0,0,.27); }
 .dialog h2 { font-size: 23px; margin: 0 0 8px; }
@@ -113,7 +128,7 @@
 
   .playerScene { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: 0; padding: 8px 16px 20px; gap: 4px; }
   .visualStage { min-height: 225px; }
-  .multiPose { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; }
+  .multiPose { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; align-content: center; row-gap: 14px; }
   .multiPose .poseFigure { width: 100%; }
   .multiPose .picture { height: min(26dvh, 230px); min-height: 145px; }
   .picture { height: min(43dvh, 340px); min-height: 185px; }
@@ -123,6 +138,11 @@
   .infoPanel { text-align: left; max-height: none; }
   .transition .picture { height: min(34dvh, 240px); }
   .transition .textStage { padding-top: 10px; }
+  .decisionScene .textStage { order: -1; padding-bottom: 8px; }
+  .decisionScene .visualStage { min-height: 0; align-items: flex-start; }
+  .decisionChoiceStage .optionGrid { margin-top: 8px; }
+  .decisionChoiceStage .eyebrow { display: none; }
+  .decisionScene .primaryText { min-height: 0; }
 }
 @media (max-width: 420px) {
   .topBar { padding: 10px 12px; }
@@ -142,6 +162,11 @@
   .phase { display: none; }
   .option { padding: 8px; }
   .option img { height: 80px; }
+  .decisionChoiceStage .option { min-height: 142px; }
+  .decisionScene .textStage { padding-bottom: 0; }
+  .decisionDefault { margin-top: 10px; padding-top: 9px; }
+  .multiPose .picture { height: min(24dvh, 195px); min-height: 116px; }
+  .poseOrder { top: 3px; left: 3px; }
 }
 /* Landscape phones need a horizontal practice layout when width permits, even under 780px. */
 @media (orientation: landscape) and (min-width: 650px) and (max-height: 520px) and (max-width: 930px) {
@@ -161,6 +186,10 @@
   .footerControls .finishButton { min-height: 44px; }
   .optionGrid { margin-top: 8px; }
   .option img { height: 65px; }
+  .decisionScene .textStage { order: 0; }
+  .decisionScene .visualStage { min-height: 0; }
+  .decisionChoiceStage .option { min-height: 130px; }
+  .decisionChoiceStage .option img { height: clamp(60px, 22dvh, 100px); }
   .infoPanel { max-height: 44dvh; }
   .transition .picture { height: clamp(90px, 30dvh, 150px); min-height: 0; }
   .transition .textStage { padding: 6px; }
