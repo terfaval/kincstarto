@@ -6,6 +6,7 @@ import type { V2Practice } from "../lib/practice-v2-types";
 import type { V2ValidationReport } from "../lib/practice-v2-validator";
 import { createV2Session, reduceV2Session, viewV2Session, type V2Session, type V2Event } from "../lib/practice-v2-runtime";
 import type { PracticeV2DraftSummary, SavedPracticeV2Draft } from "../lib/practice-v2-draft-store";
+import YasuragiV2ReviewPanel from "./YasuragiV2ReviewPanel";
 import styles from "../styles/YasuragiV2DraftAdmin.module.css";
 
 const API = "/api/admin/yasuragi/practices/v2";
@@ -162,6 +163,7 @@ export default function YasuragiV2DraftAdmin() {
         {cursor && <button type="button" disabled={listBusy} onClick={() => { void loadList(cursor); }}>További tervezetek</button>}
       </section>
     </div>
+    {opened && <YasuragiV2ReviewPanel key={opened.draftId} draft={opened} />}
     {activeScript && report?.ok && <section className={styles.player} aria-label="Y1c admin szimuláció">
       <div className={styles.row}><h2>{activeScript.title} · Admin próbalejátszás</h2><button type="button" onClick={beginPreview} disabled={!previewAllowed}>Új próba indítása</button></div>
       {!previewAllowed && <p className={styles.error}>A próba csak az elérhető útvonalak összes kötelező pózképének megléte esetén indulhat. Ez nem szakmai jóváhagyás.</p>}
