@@ -178,7 +178,12 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
         {cursor && <button type="button" disabled={listBusy} onClick={() => { void loadList(cursor); }}>További tervezetek</button>}
       </section>
     </div>
-    {opened && report?.ok && <section className={styles.player} id="yasuragi-active-draft" aria-label="V2 böngészős lejátszópróba">
+    {opened && <section className={styles.player} id="yasuragi-active-draft" aria-label="V2 vizuális szerkesztő">
+      <h2>Vizuális szerkesztő</h2>
+      <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/edit/${encodeURIComponent(opened.draftId)}`}>Hárompaneles szerkesztő megnyitása →</Link>
+      <p className={styles.hint}>Az eredeti privát tervezet változatlan marad; a szerkesztő új immutable verziót készít.</p>
+    </section>}
+    {opened && report?.ok && <section className={styles.player} aria-label="V2 böngészős lejátszópróba">
       <h2>Böngészős lejátszópróba</h2>
       <p className={styles.hint}>Valós időzítésű, teljes képernyős, kizárólag admin számára elérhető próba. Nem publikálás és nem ment gyakorlási előrehaladást.</p>
       {report.previewImagesAvailable ? <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/preview/${encodeURIComponent(opened.draftId)}`}>
