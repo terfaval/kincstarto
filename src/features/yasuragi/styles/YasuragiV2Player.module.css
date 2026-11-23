@@ -1,0 +1,168 @@
+.page {
+  --ink: #282a26;
+  --faint: #756e66;
+  --brush: #a65e4f;
+  --paper: #f6f2e9;
+  --line: rgba(57, 45, 33, .17);
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body), system-ui, sans-serif;
+  position: relative;
+}
+.page button, .page select { font: inherit; }
+.page button { cursor: pointer; }
+.page button:disabled { opacity: .45; cursor: not-allowed; }
+.page button:focus-visible, .page select:focus-visible, .page input:focus-visible { outline: 3px solid var(--brush); outline-offset: 3px; }
+.topBar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: max(18px, env(safe-area-inset-top)) clamp(16px, 4vw, 48px) 10px; }
+.exitButton { border: 0; background: transparent; color: var(--ink); min-height: 44px; padding: 8px 10px; font-size: 14px; }
+.rehearsal { font-size: 10px; color: var(--faint); letter-spacing: .14em; text-align: right; }
+.playerScene { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); min-height: min(610px, 70dvh); position: relative; gap: clamp(15px, 2vw, 30px); padding: clamp(8px, 2vw, 20px) clamp(16px, 5vw, 70px); align-items: stretch; }
+.visualStage { position: relative; display: flex; justify-content: center; align-items: center; min-width: 0; }
+.imageStrip { width: 100%; display: flex; align-items: center; justify-content: center; gap: clamp(7px, 1.3vw, 17px); min-width: 0; }
+.poseFigure { margin: 0; flex: 1 1 0; min-width: 0; max-width: 520px; text-align: center; }
+.picture { width: 100%; height: min(52dvh, 430px); min-height: 185px; position: relative; display: flex; align-items: center; justify-content: center; }
+.picture img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.poseFigure figcaption { color: var(--faint); font-size: clamp(11px, 1vw, 14px); margin-top: 8px; }
+.missing { color: #993c34; font-size: 12px; }
+.poseInfo, .equipmentButton { position: absolute; display: grid; place-items: center; border: 1px solid var(--line); background: rgba(247, 244, 236, .93); color: var(--ink); border-radius: 50%; min-height: 44px; min-width: 44px; font-size: 15px; }
+.poseInfo { top: 8px; right: 8px; font-family: Georgia, serif; font-style: italic; }
+.equipmentButton { bottom: 8px; left: 8px; font-size: 13px; }
+.variationLabel { font-size: 12px; color: var(--faint); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.variationLabel select { max-width: 200px; min-height: 44px; background: transparent; border: 1px solid var(--line); color: var(--ink); padding: 4px 6px; border-radius: 6px; }
+.equipmentPopover { position: absolute; bottom: 18px; left: 2%; z-index: 5; max-width: min(340px, 90%); padding: 20px; border: 1px solid var(--line); background: #fffbf3; box-shadow: 0 9px 28px rgba(35,31,28,.13); border-radius: 12px; font-size: 13px; line-height: 1.55; }
+.equipmentPopover > button { float: right; background: transparent; border: 0; min-width: 44px; min-height: 44px; padding: 3px 7px; }
+.equipmentPopover p { margin-bottom: 0; white-space: pre-line; }
+.tipChoices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.tipChoices button { border: 1px solid var(--line); border-radius: 8px; background: transparent; min-height: 44px; padding: 6px 8px; }
+.tipChoices button[aria-pressed="true"] { border-color: var(--brush); }
+.textStage { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 0; padding: 20px clamp(0px, 2vw, 36px); }
+.eyebrow { font-size: 11px; letter-spacing: .19em; color: var(--brush); font-weight: 650; }
+.textStage h2 { font-family: var(--font-display), Georgia, serif; font-size: clamp(23px, 2.7vw, 36px); font-weight: 500; line-height: 1.2; margin: 15px 0 20px; }
+.primaryText { white-space: pre-line; font-size: clamp(16px, 1.65vw, 20px); line-height: 1.75; max-width: 670px; min-height: 90px; margin: 0; }
+.infoPanel { position: relative; width: 100%; max-height: 65dvh; overflow-y: auto; }
+.infoPanel h2 { margin: 14px 0; }
+.infoPanel p, .infoPanel li { white-space: pre-line; font-size: 16px; line-height: 1.75; }
+.infoPanel ul { padding-left: 20px; }
+.infoPanel li { margin-bottom: 9px; }
+.tabRow { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; width: 100%; padding-right: 48px; }
+.tabRow button { background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--faint); padding: 10px 8px; min-height: 44px; font-size: 13px; }
+.tabRow button[aria-selected="true"] { border-bottom-color: var(--brush); color: var(--ink); }
+.infoPanel .closeInfo { position: absolute; right: 0; top: 0; min-width: 44px; min-height: 44px; background: transparent; border: 0; font-size: 17px; color: var(--ink); }
+.footerControls .finishButton { min-height: 48px; min-width: 118px; padding: 11px 20px; background: var(--brush); color: #fff9f2; border-color: var(--brush); border-radius: 26px; font-size: 16px; font-weight: 650; box-shadow: 0 4px 14px rgba(65, 40, 34, .13); }
+.finishButton span { margin-left: 8px; }
+.footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px; margin: 0 clamp(16px, 5vw, 70px) max(20px, env(safe-area-inset-bottom)); padding: 15px 3px; border-top: 1px solid var(--line); font-size: 12px; color: var(--faint); }
+.time { font-variant-numeric: tabular-nums; font-size: 14px; }
+.footerControls { display: flex; align-items: center; gap: clamp(12px, 3vw, 30px); }
+.footerControls button { background: transparent; border: 1px solid var(--line); border-radius: 24px; min-height: 44px; min-width: 110px; color: var(--ink); padding: 8px 16px; }
+.miniControl { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.miniControl input { accent-color: var(--brush); width: 18px; height: 18px; }
+.phase { text-align: right; }
+.backgroundNotice { max-width: 650px; align-self: center; text-align: center; margin: 0 15px 15px; font-size: 13px; color: #8b473c; }
+.decisionArtwork { font-size: clamp(110px, 20vw, 250px); font-weight: 200; color: rgba(147,91,78,.38); line-height: 1; }
+.optionGrid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; width: 100%; margin-top: 22px; }
+.option { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; text-align: center; border: 1px solid var(--line); color: var(--ink); background: rgba(255,255,255,.33); border-radius: 13px; padding: 12px; min-width: 0; font-size: 13px; min-height: 100px; }
+.option img { display: block; object-fit: contain; width: 100%; height: clamp(75px, 10vw, 135px); }
+.option.selected { border: 2px solid var(--brush); background: rgba(173,98,80,.08); }
+.noImage { font-size: 11px; }
+.prestart { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 35px clamp(16px, 5vw, 48px) 70px; }
+.intro { max-width: 640px; }
+.intro h1 { font-family: var(--font-display), Georgia, serif; font-weight: 450; font-size: clamp(30px, 5vw, 48px); }
+.intro p { color: var(--faint); line-height: 1.7; }
+.prestartChoices { width: min(100%, 730px); margin: 20px auto 25px; }
+.prestartChoices h2 { font-size: clamp(17px, 2vw, 23px); font-weight: 500; }
+.primaryButton { min-height: 50px; border: 1px solid #8b4e41; background: #8b4e41; color: #fff8ef; border-radius: 27px; padding: 12px 28px; margin-top: 20px; }
+.hint { color: var(--faint); font-size: 12px; }
+.endScreen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px; }
+.enso { font-size: 130px; line-height: 1; font-family: Georgia, serif; color: rgba(137,82,68,.58); }
+.endScreen h1 { font-family: var(--font-display), Georgia, serif; font-weight: 450; font-size: clamp(30px, 5vw, 50px); }
+.endScreen p { color: var(--faint); font-size: 16px; line-height: 1.65; max-width: 550px; }
+.backdrop { position: fixed; inset: 0; z-index: 30; background: rgba(24, 20, 16, .54); display: grid; place-items: center; padding: 16px; }
+.dialog { width: min(100%, 470px); border-radius: 18px; background: #faf6ee; color: var(--ink); padding: 28px; box-shadow: 0 18px 65px rgba(0,0,0,.27); }
+.dialog h2 { font-size: 23px; margin: 0 0 8px; }
+.dialog p { font-size: 15px; line-height: 1.6; }
+.dialogActions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.dialogActions button { min-height: 44px; border: 1px solid var(--line); background: transparent; border-radius: 22px; padding: 9px 16px; }
+.dialogActions .danger { background: #8b4e41; color: white; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+.transition { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.15fr) minmax(0, .7fr); }
+.transition .picture { height: min(35dvh, 270px); min-height: 140px; }
+.transition .textStage { align-items: center; text-align: center; padding-top: 0; }
+.transition .primaryText { max-width: 850px; min-height: 0; }
+
+/* UX03: development-only comparison of two Kesz placements.
+   In the central variant, the control owns a grid track rather than covering the pictures or teaching text. */
+.sceneCenterFinish:not(.transition) { grid-template-columns: minmax(0, 55fr) clamp(112px, 11vw, 150px) minmax(0, 45fr); gap: clamp(5px, 1vw, 16px); }
+.sceneCenterFinish:not(.transition) .visualStage { grid-column: 1; }
+.sceneCenterFinish:not(.transition) .textStage { grid-column: 3; padding-inline: 4px; }
+.centerFinishButton { grid-column: 2; grid-row: 1; align-self: center; justify-self: center; display: grid; place-items: center; width: clamp(108px, 10vw, 142px); height: clamp(108px, 10vw, 142px); border-radius: 50%; border: 2px solid #8b4e41; background: #8b4e41; color: #fff8ef; font-size: clamp(18px, 2vw, 23px); font-weight: 650; box-shadow: 0 6px 22px rgba(65, 40, 34, .15); z-index: 2; }
+.transition.sceneCenterFinish { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; gap: 10px; }
+.transition.sceneCenterFinish .visualStage { grid-column: 1; grid-row: 1; }
+.transition.sceneCenterFinish .centerFinishButton { grid-column: 1; grid-row: 2; width: 104px; height: 104px; }
+.transition.sceneCenterFinish .textStage { grid-column: 1; grid-row: 3; }
+.layoutStudy { flex: 1 1 100%; display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 7px; font-size: 11px; border-top: 1px dashed var(--line); padding-top: 9px; }
+.layoutStudy button { min-height: 44px; min-width: 90px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 22px; background: transparent; color: var(--ink); }
+.layoutStudy button[aria-pressed="true"] { background: rgba(166,94,79,.12); border-color: var(--brush); }
+@media (max-width: 780px) {
+  .sceneCenterFinish:not(.transition) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; gap: 10px; }
+  .sceneCenterFinish:not(.transition) .visualStage { grid-column: 1; grid-row: 1; }
+  .sceneCenterFinish:not(.transition) .centerFinishButton { grid-column: 1; grid-row: 2; width: 104px; height: 104px; }
+  .sceneCenterFinish:not(.transition) .textStage { grid-column: 1; grid-row: 3; }
+
+  .playerScene { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: 0; padding: 8px 16px 20px; gap: 4px; }
+  .visualStage { min-height: 225px; }
+  .multiPose { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; }
+  .multiPose .poseFigure { width: 100%; }
+  .multiPose .picture { height: min(26dvh, 230px); min-height: 145px; }
+  .picture { height: min(43dvh, 340px); min-height: 185px; }
+  .textStage { padding: 18px 10px 22px; justify-content: flex-start; align-items: center; text-align: center; }
+  .textStage h2 { margin: 12px 0; }
+  .primaryText { min-height: 0; }
+  .infoPanel { text-align: left; max-height: none; }
+  .transition .picture { height: min(34dvh, 240px); }
+  .transition .textStage { padding-top: 10px; }
+}
+@media (max-width: 420px) {
+  .topBar { padding: 10px 12px; }
+  .rehearsal { font-size: 9px; letter-spacing: .07em; max-width: 175px; }
+  .imageStrip { gap: 3px; }
+  .picture { height: min(39dvh, 250px); min-height: 135px; }
+  .poseInfo, .equipmentButton { min-width: 44px; min-height: 44px; }
+  .poseFigure figcaption { font-size: 11px; }
+  .textStage { padding: 12px 8px 20px; }
+  .primaryText { font-size: 16px; line-height: 1.65; }
+  .footer { gap: 8px; position: sticky; bottom: 0; z-index: 6; background: var(--paper); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .footerControls { flex: 1 1 100%; justify-content: space-between; flex-wrap: wrap; }
+  .footerControls .finishButton { order: -1; flex: 1 1 100%; width: 100%; min-height: 52px; }
+  .footer { margin-inline: 12px; }
+  .footerControls { gap: 10px; }
+  .footerControls button { min-width: 96px; }
+  .phase { display: none; }
+  .option { padding: 8px; }
+  .option img { height: 80px; }
+}
+/* Landscape phones need a horizontal practice layout when width permits, even under 780px. */
+@media (orientation: landscape) and (min-width: 650px) and (max-height: 520px) and (max-width: 930px) {
+  .topBar { padding: max(6px, env(safe-area-inset-top)) 12px 4px; }
+  .rehearsal { font-size: 9px; }
+  .playerScene:not(.transition) { grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); grid-template-rows: minmax(0, 1fr); gap: 10px; padding: 5px 14px 8px; min-height: 0; }
+  .playerScene:not(.transition) .visualStage { grid-column: 1; grid-row: 1; min-height: 0; }
+  .playerScene:not(.transition) .textStage { grid-column: 2; grid-row: 1; padding: 4px 2px; text-align: left; align-items: flex-start; justify-content: center; }
+  .playerScene:not(.transition) .textStage h2 { font-size: 22px; margin: 6px 0; }
+  .playerScene:not(.transition) .primaryText { font-size: 15px; line-height: 1.5; }
+  .playerScene:not(.transition) .picture { height: clamp(98px, 36dvh, 185px); min-height: 0; }
+  .playerScene:not(.transition) .multiPose .picture { height: clamp(90px, 30dvh, 155px); min-height: 0; }
+  .playerScene:not(.transition).sceneCenterFinish { grid-template-columns: minmax(0,55fr) 82px minmax(0,45fr); gap: 5px; }
+  .playerScene:not(.transition).sceneCenterFinish .centerFinishButton { grid-column: 2; grid-row: 1; width: 76px; height: 76px; font-size: 15px; }
+  .playerScene:not(.transition).sceneCenterFinish .textStage { grid-column: 3; }
+  .footer { margin: 0 14px max(6px, env(safe-area-inset-bottom)); padding: 6px 0; }
+  .footerControls .finishButton { min-height: 44px; }
+  .optionGrid { margin-top: 8px; }
+  .option img { height: 65px; }
+  .infoPanel { max-height: 44dvh; }
+  .transition .picture { height: clamp(90px, 30dvh, 150px); min-height: 0; }
+  .transition .textStage { padding: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .page * { animation: none !important; transition: none !important; } }
