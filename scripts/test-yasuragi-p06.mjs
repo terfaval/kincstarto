@@ -11,6 +11,7 @@ import {
   assertPublicationTransition, PublicationConflict,
 } from '../src/features/yasuragi/lib/practice-release-core.ts';
 import { publicPoseImageUrl, preparePublicPosePreviews } from '../src/features/yasuragi/lib/practice-public-image.ts';
+import { assertYasuragiPublicationBlobIsolation } from '../src/features/yasuragi/lib/practice-blob-isolation.ts';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const source = async (path) => readFile(resolve(root, path), 'utf8');
@@ -98,7 +99,7 @@ test('P06: public player hides admin test tools and starts paused',async()=>{
 test('P06: dedicated private publication store and write CAS in local and Blob', async()=>{
   const store = await source('src/features/yasuragi/lib/practice-release-store.ts');
   assert.match(store,/YASURAGI_PUBLICATION_BLOB_TOKEN/);
-  assert.match(store,/YASURAGI_PRIVATE_BLOB_TOKEN/);
+  assert.match(store,/assertYasuragiPublicationBlobIsolation\(token\)/);
   assert.match(store,/ifMatch: current\.etag/);
   assert.match(store,/allowOverwrite: false/);
   assert.match(store,/\.lock`/);
@@ -108,8 +109,13 @@ test('P06: dedicated private publication store and write CAS in local and Blob',
 });
 test('P06: homepage links to the catalogue, not directly to a player',async()=>{
   const home = await source('src/app/page.tsx');
-  assert.match(home,/key: "yasuragi"[\s\S]{0,500}href: "\/yasuragi"/);
-  assert.doesNotMatch(home,/href: "\/admin\/yasuragi"/);
+  const menu = await source('src/app/KincstartoMenu.tsx');
+  assert.match(home,/import KincstartoMenu from ["']\.\/KincstartoMenu["']/);
+  const publicRooms = menu.split('const adminRoomHrefs:')[0];
+  const yasuragiRoom = publicRooms.match(/\{\s*key: "yasuragi",[\s\S]*?\n  \},/)?.[0];
+  assert.ok(yasuragiRoom, 'Yasuragi public room must be defined');
+  assert.match(yasuragiRoom,/href: "\/yasuragi"/);
+  assert.doesNotMatch(yasuragiRoom,/href: "\/admin\/yasuragi"/);
 });
 
 
@@ -134,6 +140,7 @@ test('P06: local publish -> catalogue -> revoke -> no direct playback -> re-publ
     process.chdir(directory);
     const mod = {exports:{}};
     const localRequire = (name) => name === 'server-only' ? {} : name === '@vercel/blob' ? stub :
+      name === './practice-blob-isolation' ? { assertYasuragiPublicationBlobIsolation } :
       name === './practice-release-core' ? {HEAD_FORMAT, RELEASE_FORMAT, RELEASE_ID, PUBLICATION_ID,
         digestRelease, validHead, validRelease, publicSummary, publishedRelease, assertPublicationTransition, PublicationConflict} : require(name);
     new Function('require','module','exports',compiled)(localRequire,mod,mod.exports);
@@ -201,6 +208,7 @@ test('P06: simulated private Blob CAS publishes only one concurrent head, then r
     process.env.YASURAGI_PUBLICATION_BLOB_TOKEN = 'p06-test-token';
     const mod = {exports:{}};
     const localRequire = name => name==='server-only'?{}:name==='@vercel/blob'?blob:
+      name==='./practice-blob-isolation'?{assertYasuragiPublicationBlobIsolation}:
       name==='./practice-release-core'?{HEAD_FORMAT, RELEASE_FORMAT, RELEASE_ID, PUBLICATION_ID,
         digestRelease, validHead, validRelease, publicSummary, publishedRelease, assertPublicationTransition, PublicationConflict}:require(name);
     new Function('require','module','exports',compiled)(localRequire,mod,mod.exports);

@@ -4,6 +4,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { get, list, put } from "@vercel/blob";
 import type { PracticeScript } from "./practice-types";
+import { assertYasuragiPrivateBlobIsolation } from "./practice-blob-isolation";
 import type { AuthoringProject } from "./practice-authoring";
 import { HISTORY_PAGE_SIZE, blobHistoryCursor, localHistoryCursor, localHistoryPage, nextBlobHistoryCursor, type HistoryPage } from "./practice-history";
 
@@ -37,9 +38,7 @@ function privateToken() {
     if (process.env.NODE_ENV === "production") throw new Error("YASURAGI_PRIVATE_BLOB_READ_WRITE_TOKEN hiányzik. Éles tervezetmentés leállítva.");
     return null;
   }
-  if (token === process.env.BLOB_READ_WRITE_TOKEN || token === process.env.SHIORI_PRIVATE_BLOB_TOKEN) {
-    throw new Error("A Yasuragi privát Blob tokenje nem lehet azonos másik tároló tokenjével.");
-  }
+  assertYasuragiPrivateBlobIsolation(token);
   return token;
 }
 

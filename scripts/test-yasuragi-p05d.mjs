@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { allowedOptions, chosenOption, validatePrototypeScript } from '../src/features/yasuragi/lib/practice-engine.ts';
 import { HISTORY_PAGE_SIZE, blobHistoryCursor, localHistoryCursor, localHistoryPage, nextBlobHistoryCursor, HistoryCursorError } from '../src/features/yasuragi/lib/practice-history.ts';
+import { assertYasuragiPrivateBlobIsolation } from '../src/features/yasuragi/lib/practice-blob-isolation.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const require = createRequire(import.meta.url);
@@ -20,7 +21,7 @@ function serverModule(path, blob) {
   const exports = {};
   const module = { exports };
   const localRequire = (name) => name === 'server-only' ? {} : name === '@vercel/blob' ? blob : name === './practice-history'
-    ? { HISTORY_PAGE_SIZE, blobHistoryCursor, localHistoryCursor, localHistoryPage, nextBlobHistoryCursor } : name === './practice-publication' ? { YASURAGI_REVIEW_FORMAT: 'yasuragi.practice-review.v1' } : require(name);
+    ? { HISTORY_PAGE_SIZE, blobHistoryCursor, localHistoryCursor, localHistoryPage, nextBlobHistoryCursor } : name === './practice-publication' ? { YASURAGI_REVIEW_FORMAT: 'yasuragi.practice-review.v1' } : name === './practice-blob-isolation' ? { assertYasuragiPrivateBlobIsolation } : require(name);
   new Function('require', 'module', 'exports', compiled)(localRequire, module, exports);
   return module.exports;
 }
@@ -174,5 +175,11 @@ test('P05d: admin endpoints and pages enforce private access; no public draft ca
   const authoring = await readFile(join(root,'src/features/yasuragi/lib/practice-authoring.ts'),'utf8');
   assert.match(authoring, /validatePrototypeScript\(script, livePoses\)/);
   const home = await readFile(join(root,'src/app/page.tsx'),'utf8');
-  assert.match(home, /key: "yasuragi"[\s\S]*?href: null/);
+  const menu = await readFile(join(root,'src/app/KincstartoMenu.tsx'),'utf8');
+  assert.match(home, /import KincstartoMenu from ["']\.\/KincstartoMenu["']/);
+  const publicRooms = menu.split('const adminRoomHrefs:')[0];
+  const yasuragiRoom = publicRooms.match(/\{\s*key: "yasuragi",[\s\S]*?\n  \},/)?.[0];
+  assert.ok(yasuragiRoom, 'Yasuragi public room must be defined');
+  assert.match(yasuragiRoom, /href: "\/yasuragi"/);
+  assert.doesNotMatch(yasuragiRoom, /href: null/);
 });

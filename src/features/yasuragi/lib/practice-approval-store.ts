@@ -4,6 +4,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { get, list, put } from "@vercel/blob";
 import { YASURAGI_REVIEW_FORMAT, type EditorialAttestations } from "./practice-publication";
+import { assertYasuragiPrivateBlobIsolation } from "./practice-blob-isolation";
 import { HISTORY_PAGE_SIZE, blobHistoryCursor, localHistoryCursor, localHistoryPage, nextBlobHistoryCursor, type HistoryPage } from "./practice-history";
 
 const PREFIX = "yasuragi/practice-reviews/";
@@ -31,7 +32,7 @@ function token() {
     if (process.env.NODE_ENV === "production") throw new Error("A privát Yasuragi tároló nincs konfigurálva.");
     return null;
   }
-  if (value === process.env.BLOB_READ_WRITE_TOKEN || value === process.env.SHIORI_PRIVATE_BLOB_TOKEN) throw new Error("A privát Yasuragi token nem osztható meg másik tárolóval.");
+  assertYasuragiPrivateBlobIsolation(value);
   return value;
 }
 function path(draftId: string, receiptId: string) { return `${PREFIX}${safeDraft(draftId)}/${receiptId}`; }

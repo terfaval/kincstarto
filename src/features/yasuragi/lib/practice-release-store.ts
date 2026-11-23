@@ -9,6 +9,7 @@ import {
   type PublicationHead, type PublicRelease, type PublicPracticeSummary,
 } from "./practice-release-core";
 import type { PosePreview, PracticeScript } from "./practice-types";
+import { assertYasuragiPublicationBlobIsolation } from "./practice-blob-isolation";
 
 const HEADS = "yasuragi/publication-heads/";
 const RELEASES = "yasuragi/publication-releases/";
@@ -24,8 +25,7 @@ function storageToken(): string | null {
     if (process.env.NODE_ENV === "production") throw new Error("A Yasuragi kiadástárolója nincs konfigurálva.");
     return null;
   }
-  if ([process.env.YASURAGI_PRIVATE_BLOB_TOKEN, process.env.BLOB_READ_WRITE_TOKEN, process.env.SHIORI_PRIVATE_BLOB_TOKEN]
-      .filter(Boolean).includes(token)) throw new Error("A kiadástároló kizárólagos, privát Blob-tokent igényel.");
+  assertYasuragiPublicationBlobIsolation(token);
   return token;
 }
 const headPath = (id: string) => `${HEADS}${id}.json`;
