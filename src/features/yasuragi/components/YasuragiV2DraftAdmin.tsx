@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import type { V2Practice } from "../lib/practice-v2-types";
 import type { V2ValidationReport } from "../lib/practice-v2-validator";
 import { createV2Session, reduceV2Session, viewV2Session, type V2Session, type V2Event } from "../lib/practice-v2-runtime";
 import type { PracticeV2DraftSummary, SavedPracticeV2Draft } from "../lib/practice-v2-draft-store";
 import YasuragiV2ReviewPanel from "./YasuragiV2ReviewPanel";
+import YasuragiWorkshopNav from "./YasuragiWorkshopNav";
 import styles from "../styles/YasuragiV2DraftAdmin.module.css";
 
 const API = "/api/admin/yasuragi/practices/v2";
@@ -26,7 +27,8 @@ type ApiResult = {
 const minutes = (seconds: number) => `${(seconds / 60).toFixed(1).replace(".", ",")} perc`;
 
 /** Y1c: draft-only technical preview, NOT the public timer/player. */
-export default function YasuragiV2DraftAdmin() {
+export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initialDraftId?: string | null }) {
+  const initialRouteOpened = useRef(false);
   const [source, setSource] = useState<unknown>(null);
   const [fileName, setFileName] = useState("");
   const [report, setReport] = useState<V2ValidationReport | null>(null);
@@ -95,6 +97,19 @@ export default function YasuragiV2DraftAdmin() {
     finally { setBusy(false); }
   }
 
+  useEffect(() => {
+    if (!initialDraftId || initialRouteOpened.current) return;
+    initialRouteOpened.current = true;
+    void openDraft(initialDraftId);
+    // The deep link is initial navigation only; the user controls subsequent selection.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialDraftId]);
+  useEffect(() => {
+    if (initialDraftId && opened?.draftId === initialDraftId) {
+      document.getElementById("yasuragi-active-draft")?.scrollIntoView({ behavior: "auto", block: "start" });
+    }
+  }, [initialDraftId, opened?.draftId]);
+
   const activeScript = opened?.script ?? (source && report?.ok ? source as V2Practice : null);
   const previewAllowed = Boolean(activeScript && report?.ok && report.previewImagesAvailable === true);
   const view = session && activeScript ? viewV2Session(activeScript, session) : null;
@@ -124,11 +139,11 @@ export default function YasuragiV2DraftAdmin() {
   }
 
   return <main className={styles.page}>
-    <nav className={styles.nav}><Link href="/admin/yasuragi/practices">← V1 szerkesztő</Link><Link href="/admin">Admin főmenü</Link></nav>
+    <YasuragiWorkshopNav format="v2" />
     <header className={styles.header}>
-      <span className={styles.eyebrow}>YASURAGI · Y1c · PRIVÁT V2</span>
-      <h1>V2 gyakorlástervezetek</h1>
-      <p>Új <code>yasuragi.practice.v2</code> tervezetek ellenőrzése, változatlan mentése és kézi lejátszószimulációja. A V1 projektek, a jóváhagyás és a nyilvános kiadások ettől teljesen elkülönülnek.</p>
+      <span className={styles.eyebrow}>YASURAGI · MŰHELY · V2</span>
+      <h1>Saját ritmusú gyakorlástervezetek</h1>
+      <p>A v2 gyakorlások ugyanannak a Yasuragi Műhelynek a részei. Itt még külön, védett tervezettárban dolgozunk: a korábbi v1 projektek változatlanok, a v2 publikálás jelenleg nem támogatott.</p>
     </header>
     <div className={styles.grid}>
       <section className={styles.panel}>
@@ -163,6 +178,13 @@ export default function YasuragiV2DraftAdmin() {
         {cursor && <button type="button" disabled={listBusy} onClick={() => { void loadList(cursor); }}>További tervezetek</button>}
       </section>
     </div>
+    {opened && report?.ok && <section className={styles.player} id="yasuragi-active-draft" aria-label="V2 böngészős lejátszópróba">
+      <h2>Böngészős lejátszópróba</h2>
+      <p className={styles.hint}>Valós időzítésű, teljes képernyős, kizárólag admin számára elérhető próba. Nem publikálás és nem ment gyakorlási előrehaladást.</p>
+      {report.previewImagesAvailable ? <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/preview/${encodeURIComponent(opened.draftId)}`}>
+        Privát lejátszó megnyitása →
+      </Link> : <p className={styles.error}>A lejátszópróba a hiányzó pózképek miatt nem indítható.</p>}
+    </section>}
     {opened && <YasuragiV2ReviewPanel key={opened.draftId} draft={opened} />}
     {activeScript && report?.ok && <section className={styles.player} aria-label="Y1c admin szimuláció">
       <div className={styles.row}><h2>{activeScript.title} · Admin próbalejátszás</h2><button type="button" onClick={beginPreview} disabled={!previewAllowed}>Új próba indítása</button></div>

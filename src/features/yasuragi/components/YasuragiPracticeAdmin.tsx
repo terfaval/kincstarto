@@ -9,6 +9,7 @@ import type { PublicationGate, EditorialAttestations } from "../lib/practice-pub
 import type { PracticeReviewReceipt } from "../lib/practice-approval-store";
 import type { PracticeDraftSummary, SavedPracticeDraft } from "../lib/practice-draft-store";
 import { createWorkflowReport, planPracticeWorkflow } from "../lib/practice-workflow";
+import YasuragiWorkshopNav from "./YasuragiWorkshopNav";
 import styles from "../styles/YasuragiPracticeAdmin.module.css";
 
 const ENDPOINT = "/api/admin/yasuragi/practices";
@@ -30,7 +31,8 @@ type ApiResponse = {
   hasMore?: boolean;
 };
 
-export default function YasuragiPracticeAdmin() {
+export default function YasuragiPracticeAdmin({ initialDraftId = null }: { initialDraftId?: string | null }) {
+  const initialRouteOpened = useRef(false);
   const activeDraftIdRef = useRef<string | null>(null);
   const [source, setSource] = useState<unknown>(null);
   const [fileName, setFileName] = useState("");
@@ -208,6 +210,20 @@ export default function YasuragiPracticeAdmin() {
     } catch (cause) { if (activeDraftIdRef.current === draftId) setError(cause instanceof Error ? cause.message : "Nem sikerült megnyitni a tervezetet."); }
   }
 
+  // A shared Műhely-listából érkező link közvetlenül a megfelelő immutable tervezetet nyitja.
+  useEffect(() => {
+    if (!initialDraftId || initialRouteOpened.current) return;
+    initialRouteOpened.current = true;
+    void openDraft(initialDraftId);
+    // Only the initial route target is opened; later edits remain explicit actions.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialDraftId]);
+  useEffect(() => {
+    if (initialDraftId && openedDraft?.draftId === initialDraftId) {
+      document.getElementById("yasuragi-active-draft")?.scrollIntoView({ behavior: "auto", block: "start" });
+    }
+  }, [initialDraftId, openedDraft?.draftId]);
+
   async function createPoseDraft(proposal: PoseProposal) {
     if (!openedDraft || writingPose) return;
     const confirmed = window.confirm(`Új, jóváhagyatlan ászanarekord felvétele az élő könyvtárba: ${proposal.record.name_hu} (${proposal.poseId})? A meglévő rekordokhoz nem nyúlunk.`);
@@ -277,10 +293,10 @@ export default function YasuragiPracticeAdmin() {
   const workflowPlan = planPracticeWorkflow({ gate: approval?.gate ?? null, receiptCurrent: approval?.receiptCurrent === true, publication });
 
   return <main className={styles.page}>
-    <nav className={styles.nav}><Link href="/admin">← Admin főmenü</Link><Link href="/admin/yasuragi?fixture=1">P01 lejátszópróba (helyi)</Link><Link href="/admin/yasuragi/practices/v2">V2 tervezetpróba (Y1c)</Link><Link href="/admin/yogis-choice">Ászanatár</Link></nav>
+    <YasuragiWorkshopNav format="v1" />
     <header className={styles.header}>
-      <p className={styles.eyebrow}>YASURAGI · ADMIN P04</p>
-      <h1>Egységes gyakorlástervezés</h1>
+      <p className={styles.eyebrow}>YASURAGI · MŰHELY · V1</p>
+      <h1>Korábbi gyakorlástervezetek</h1>
       <p>Egy projektben kezelheted a teljes gyakorlásscriptet és a hozzá hiányzó ászana-adatlapok, illusztrációk feladatait. Importáláskor csak privát tervezet keletkezik: a könyvtár és a nyilvános lejátszó változatlan.</p>
       <p><a className={styles.kitLink} href="/api/admin/yasuragi/authoring-kit">Aktuális Yasuragi Authoring Kit letöltése (JSON) ↓</a></p>
     </header>
@@ -322,7 +338,7 @@ export default function YasuragiPracticeAdmin() {
         </article>)}</div>
         <p className={styles.reminder}>A privát tervezetek időrendben, a régebbiektől az újabbak felé jelennek meg.</p>
         {nextCursor && <button type="button" className={styles.secondaryButton} disabled={loadingMore} onClick={() => void loadMoreDrafts()}>{loadingMore ? "Betöltés…" : "További, újabb tervezetek betöltése"}</button>}
-        {openedDraft && <div className={styles.projectDetail}>
+        {openedDraft && <div className={styles.projectDetail} id="yasuragi-active-draft">
           <h3><BookOpen size={18} aria-hidden="true"/> {openedDraft.authoring?.projectId ?? openedDraft.script.practiceId}</h3>
           <p>Mentett verzió: <code>{openedDraft.draftId}</code> · csak olvasható, változatlan tervezet</p>
           <div className={styles.workflowSummary}>
