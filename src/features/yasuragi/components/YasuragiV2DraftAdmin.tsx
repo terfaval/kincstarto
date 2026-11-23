@@ -1,0 +1,203 @@
+"use client";
+
+import { useCallback, useEffect, useState, type ChangeEvent } from "react";
+import Link from "next/link";
+import type { V2Practice } from "../lib/practice-v2-types";
+import type { V2ValidationReport } from "../lib/practice-v2-validator";
+import { createV2Session, reduceV2Session, viewV2Session, type V2Session, type V2Event } from "../lib/practice-v2-runtime";
+import type { PracticeV2DraftSummary, SavedPracticeV2Draft } from "../lib/practice-v2-draft-store";
+import styles from "../styles/YasuragiV2DraftAdmin.module.css";
+
+const API = "/api/admin/yasuragi/practices/v2";
+const MAX_FILE_BYTES = 500_000;
+type PosePhoto = { id: string; name: string; imageUrl: string | null };
+type ApiResult = {
+  ok?: boolean;
+  error?: string;
+  report?: V2ValidationReport;
+  poses?: Record<string, PosePhoto>;
+  draft?: SavedPracticeV2Draft;
+  draftId?: string;
+  items?: PracticeV2DraftSummary[];
+  nextCursor?: string | null;
+  publication?: "not_supported";
+};
+const minutes = (seconds: number) => `${(seconds / 60).toFixed(1).replace(".", ",")} perc`;
+
+/** Y1c: draft-only technical preview, NOT the public timer/player. */
+export default function YasuragiV2DraftAdmin() {
+  const [source, setSource] = useState<unknown>(null);
+  const [fileName, setFileName] = useState("");
+  const [report, setReport] = useState<V2ValidationReport | null>(null);
+  const [poses, setPoses] = useState<Record<string, PosePhoto>>({});
+  const [items, setItems] = useState<PracticeV2DraftSummary[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [opened, setOpened] = useState<SavedPracticeV2Draft | null>(null);
+  const [session, setSession] = useState<V2Session | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [listBusy, setListBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [listError, setListError] = useState("");
+  const [message, setMessage] = useState("");
+  const [previewFull, setPreviewFull] = useState(true);
+
+  const loadList = useCallback(async (next: string | null = null) => {
+    setListBusy(true);
+    try {
+      const response = await fetch(next ? `${API}?cursor=${encodeURIComponent(next)}` : API, { cache: "no-store", credentials: "same-origin" });
+      const result = await response.json() as ApiResult;
+      if (!response.ok || !result.ok || !result.items) throw new Error(result.error ?? "A v2 lista nem tölthető be.");
+      setItems(previous => next ? [...previous, ...result.items!.filter(item => !previous.some(existing => existing.draftId === item.draftId))] : result.items!);
+      setCursor(result.nextCursor ?? null);
+      setListError("");
+    } catch (cause) { setListError(cause instanceof Error ? cause.message : "Listaolvasási hiba."); }
+    finally { setListBusy(false); }
+  }, []);
+  useEffect(() => { void loadList(); }, [loadList]);
+
+  async function upload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    setFileName(file?.name ?? ""); setSource(null); setReport(null); setOpened(null);
+    setSession(null); setError(""); setMessage(""); setPoses({});
+    if (!file) return;
+    if (file.size > MAX_FILE_BYTES || file.size === 0) { setError("Legfeljebb 500 KB-os JSON-fájlt válassz."); return; }
+    try { setSource(JSON.parse(await file.text()) as unknown); }
+    catch { setError("A fájl nem érvényes JSON."); }
+  }
+
+  async function inspect(action: "preview" | "save") {
+    if (!source || busy) return;
+    setBusy(true); setError(""); setMessage(""); setSession(null);
+    try {
+      const response = await fetch(API, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, source }) });
+      const result = await response.json() as ApiResult;
+      setReport(result.report ?? null); setPoses(result.poses ?? {});
+      if (!response.ok || !result.ok) throw new Error(result.error ?? "A v2 ellenőrzés nem sikerült.");
+      if (action === "save" && result.draftId) {
+        setMessage(`Új, privát v2 verzió mentve: ${result.draftId}. Korábbi verzió nem módosult.`);
+        await loadList();
+        await openDraft(result.draftId);
+      } else setMessage("A v2 szerkezeti ellenőrzés sikeres. Mentés nem történt.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "V2 importhiba."); }
+    finally { setBusy(false); }
+  }
+
+  async function openDraft(id: string) {
+    setBusy(true); setError(""); setSession(null);
+    try {
+      const response = await fetch(`${API}?draft=${encodeURIComponent(id)}`, { cache: "no-store", credentials: "same-origin" });
+      const result = await response.json() as ApiResult;
+      if (!response.ok || !result.ok || !result.draft || !result.report) throw new Error(result.error ?? "A v2 tervezet nem található.");
+      setOpened(result.draft); setReport(result.report); setPoses(result.poses ?? {});
+      setSource(null); setFileName("");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Tervezetolvasási hiba."); }
+    finally { setBusy(false); }
+  }
+
+  const activeScript = opened?.script ?? (source && report?.ok ? source as V2Practice : null);
+  const previewAllowed = Boolean(activeScript && report?.ok && report.previewImagesAvailable === true);
+  const view = session && activeScript ? viewV2Session(activeScript, session) : null;
+  function beginPreview() {
+    if (!activeScript || !previewAllowed) return;
+    setSession(createV2Session(activeScript));
+    setMessage("Admin teszt: virtuális idő, nincs valós gyakorlásóra és nincs progresszmentés.");
+  }
+  function send(event: V2Event) {
+    if (!activeScript) return;
+    setSession(current => current ? reduceV2Session(activeScript, current, event) : null);
+  }
+  /** Manual QA only: never jump over a node boundary or a text/exit phase. */
+  function step(seconds: number) {
+    if (!activeScript) return;
+    setSession(current => {
+      if (!current) return null;
+      let next = current;
+      const initialPhase = current.phase;
+      const initialNode = current.nodeId;
+      for (let i = 0; i < seconds; i++) {
+        if (next.phase !== initialPhase || next.nodeId !== initialNode || next.pauseReasons.length) break;
+        next = reduceV2Session(activeScript, next, { type: "tick", deltaMs: 1000 });
+      }
+      return next;
+    });
+  }
+
+  return <main className={styles.page}>
+    <nav className={styles.nav}><Link href="/admin/yasuragi/practices">← V1 szerkesztő</Link><Link href="/admin">Admin főmenü</Link></nav>
+    <header className={styles.header}>
+      <span className={styles.eyebrow}>YASURAGI · Y1c · PRIVÁT V2</span>
+      <h1>V2 gyakorlástervezetek</h1>
+      <p>Új <code>yasuragi.practice.v2</code> tervezetek ellenőrzése, változatlan mentése és kézi lejátszószimulációja. A V1 projektek, a jóváhagyás és a nyilvános kiadások ettől teljesen elkülönülnek.</p>
+    </header>
+    <div className={styles.grid}>
+      <section className={styles.panel}>
+        <h2>Új v2 JSON</h2>
+        <label htmlFor="yasuragi-v2-file">Gyakorlásfájl</label>
+        <input id="yasuragi-v2-file" type="file" accept=".json,application/json" onChange={event => { void upload(event); }} />
+        {fileName && <p>{fileName}</p>}
+        <div className={styles.actions}>
+          <button type="button" disabled={busy || source === null} onClick={() => { void inspect("preview"); }}>Ellenőrzés</button>
+          <button type="button" disabled={busy || source === null || !report?.ok || Boolean(opened)} onClick={() => { void inspect("save"); }}>Mentés új privát verzióként</button>
+        </div>
+        <p className={styles.hint}>A sikeres ellenőrzés önmagában nem jelent szakmai jóváhagyást. A képhiányos, de szerkezetileg érvényes tervezet menthető, lejátszáspróba azonban nem indulhat.</p>
+        {error && <p className={styles.error} role="alert">{error}</p>}
+        {message && <p className={styles.message} role="status">{message}</p>}
+        {report && <div className={styles.report} aria-live="polite">
+          <h3>{report.ok ? "Szerkezetileg érvényes v2" : "Szerkezeti hibák"}</h3>
+          <p>{report.practiceId || "—"} · {report.nodeCount} egység · {report.availableRouteCount} aktív útvonal</p>
+          {report.durationEstimate && <p>Időtartam: {minutes(report.durationEstimate.minSec)} – {minutes(report.durationEstimate.maxSec)} · tipikusan {minutes(report.durationEstimate.typicalSec)}</p>}
+          <p>Aktív képek: {report.previewImagesAvailable === true ? "rendelkezésre állnak" : report.previewImagesAvailable === false ? "hiányoznak" : "nem ellenőrizhetők"}</p>
+          {report.errors.length > 0 && <ul>{report.errors.map((issue, i) => <li key={`e-${i}`}><code>{issue.path}</code>: {issue.message}</li>)}</ul>}
+          {report.warnings.length > 0 && <details><summary>Figyelmeztetések ({report.warnings.length})</summary><ul>{report.warnings.map((issue, i) => <li key={`w-${i}`}><code>{issue.path}</code>: {issue.message}</li>)}</ul></details>}
+        </div>}
+      </section>
+      <section className={styles.panel}>
+        <div className={styles.row}><h2>Mentett v2 tervezetek</h2><button type="button" disabled={listBusy} onClick={() => { void loadList(); }}>Frissítés</button></div>
+        {listError && <p className={styles.error} role="alert">{listError}</p>}
+        <div className={styles.list}>{items.map(item => <article key={item.draftId} className={styles.item}>
+          <div><strong>{item.title}</strong><small>{item.practiceId} · {item.version} · ~{minutes(item.typicalDurationSec)}</small><small>{new Date(item.createdAt).toLocaleString("hu-HU")} · SHA {item.sha256.slice(0, 12)}</small></div>
+          <button type="button" disabled={busy} onClick={() => { void openDraft(item.draftId); }}>Megnyitás</button>
+        </article>)}</div>
+        {!items.length && !listError && <p className={styles.hint}>Még nincs mentett v2 tervezet.</p>}
+        {cursor && <button type="button" disabled={listBusy} onClick={() => { void loadList(cursor); }}>További tervezetek</button>}
+      </section>
+    </div>
+    {activeScript && report?.ok && <section className={styles.player} aria-label="Y1c admin szimuláció">
+      <div className={styles.row}><h2>{activeScript.title} · Admin próbalejátszás</h2><button type="button" onClick={beginPreview} disabled={!previewAllowed}>Új próba indítása</button></div>
+      {!previewAllowed && <p className={styles.error}>A próba csak az elérhető útvonalak összes kötelező pózképének megléte esetén indulhat. Ez nem szakmai jóváhagyás.</p>}
+      {view && <>
+        <p className={styles.hint}>Virtuális idő: {view.elapsedSec.toFixed(0)} s · {view.phase} · {view.name ?? "indulás / befejezés"} · {view.paused ? "szünet" : "aktív"}</p>
+        <div className={styles.previewLayout}>
+          <div className={styles.poseRow}>{view.visiblePoseIds.map((id, index) => {
+            const pose = poses[id];
+            return <figure key={`${index}-${id}`} className={styles.pose}>
+              {pose?.imageUrl ? <img src={pose.imageUrl} alt={pose.name} /> : <div className={styles.missing}>Hiányzó kép: {id}</div>}
+              <figcaption>{pose?.name ?? id}</figcaption>
+            </figure>;
+          })}</div>
+          <div className={styles.textArea}>
+            <strong>{view.text?.kind ?? "—"}</strong>
+            <p>{view.text ? (previewFull ? view.text.text.full : view.text.text.mini) : view.phase === "completed" ? "A gyakorlás véget ért." : view.phase === "aborted" ? "A próba megszakítva." : "Válassz indulási lehetőséget vagy indítsd a gyakorlást."}</p>
+            <label className={styles.check}><input type="checkbox" checked={previewFull} onChange={event => setPreviewFull(event.target.checked)} /> Teljes szövegváltozat</label>
+            {view.options.map(option => <button key={option.id} type="button" className={styles.option} disabled={view.paused} onClick={() => send(view.phase === "prestart" ? { type: "pick_entry", optionId: option.id } : { type: "choose_option", optionId: option.id })}>
+              {poses[option.imagePoseId]?.imageUrl && <img className={styles.optionImage} src={poses[option.imagePoseId].imageUrl!} alt="" />}
+              <span>{option.label}{view.entryOptionId === option.id ? " ✓" : ""}</span>
+            </button>)}
+          </div>
+        </div>
+        <div className={styles.actions}>
+          {view.phase === "prestart" && <button type="button" disabled={!view.canStart} onClick={() => send({ type: "start" })}>Gyakorlás indítása</button>}
+          {view.canFinish && <button type="button" onClick={() => send({ type: "finish" })}>Kész · biztonságos átvezetés</button>}
+          {(["active", "exit", "decision"] as string[]).includes(view.phase) && <>
+            <button type="button" onClick={() => send({ type: view.paused ? "resume" : "pause", reason: "manual" })}>{view.paused ? "Folytatás" : "Szünet"}</button>
+            <button type="button" disabled={view.paused} onClick={() => step(1)}>+1 s</button>
+            <button type="button" disabled={view.paused} onClick={() => step(10)}>+10 s</button>
+            <button type="button" disabled={view.paused} onClick={() => step(60)}>+60 s (határig)</button>
+          </>}
+          {view.phase !== "completed" && view.phase !== "aborted" && <button type="button" onClick={() => { setSession(null); }}>Próba bezárása</button>}
+        </div>
+      </>}
+      <p className={styles.hint}>Y1c technikai ellenőrzőnézet: kézi, virtuális idővel. Nem a végleges teljes képernyős lejátszó, nem publikálás, nem folytatható munkamenet.</p>
+    </section>}
+  </main>;
+}
