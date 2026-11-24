@@ -126,3 +126,11 @@
 .newUnitEmpty{min-height:84px;display:flex;align-items:center;font-size:11px;color:var(--muted)}
 .newUnitActions{display:flex;gap:8px;flex-wrap:wrap}.newUnitActions button{min-height:44px;flex:1 1 auto}
 @media(max-width:420px){.newUnitComposer{padding:9px}.newUnitSlots{grid-template-columns:repeat(2,minmax(0,1fr))}.newUnitSlots button{padding:7px}}
+
+/* UX04g: deliberate self-paced conversion, with authored mandatory exit. */
+.selfPacedComposer{display:grid;gap:12px;min-width:0;padding:13px;border:1px solid var(--line);border-radius:11px;background:var(--surface-2)}
+.selfPacedComposer h4{margin:0;font-size:13px;font-weight:650}
+.selfPacedComposer>.hint{margin:0;line-height:1.6}
+.selfPacedComposer .fieldset{background:var(--panel)}
+.selfPacedComposer .newUnitActions button{min-height:44px}
+@media(max-width:420px){.selfPacedComposer{padding:10px}.selfPacedComposer .timeGrid{grid-template-columns:minmax(0,1fr)}}

@@ -7,6 +7,7 @@ import type { V2ValidationReport } from "../lib/practice-v2-validator";
 import { applyV2StructureAction, getV2BranchSummary, type V2StructureAction } from "../lib/practice-v2-structure";
 import { applyV2BranchAction, getV2BranchPoseIds, getV2RejoinCandidates, type V2BranchAction } from "../lib/practice-v2-branches";
 import { getV2EditorialBranchLanes, getV2CueWindows, replaceV2VisiblePose } from "../lib/practice-v2-editor-ergonomics";
+import { convertV2UnitToSelfPaced, type V2SelfPacedSetup } from "../lib/practice-v2-self-paced-editor";
 import YasuragiWorkshopNav from "./YasuragiWorkshopNav";
 import styles from "../styles/YasuragiV2VisualEditor.module.css";
 
@@ -177,6 +178,41 @@ function NewUnitComposer({ kind, poses, disabled, catalogueLoaded, catalogueLoad
   </div>;
 }
 
+/** The exit phase must be authored before the timing mode changes. */
+function SelfPacedComposer({ node, disabled, onCreate, onCancel }: {
+  node: Extract<V2Node, { type: "hold" | "sequence" }>;
+  disabled: boolean;
+  onCreate: (setup: V2SelfPacedSetup) => void;
+  onCancel: () => void;
+}) {
+  const initial = Math.min(7200, node.timing.mode === "fixed" ? node.timing.durationSec : 60);
+  const [maxActiveSec, setMaxActiveSec] = useState(initial);
+  const [typicalActiveSec, setTypicalActiveSec] = useState(initial);
+  const [exitDurationSec, setExitDurationSec] = useState(15);
+  const [exitText, setExitText] = useState<V2Text>({ full: "", mini: "" });
+  const valid = Number.isInteger(maxActiveSec) && maxActiveSec >= 1 && maxActiveSec <= 7200
+    && Number.isInteger(typicalActiveSec) && typicalActiveSec >= 1 && typicalActiveSec <= maxActiveSec
+    && Number.isInteger(exitDurationSec) && exitDurationSec >= 5 && exitDurationSec <= 300
+    && exitText.full.trim().length > 0 && exitText.full.length <= 1800
+    && exitText.mini.trim().length > 0 && exitText.mini.length <= 600;
+  return <section className={styles.selfPacedComposer} aria-label="Saját ritmusúvá alakítás">
+    <h4>Saját ritmusú szakasz kialakítása</h4>
+    <p className={styles.hint}>A Kész azonnal indítható, de <strong>nem léptet tovább közvetlenül</strong>: előbb végigfut a megírt kilépési átvezetés. Ugyanez történik a maximális aktív idő elérésekor.</p>
+    <div className={styles.timeGrid}>
+      <Numeric title="Aktív felső korlát (mp)" value={maxActiveSec} min={1} max={7200} change={setMaxActiveSec} />
+      <Numeric title="Becsült aktív idő (mp)" value={typicalActiveSec} min={1} max={7200} change={setTypicalActiveSec} />
+      <Numeric title="Kilépési átvezetés (mp)" value={exitDurationSec} min={5} max={300} change={setExitDurationSec} />
+    </div>
+    <TextFields label="Kilépési átvezetés · saját szöveg szükséges" value={exitText}
+      change={(key, value) => setExitText(current => ({ ...current, [key]: value }))} />
+    <p className={styles.hint}>Az eredeti rögzített szakasz időtartama {node.timing.mode === "fixed" ? node.timing.durationSec : "?"} mp. Saját ritmusnál a teljes becsült idő: {Number.isFinite(typicalActiveSec + exitDurationSec) ? typicalActiveSec + exitDurationSec : "—"} mp; a legrövidebb út csak az átvezetés időtartamát tartalmazza. A teljes gyakorlat útvonalait a validátor újraellenőrzi.</p>
+    <div className={styles.newUnitActions}>
+      <button type="button" disabled={disabled || !valid} onClick={() => onCreate({ maxActiveSec, typicalActiveSec, exitDurationSec, exitText })}>Saját ritmusúvá alakítás</button>
+      <button type="button" disabled={disabled} onClick={onCancel}>Mégse</button>
+    </div>
+  </section>;
+}
+
 export default function YasuragiV2VisualEditor({ draftId }: { draftId: string }) {
   const [script, setScript] = useState<V2Practice | null>(null);
   const [base, setBase] = useState("");
@@ -198,6 +234,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   const [joinChoice, setJoinChoice] = useState("");
   const [newOptionTarget, setNewOptionTarget] = useState("");
   const [createKind, setCreateKind] = useState<"hold" | "sequence" | "transition" | null>(null);
+  const [selfPacedFor, setSelfPacedFor] = useState<string | null>(null);
   const latest = useRef("");
   const allPoses = useMemo(() => ({ ...poses, ...(catalogue ?? {}) }), [poses, catalogue]);
   const serialized = script ? JSON.stringify(script) : "";
@@ -327,6 +364,16 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
     setNotice(`${result.description} Az eredeti privát tervezet változatlan; mentés előtt ellenőrzés szükséges.`);
   }
 
+  function convertToSelfPaced(setup: V2SelfPacedSetup) {
+    if (!script || busy || !node || node.type === "choice" || node.timing.mode !== "fixed") return;
+    const result = convertV2UnitToSelfPaced(script, node.id, setup);
+    if (!result.ok) { setError(result.error); setNotice(""); return; }
+    change(next => { next.nodes = result.script.nodes; });
+    setSelfPacedFor(null);
+    setError("");
+    setNotice(`${result.description} A szerkezeti ellenőrzést és a vezetőszöveg szakmai átnézését mentés előtt végezd el.`);
+  }
+
   async function inspect(action: "preview" | "save") {
     if (!script || busy || (action === "save" && !enabledSave)) return;
     const checked = JSON.stringify(script);
@@ -424,7 +471,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   return <main className={styles.page}>
     <div onClickCapture={guardNavLinks}><YasuragiWorkshopNav format="v2" /></div>
     <header className={styles.header}>
-      <div><span className={styles.eyebrow}>YASURAGI · MŰHELY · UX04e</span><h1>{script.title}</h1>
+      <div><span className={styles.eyebrow}>YASURAGI · MŰHELY · UX04g</span><h1>{script.title}</h1>
         <p>Hárompaneles privát v2 szerkesztő · {script.practiceId} · kiinduló tervezet: {draftId}</p></div>
       <div className={styles.topActions}>
         <span className={dirty ? styles.dirty : styles.clean} role="status">{dirty ? "Nem mentett módosítások" : "Mentett kiinduló állapot"}</span>
@@ -555,7 +602,15 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
             <p className={styles.hint}>Alapértelmezett folytatás: {node.defaultOptionId}. Az ágak és az alapértelmezett útvonal a fenti vezérlőkkel módosíthatók.</p>
           </> : <>
             <fieldset className={styles.fieldset}><legend>Időzítés</legend>
-              <p className={styles.hint}>{node.timing.mode === "fixed" ? "Rögzített idejű egység" : "Saját ritmusú egység"}. A mód váltása az UX04b feladata.</p>
+              <p className={styles.hint}>{node.timing.mode === "fixed" ? "Rögzített idejű egység" : "Saját ritmusú egység"}. A saját ritmusú egységnél a Kész és az időkorlát is kötelező kilépési átvezetésre vezet.</p>
+              {node.timing.mode === "fixed" && <>
+                <button type="button" disabled={busy} aria-expanded={selfPacedFor === node.id}
+                  onClick={() => setSelfPacedFor(current => current === node.id ? null : node.id)}>
+                  {selfPacedFor === node.id ? "Átalakítás bezárása" : "Saját ritmusúvá alakítás…"}
+                </button>
+                {selfPacedFor === node.id && <SelfPacedComposer key={node.id} node={node} disabled={busy}
+                  onCreate={convertToSelfPaced} onCancel={() => setSelfPacedFor(null)} />}
+              </>}
               {node.timing.mode === "fixed" ? <Numeric title="Tartam (mp)" value={node.timing.durationSec} min={1} max={14400} change={value => changeNode(item => { if (item.type !== "choice" && item.timing.mode === "fixed") item.timing.durationSec = value; })} /> : <>
                 <Numeric title="Maximum aktív idő (mp)" value={node.timing.maxActiveSec} min={1} max={7200} change={value => changeNode(item => { if (item.type !== "choice" && item.timing.mode === "self_paced") item.timing.maxActiveSec = value; })} />
                 <Numeric title="Tipikus aktív idő (mp)" value={node.timing.typicalActiveSec} min={1} max={7200} change={value => changeNode(item => { if (item.type !== "choice" && item.timing.mode === "self_paced") item.timing.typicalActiveSec = value; })} />
