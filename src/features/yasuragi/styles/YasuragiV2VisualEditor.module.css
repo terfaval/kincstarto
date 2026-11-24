@@ -104,3 +104,11 @@
 .cueStartWindow{background:rgba(166,94,75,.33)}.cueMinimum{background:#a65e4b;height:65%;top:17%}
 .cueRailTime{font-size:10px;font-variant-numeric:tabular-nums;color:var(--muted)}
 @media(max-width:420px){.branchLanes,.cueTimeline{padding:9px}.posePickerResults{grid-template-columns:repeat(2,minmax(0,1fr))}.laneStops{flex-direction:column;align-items:flex-start}}
+
+/* UX04e: explicit, admin-only active pose library load. */
+.catalogueLoader{display:grid;gap:7px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.catalogueLoader p{margin:0}.catalogueLoader button{justify-self:start;min-height:44px;white-space:normal;text-align:left}
+.catalogueLoader small{font-size:11px;line-height:1.5;color:var(--muted)}
+.catalogueLoader .catalogueError{color:#a4573e}
+.posePickerResults button small{font-weight:400;font-size:10px;color:var(--muted);line-height:1.25}
+@media(max-width:420px){.catalogueLoader button{width:100%}}

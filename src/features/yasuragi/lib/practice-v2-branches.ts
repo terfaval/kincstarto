@@ -75,7 +75,9 @@ function optionContext(script: V2Practice, selectedId: string): { options: V2Cho
 }
 
 /** Immutable, validator-gated editorial branch changes. No persistence, publication, or inferred yoga transitions. */
-export function applyV2BranchAction(source: V2Practice, action: V2BranchAction): V2BranchResult {
+export function applyV2BranchAction(
+  source: V2Practice, action: V2BranchAction, cataloguePoseIds: readonly string[] = [],
+): V2BranchResult {
   if (!inspectPracticeV2(source).report.ok) return fail("A tervezet már hibás. Előbb ellenőrizd a meglévő szerkesztést.");
   const script = cloneV2EditorScript(source);
   let description = "";
@@ -141,7 +143,8 @@ export function applyV2BranchAction(source: V2Practice, action: V2BranchAction):
       context.setDefault(action.optionId);
       description = "Az alapértelmezett folytatás módosult.";
     } else if (action.kind === "set_image") {
-      if (!getV2BranchPoseIds(script).includes(action.poseId)) return fail("Az illusztráció nem szerepel a tervezet ismert ászanái között.");
+      if (!getV2BranchPoseIds(script).includes(action.poseId) && !cataloguePoseIds.includes(action.poseId))
+        return fail("Az illusztráció nincs a tervezet vagy az admin által betöltött aktív képkatalógus között.");
       option!.imagePoseId = action.poseId;
       description = "A választáskártya ászanaképe módosult.";
     } else if (action.kind === "set_availability") {

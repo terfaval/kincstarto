@@ -10,7 +10,8 @@ import { getV2EditorialBranchLanes, getV2CueWindows, replaceV2VisiblePose } from
 import YasuragiWorkshopNav from "./YasuragiWorkshopNav";
 import styles from "../styles/YasuragiV2VisualEditor.module.css";
 
-type PosePhoto = { id: string; name: string; imageUrl: string | null };
+type PosePhoto = { id: string; name: string; imageUrl: string | null; validated?: boolean };
+type CatalogueResponse = { ok?: boolean; error?: string; poses?: PosePhoto[]; activeCount?: number; withoutImages?: number };
 type Loaded = {
   ok?: boolean;
   error?: string;
@@ -58,11 +59,17 @@ function Numeric({ title, value, min, max, change }: { title: string; value: num
 }
 
 /** Uses only illustrated poses already returned by the private draft API. */
-function PosePicker({ node, poses, disabled, onSwap }: {
+function PosePicker({ node, poses, disabled, onSwap, catalogueLoaded, catalogueLoading, catalogueError, onLoadCatalogue, activeCount, withoutImages }: {
   node: Extract<V2Node, { type: "hold" | "sequence" }>;
   poses: Record<string, PosePhoto>;
   disabled: boolean;
   onSwap: (slot: number, poseId: string) => void;
+  catalogueLoaded: boolean;
+  catalogueLoading: boolean;
+  catalogueError: string;
+  onLoadCatalogue: () => void;
+  activeCount: number;
+  withoutImages: number;
 }) {
   const [query, setQuery] = useState("");
   const [slot, setSlot] = useState(0);
@@ -73,7 +80,14 @@ function PosePicker({ node, poses, disabled, onSwap }: {
   const matches = all.filter(pose => !term || `${pose.name} ${pose.id}`.toLocaleLowerCase("hu-HU").includes(term));
   return <fieldset className={styles.fieldset}>
     <legend>Ászanák · képes választó</legend>
-    <p className={styles.hint}>A szerkesztőben már ismert, elérhető képek közül választhatsz. Nem a teljes ászanakatalógus.</p>
+    <div className={styles.catalogueLoader}>
+      <p className={styles.hint}>A helyi képek azonnal használhatók. A teljes aktív, képpel rendelkező ászanatár külön, admin-jogosultsággal tölthető be. A katalógusstátusz nem jelent szakmai jóváhagyást.</p>
+      <button type="button" disabled={disabled || catalogueLoading} onClick={onLoadCatalogue}>
+        {catalogueLoading ? "Ászanatár betöltése…" : catalogueLoaded ? "Ászanatár frissítése" : "Teljes ászanatár betöltése"}
+      </button>
+      {catalogueLoaded && <small role="status">{activeCount} aktív ászana · {activeCount - withoutImages} választható képpel · {withoutImages} kép nélkül</small>}
+      {catalogueError && <small role="alert" className={styles.catalogueError}>{catalogueError}</small>}
+    </div>
     <div className={styles.poseSlotList} role="group" aria-label="Képpozíció kiválasztása">
       {slots.map((id, index) => <button key={`${index}-${id}`} type="button" aria-pressed={activeSlot === index}
         className={activeSlot === index ? styles.activePoseSlot : ""} onClick={() => setSlot(index)}>
@@ -89,6 +103,7 @@ function PosePicker({ node, poses, disabled, onSwap }: {
         onClick={() => onSwap(activeSlot, pose.id)}>
         <img src={pose.imageUrl!} alt="" loading="lazy" />
         <span>{pose.name}</span>
+        {catalogueLoaded && <small>{pose.validated ? "Validált ászana" : "Szakmai validáció nincs igazolva"}</small>}
       </button>)}
       {matches.length === 0 && <p className={styles.hint}>Nincs ilyen ászana a betöltött képek között.</p>}
     </div>
@@ -99,6 +114,10 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   const [script, setScript] = useState<V2Practice | null>(null);
   const [base, setBase] = useState("");
   const [poses, setPoses] = useState<Record<string, PosePhoto>>({});
+  const [catalogue, setCatalogue] = useState<Record<string, PosePhoto> | null>(null);
+  const [catalogueLoading, setCatalogueLoading] = useState(false);
+  const [catalogueError, setCatalogueError] = useState("");
+  const [catalogueCounts, setCatalogueCounts] = useState({ activeCount: 0, withoutImages: 0 });
   const [selected, setSelected] = useState("catalogue");
   const [full, setFull] = useState(true);
   const [report, setReport] = useState<V2ValidationReport | null>(null);
@@ -112,6 +131,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   const [joinChoice, setJoinChoice] = useState("");
   const [newOptionTarget, setNewOptionTarget] = useState("");
   const latest = useRef("");
+  const allPoses = useMemo(() => ({ ...poses, ...(catalogue ?? {}) }), [poses, catalogue]);
   const serialized = script ? JSON.stringify(script) : "";
   const dirty = Boolean(script && serialized !== base);
   const hasUnsaved = useRef(false);
@@ -149,6 +169,31 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
     return () => controller.abort();
   }, [draftId]);
 
+  async function loadFullCatalogue() {
+    if (busy || catalogueLoading) return;
+    setCatalogueLoading(true);
+    setCatalogueError("");
+    try {
+      const response = await fetch(`${API}/pose-catalogue`, { cache: "no-store", credentials: "same-origin" });
+      const value = await response.json() as CatalogueResponse;
+      if (!response.ok || !value.ok || !Array.isArray(value.poses))
+        throw new Error(value.error || "A teljes ászanatár nem elérhető.");
+      const items: Record<string, PosePhoto> = Object.create(null);
+      for (const pose of value.poses) {
+        if (typeof pose.id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(pose.id) ||
+            typeof pose.name !== "string" || typeof pose.imageUrl !== "string" ||
+            !pose.imageUrl.startsWith("/") || pose.imageUrl.startsWith("//")) continue;
+        items[pose.id] = pose;
+      }
+      setCatalogue(items);
+      setCatalogueCounts({ activeCount: value.activeCount ?? Object.keys(items).length, withoutImages: value.withoutImages ?? 0 });
+    } catch (cause) {
+      setCatalogue(null);
+      setCatalogueCounts({ activeCount: 0, withoutImages: 0 });
+      setCatalogueError(cause instanceof Error ? cause.message : "A teljes ászanatár nem tölthető be.");
+    } finally { setCatalogueLoading(false); }
+  }
+
   const change = useCallback((modify: (next: V2Practice) => void) => {
     setScript(previous => {
       if (!previous) return previous;
@@ -174,14 +219,14 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   const firstContinuation = selected === "entry" && script?.entry.type === "direct" ? script.entry.nextNodeId : node && node.type !== "choice" ? node.nextNodeId : "";
   const joins = useMemo(() => script && firstContinuation ? getV2RejoinCandidates(script, firstContinuation) : [], [script, firstContinuation]);
   const usableJoin = joins.includes(joinChoice) ? joinChoice : joins[0] ?? "";
-  const poseChoices = useMemo(() => script ? getV2BranchPoseIds(script) : [], [script]);
+  const poseChoices = useMemo(() => script ? [...new Set([...getV2BranchPoseIds(script), ...Object.keys(catalogue ?? {})])] : [], [script, catalogue]);
   const choiceOptions = selected === "entry" && script?.entry.type === "prestart_choice" ? script.entry.options : node?.type === "choice" ? node.options : null;
   const usableTarget = script && (newOptionTarget === script.endNodeId || script.nodes.some(item => item.id === newOptionTarget))
     ? newOptionTarget : choiceOptions?.[0]?.nextNodeId ?? "";
 
   function branchAction(action: V2BranchAction) {
     if (!script || busy) return;
-    const result = applyV2BranchAction(script, action);
+    const result = applyV2BranchAction(script, action, Object.keys(catalogue ?? {}).filter(id => Boolean(catalogue?.[id]?.imageUrl)));
     if (!result.ok) { setError(result.error); setNotice(""); return; }
     change(next => { next.nodes = result.script.nodes; next.entry = result.script.entry; });
     setSelected(result.selectedId);
@@ -191,7 +236,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
 
   function poseAction(slot: number, poseId: string) {
     if (!script || !node || node.type === "choice" || busy) return;
-    const result = replaceV2VisiblePose(script, node.id, slot, poseId, Object.keys(poses));
+    const result = replaceV2VisiblePose(script, node.id, slot, poseId, Object.keys(allPoses).filter(id => Boolean(allPoses[id]?.imageUrl)));
     if (!result.ok) { setError(result.error); return; }
     change(next => { next.nodes = result.script.nodes; });
     setError("");
@@ -255,6 +300,14 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   const activeText = node?.type === "choice" ? editorText(node.question) : node ? editorText(node.guidance.t) : script.entry.type === "prestart_choice" && selected === "entry" ? editorText(script.entry.question) : "";
 
   const optionsEditor = (options: V2ChoiceOption[], set: (index: number, fn: (option: V2ChoiceOption) => void) => void) => <div className={styles.optionsEditor}>
+    <div className={styles.catalogueLoader}>
+      <p className={styles.hint}>A választáskártyákhoz is használhatsz képet a teljes aktív ászanatárból. Az új kép nem változtatja meg az útvonalat és nem jelent szakmai jóváhagyást.</p>
+      <button type="button" disabled={busy || catalogueLoading} onClick={() => void loadFullCatalogue()}>
+        {catalogueLoading ? "Ászanatár betöltése…" : catalogue ? "Ászanatár frissítése" : "Teljes ászanatár betöltése"}
+      </button>
+      {catalogue && <small role="status">{catalogueCounts.activeCount - catalogueCounts.withoutImages} választható ászanakép</small>}
+      {catalogueError && <small role="alert" className={styles.catalogueError}>{catalogueError}</small>}
+    </div>
     {options.map((option, index) => <fieldset className={styles.fieldset} key={option.id}>
       <legend>{index + 1}. út · {option.id}</legend>
       <label>Felirat<input value={option.label} maxLength={200} onChange={event => set(index, item => { item.label = event.target.value; })} /></label>
@@ -263,7 +316,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
         <label>Választáskép
           <select value={option.imagePoseId} disabled={busy} onChange={event => branchAction({ kind: "set_image", selectedId: selected, optionId: option.id, poseId: event.target.value })}>
             {!poseChoices.includes(option.imagePoseId) && <option value={option.imagePoseId}>{option.imagePoseId} (már beállított)</option>}
-            {poseChoices.map(id => <option key={id} value={id}>{poses[id]?.name || id}</option>)}
+            {poseChoices.map(id => <option key={id} value={id}>{allPoses[id]?.name || id}{catalogue?.[id] && !catalogue?.[id]?.validated ? " · nincs szakmai validáció" : ""}</option>)}
           </select>
         </label>
         <label>Folytatási cél / újracsatlakozás
@@ -298,7 +351,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   return <main className={styles.page}>
     <div onClickCapture={guardNavLinks}><YasuragiWorkshopNav format="v2" /></div>
     <header className={styles.header}>
-      <div><span className={styles.eyebrow}>YASURAGI · MŰHELY · UX04d</span><h1>{script.title}</h1>
+      <div><span className={styles.eyebrow}>YASURAGI · MŰHELY · UX04e</span><h1>{script.title}</h1>
         <p>Hárompaneles privát v2 szerkesztő · {script.practiceId} · kiinduló tervezet: {draftId}</p></div>
       <div className={styles.topActions}>
         <span className={dirty ? styles.dirty : styles.clean} role="status">{dirty ? "Nem mentett módosítások" : "Mentett kiinduló állapot"}</span>
@@ -344,7 +397,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
         <div className={styles.panelHeader}><h2>Élő előnézet</h2><label className={styles.switch}>Szöveg <select value={full ? "full" : "mini"} onChange={event => setFull(event.target.value === "full")}><option value="full">Teljes</option><option value="mini">Rövid</option></select></label></div>
         <div className={styles.previewBody}>
           <div className={styles.previewImages}>
-            {imageIds.length > 0 ? imageIds.map((id, i) => <div key={`${id}-${i}`} className={styles.numberedPose}><span aria-hidden="true">{imageIds.length > 1 ? i + 1 : ""}</span><PoseImage id={id} poses={poses} /></div>) : node?.type === "choice" ? node.options.filter(option => option.availability !== "blocked_missing_pose").map(option => <div key={option.id} className={styles.choicePreview}><PoseImage id={option.imagePoseId} poses={poses} /><small>{full ? option.label : option.miniLabel}</small>{node.defaultOptionId === option.id && <em>Alapfolytatás</em>}</div>) : selected === "entry" && script.entry.type === "prestart_choice" ? script.entry.options.filter(option => option.availability !== "blocked_missing_pose").map(option => <div key={option.id} className={styles.choicePreview}><PoseImage id={option.imagePoseId} poses={poses} /><small>{full ? option.label : option.miniLabel}</small></div>) : <div className={styles.emptyImage}>A kiválasztott szakaszhoz nincs külön ászanakép.</div>}
+            {imageIds.length > 0 ? imageIds.map((id, i) => <div key={`${id}-${i}`} className={styles.numberedPose}><span aria-hidden="true">{imageIds.length > 1 ? i + 1 : ""}</span><PoseImage id={id} poses={allPoses} /></div>) : node?.type === "choice" ? node.options.filter(option => option.availability !== "blocked_missing_pose").map(option => <div key={option.id} className={styles.choicePreview}><PoseImage id={option.imagePoseId} poses={allPoses} /><small>{full ? option.label : option.miniLabel}</small>{node.defaultOptionId === option.id && <em>Alapfolytatás</em>}</div>) : selected === "entry" && script.entry.type === "prestart_choice" ? script.entry.options.filter(option => option.availability !== "blocked_missing_pose").map(option => <div key={option.id} className={styles.choicePreview}><PoseImage id={option.imagePoseId} poses={allPoses} /><small>{full ? option.label : option.miniLabel}</small></div>) : <div className={styles.emptyImage}>A kiválasztott szakaszhoz nincs külön ászanakép.</div>}
           </div>
           <div className={styles.previewGuidance}><span className={styles.eyebrow}>{node ? labels[node.type] : selected === "entry" ? "Indulás" : "A gyakorlás adatai"}</span>
             <h3>{node?.name ?? (selected === "entry" ? "Megérkezés" : script.title)}</h3>
@@ -396,7 +449,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
               {joins.map(id => <option value={id} key={id}>{id === script.endNodeId ? "Gyakorlás vége" : script.nodes.find(item => item.id === id)?.name || id} · {id}</option>)}
             </select>
           </label>
-          <button type="button" disabled={busy || !usableJoin || (branchUnit === "transition" && poseChoices.length < 2)} onClick={() => branchAction(selected === "entry"
+          <button type="button" disabled={busy || !usableJoin || (branchUnit === "transition" && (script ? getV2BranchPoseIds(script).length : 0) < 2)} onClick={() => branchAction(selected === "entry"
             ? { kind: "enable_prestart", selectedId: "entry", unit: branchUnit, rejoinId: usableJoin }
             : { kind: "insert_choice", selectedId: selected, unit: branchUnit, rejoinId: usableJoin }
           )}>+ Választás és alternatív ág létrehozása</button>
@@ -433,7 +486,10 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
                 <TextFields label="Kilépési vezetőszöveg" value={node.timing.exit.text} change={(key, value) => changeNode(item => { if (item.type !== "choice" && item.timing.mode === "self_paced") changePair(item.timing.exit.text, key, value); })} />
               </>}
             </fieldset>
-            <PosePicker node={node} poses={poses} disabled={busy} onSwap={poseAction} />
+            <PosePicker node={node} poses={allPoses} disabled={busy} onSwap={poseAction}
+              catalogueLoaded={catalogue !== null} catalogueLoading={catalogueLoading} catalogueError={catalogueError}
+              onLoadCatalogue={() => void loadFullCatalogue()} activeCount={catalogueCounts.activeCount}
+              withoutImages={catalogueCounts.withoutImages} />
             <TextFields label="T · Alapvezetés" value={node.guidance.t} change={(key, value) => changeNode(item => { if (item.type !== "choice") changePair(item.guidance.t, key, value); })} />
             <fieldset className={styles.fieldset}><legend>M · Időzített útmutatások ({node.guidance.cues.length})</legend>
               {cueTimeline && <div className={styles.cueTimeline} aria-label="M-instrukciók idővonala">
