@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 import type { V2Practice, V2Node, V2Cue, V2Text, V2ChoiceOption } from "../lib/practice-v2-types";
 import { getV2EditorRoute, cloneV2EditorScript, canSaveV2EditorScript } from "../lib/practice-v2-editor";
 import type { V2ValidationReport } from "../lib/practice-v2-validator";
+import { applyV2StructureAction, getV2BranchSummary, type V2StructureAction } from "../lib/practice-v2-structure";
 import YasuragiWorkshopNav from "./YasuragiWorkshopNav";
 import styles from "../styles/YasuragiV2VisualEditor.module.css";
 
@@ -122,6 +123,19 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   const route = useMemo(() => script ? getV2EditorRoute(script) : null, [script]);
   const node = script?.nodes.find(item => item.id === selected);
   const enabledSave = canSaveV2EditorScript(serialized, base, validated, report?.ok === true, busy);
+  const branches = useMemo(() => script ? getV2BranchSummary(script, selected) : [], [script, selected]);
+  const canEditStructure = Boolean(node && node.type !== "choice" && !busy);
+
+  function structureAction(action: V2StructureAction) {
+    if (!script || !canEditStructure) return;
+    if (action === "remove" && !window.confirm("Eltávolítod ezt az egységet a tervezet másolatából? A folytatás összekötését a szerkezeti validátor ellenőrzi.")) return;
+    const result = applyV2StructureAction(script, selected, action);
+    if (!result.ok) { setError(result.error); setNotice(""); return; }
+    change(next => { next.nodes = result.script.nodes; next.entry = result.script.entry; });
+    setSelected(result.selectedId);
+    setError("");
+    setNotice(`${result.description} Az eredeti privát tervezet változatlan; mentés előtt ellenőrzés szükséges.`);
+  }
 
   async function inspect(action: "preview" | "save") {
     if (!script || busy || (action === "save" && !enabledSave)) return;
@@ -180,7 +194,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   return <main className={styles.page}>
     <div onClickCapture={guardNavLinks}><YasuragiWorkshopNav format="v2" /></div>
     <header className={styles.header}>
-      <div><span className={styles.eyebrow}>YASURAGI · MŰHELY · UX04a</span><h1>{script.title}</h1>
+      <div><span className={styles.eyebrow}>YASURAGI · MŰHELY · UX04b</span><h1>{script.title}</h1>
         <p>Hárompaneles privát v2 szerkesztő · {script.practiceId} · kiinduló tervezet: {draftId}</p></div>
       <div className={styles.topActions}>
         <span className={dirty ? styles.dirty : styles.clean} role="status">{dirty ? "Nem mentett módosítások" : "Mentett kiinduló állapot"}</span>
@@ -204,7 +218,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
         <button type="button" className={`${styles.unit} ${selected === "entry" ? styles.active : ""}`} aria-current={selected === "entry" ? "step" : undefined} onClick={() => setSelected("entry")}><span>Indulás</span><small>{script.entry.type === "direct" ? "Közvetlen kezdés" : "Időkorlát nélküli választás"}</small></button>
         {route?.path.map((item, index) => <button type="button" key={item.id} className={`${styles.unit} ${selected === item.id ? styles.active : ""}`} aria-current={selected === item.id ? "step" : undefined} onClick={() => setSelected(item.id)}><span>{index + 1}. {item.name}</span><small>{labels[item.type]} · {item.id}</small></button>)}
         {Boolean(route?.other.length) && <><h3 className={styles.altTitle}>Alternatív útvonalak</h3>{route?.other.map(item => <button type="button" key={item.id} className={`${styles.unit} ${selected === item.id ? styles.active : ""}`} aria-current={selected === item.id ? "step" : undefined} onClick={() => setSelected(item.id)}><span>{item.name}</span><small>{labels[item.type]} · {item.id}</small></button>)}</>}
-        <div className={styles.timelineFooter}>Az útvonalak kapcsolatai és sorrendje UX04a-ban olvasható, de nem rendezhető át. Az elágazásszerkesztő az UX04b feladata.</div>
+        <div className={styles.timelineFooter}>A tartások és mozgássorok egyértelmű lineáris kapcsolatai szerkeszthetők. Az elágazások kapcsolatai ebben a körben nem köthetők át.</div>
       </aside>
       <section className={styles.preview} aria-label="Élő szerkesztői előnézet">
         <div className={styles.panelHeader}><h2>Élő előnézet</h2><label className={styles.switch}>Szöveg <select value={full ? "full" : "mini"} onChange={event => setFull(event.target.value === "full")}><option value="full">Teljes</option><option value="mini">Rövid</option></select></label></div>
@@ -239,6 +253,30 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
             <p className={styles.hint}>Az induló választás időkorlát nélküli. Az ágak és képek jelenleg nem módosíthatók.</p>
           </>}
         </div>}
+        {branches.length > 0 && <section className={styles.branchSummary} aria-label="Választási útvonalak">
+          <h3>Helyi útvonalak</h3>
+          <p className={styles.hint}>Az ágak folytatása csak olvasható; nem történik automatikus átvezetés vagy újracsatlakoztatás.</p>
+          {branches.map((branch, index) => <div className={styles.branchItem} key={`${branch.target}-${index}`}>
+            <strong>{branch.label}</strong>
+            <span>{branch.target === script.endNodeId ? "Gyakorlás vége" : `Tovább: ${branch.target}`}</span>
+            {branch.default && <small>Alapértelmezett útvonal</small>}
+            {branch.blocked && <small>Jelenleg blokkolt</small>}
+          </div>)}
+        </section>}
+        {canEditStructure && <section className={styles.structureActions} aria-label="Egység szerkezeti műveletei">
+          <h3>Egység szerkesztése</h3>
+          <p className={styles.hint}>A beszúrás a kijelölt egység után történik, az összes következő kapcsolatot megtartva. A műveletek csak érvényes útvonal esetén alkalmazhatók.</p>
+          <div className={styles.actionGrid}>
+            <button type="button" disabled={busy} onClick={() => structureAction("add_hold")}>+ Tartás</button>
+            <button type="button" disabled={busy} onClick={() => structureAction("add_sequence")}>+ Mozgássor</button>
+            <button type="button" disabled={busy} onClick={() => structureAction("add_transition")}>+ Átvezetés</button>
+            <button type="button" disabled={busy} onClick={() => structureAction("duplicate")}>Másolat</button>
+            <button type="button" disabled={busy} onClick={() => structureAction("move_up")}>Feljebb</button>
+            <button type="button" disabled={busy} onClick={() => structureAction("move_down")}>Lejjebb</button>
+          </div>
+          <button className={styles.danger} type="button" disabled={busy} onClick={() => structureAction("remove")}>Egység eltávolítása</button>
+          <p className={styles.hint}>Elágazás, közös újracsatlakozási pont vagy nem egyértelmű sorrend esetén a művelet indoklással leáll.</p>
+        </section>}
         {node && <div className={styles.fields}>
           <label>Egység neve<input maxLength={240} value={node.name} onChange={event => changeNode(item => { item.name = event.target.value; })} /></label>
           {node.type === "choice" ? <>

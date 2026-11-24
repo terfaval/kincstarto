@@ -56,3 +56,13 @@
 @media(max-width:720px){.page{padding:14px 12px 55px}.workspace{grid-template-columns:minmax(0,1fr)}.timeline,.inspector{grid-column:auto;max-height:none}.timeline{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch}.timeline .panelHeader,.timelineFooter,.altTitle{width:100%}.unit{width:calc(50% - 3px);margin:0}.previewBody{grid-template-columns:minmax(0,1fr);min-height:0}.previewImages{grid-template-columns:repeat(auto-fit,minmax(min(100px,100%),1fr))}.pose img{height:175px}.header{align-items:flex-start}.topActions{width:100%}}
 @media(max-width:420px){.unit{width:100%}.topActions button{flex:1 1 auto}.pose img{height:150px}.preview,.inspector,.timeline{padding:13px}}
 @media(prefers-reduced-motion:reduce){.page *, .page *::before,.page *::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+/* UX04b: bounded editorial structure actions and read-only branch summary. */
+.structureActions,.branchSummary{display:grid;gap:10px;margin-bottom:18px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.structureActions h3,.branchSummary h3{margin:0;font-size:14px;font-weight:650}
+.actionGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.actionGrid button{min-width:0;white-space:normal;text-align:center}
+.structureActions .danger{border-color:rgba(166,79,61,.42);color:#a4573e;background:transparent}
+.branchItem{display:grid;gap:3px;padding:9px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere;font-size:12px}
+.branchItem:last-child{border:0}.branchItem strong{font-size:12px}.branchItem span{color:var(--muted)}.branchItem small{color:#a65e4b}
+@media(max-width:420px){.actionGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
