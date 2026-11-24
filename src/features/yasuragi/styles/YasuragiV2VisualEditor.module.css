@@ -66,3 +66,14 @@
 .branchItem{display:grid;gap:3px;padding:9px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere;font-size:12px}
 .branchItem:last-child{border:0}.branchItem strong{font-size:12px}.branchItem span{color:var(--muted)}.branchItem small{color:#a65e4b}
 @media(max-width:420px){.actionGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* UX04c: deliberate local branch editing, no canvas graph or automatic yoga transitions. */
+.branchBuilder,.newBranch{display:grid;gap:10px;margin:0 0 18px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.branchBuilder h3{margin:0;font-size:14px;font-weight:650}
+.branchBuilder label,.newBranch label,.branchControls label{display:grid;gap:6px;font-size:12px;font-weight:600;min-width:0}
+.branchBuilder select,.newBranch select,.branchControls select{box-sizing:border-box;width:100%;padding:10px 11px;background:var(--surface);border:1px solid var(--line);border-radius:9px;font-size:12px}
+.branchControls{display:grid;gap:11px}
+.branchOptionActions{display:flex;flex-wrap:wrap;gap:7px}
+.branchOptionActions .danger{color:#a4573e;border-color:rgba(166,79,61,.42)}
+.newBranch{margin-top:10px;margin-bottom:0}
+@media(max-width:420px){.branchBuilder,.newBranch{padding:11px}.branchOptionActions button{flex:1 1 auto}}
