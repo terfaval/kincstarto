@@ -68,11 +68,11 @@ test('UX04f: pose-first UI uses a two-stage confirmation, catalogue images and n
   const css = await read('src/features/yasuragi/styles/YasuragiV2VisualEditor.module.css');
   assert.match(ui, /function NewUnitComposer/);
   assert.match(ui, /aria-label="Új egység képsorrendje"/);
-  assert.match(ui, /onCreate=\{selectedIds => structureAction/);
+  assert.match(ui, /onCreate=\{(?:\(selectedIds, setup\)|selectedIds) => structureAction/);
   assert.match(ui, /onClick=\{\(\) => setCreateKind\("hold"\)\}/);
   assert.match(ui, /onClick=\{\(\) => setCreateKind\("sequence"\)\}/);
   assert.match(ui, /onClick=\{\(\) => setCreateKind\("transition"\)\}/);
-  assert.match(ui, /disabled=\{disabled \|\| !ready\}/);
+  assert.match(ui, /disabled=\{disabled \|\| !ready(?: \|\| \(timingMode === "self_paced" && !validSelfPaced\))?\}/);
   assert.match(ui, /available = Object.values\(poses\).filter\(pose => pose.imageUrl\)/);
   assert.match(ui, /onLoadCatalogue=\{\(\) => void loadFullCatalogue\(\)\}/);
   assert.doesNotMatch(ui, /onClick=\{\(\) => structureAction\("add_hold"\)\}/);

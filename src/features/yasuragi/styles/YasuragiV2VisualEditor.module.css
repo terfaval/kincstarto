@@ -134,3 +134,14 @@
 .selfPacedComposer .fieldset{background:var(--panel)}
 .selfPacedComposer .newUnitActions button{min-height:44px}
 @media(max-width:420px){.selfPacedComposer{padding:10px}.selfPacedComposer .timeGrid{grid-template-columns:minmax(0,1fr)}}
+
+/* UX04h: compose a newly illustrated self-paced unit with authored T and mandatory exit. */
+.newUnitTiming{display:grid;gap:10px;min-width:0;margin:0;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.newUnitTiming legend{padding:0 5px;font-size:12px;font-weight:650}
+.timingModeChoices{display:flex;gap:7px;flex-wrap:wrap}
+.timingModeChoices button{min-height:44px;flex:1 1 132px}
+.timingModeChoices button.timingModeActive{border-color:#a65e4b;background:var(--panel)}
+.newUnitSelfPaced{display:grid;gap:10px;min-width:0}
+.newUnitSelfPaced .fieldset{background:var(--panel)}
+.newUnitSelfPaced .hint{margin:0}
+@media(max-width:420px){.newUnitTiming{padding:9px}.newUnitSelfPaced .timeGrid{grid-template-columns:minmax(0,1fr)}}

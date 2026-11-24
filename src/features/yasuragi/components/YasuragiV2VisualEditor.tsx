@@ -8,6 +8,7 @@ import { applyV2StructureAction, getV2BranchSummary, type V2StructureAction } fr
 import { applyV2BranchAction, getV2BranchPoseIds, getV2RejoinCandidates, type V2BranchAction } from "../lib/practice-v2-branches";
 import { getV2EditorialBranchLanes, getV2CueWindows, replaceV2VisiblePose } from "../lib/practice-v2-editor-ergonomics";
 import { convertV2UnitToSelfPaced, type V2SelfPacedSetup } from "../lib/practice-v2-self-paced-editor";
+import { createV2SelfPacedUnit, type V2NewSelfPacedSetup } from "../lib/practice-v2-new-self-paced";
 import YasuragiWorkshopNav from "./YasuragiWorkshopNav";
 import styles from "../styles/YasuragiV2VisualEditor.module.css";
 
@@ -120,13 +121,24 @@ function NewUnitComposer({ kind, poses, disabled, catalogueLoaded, catalogueLoad
   catalogueLoading: boolean;
   catalogueError: string;
   onLoadCatalogue: () => void;
-  onCreate: (poseIds: string[]) => void;
+  onCreate: (poseIds: string[], setup?: V2NewSelfPacedSetup) => void;
   onCancel: () => void;
 }) {
   const count = kind === "hold" ? 1 : 2;
   const [selectedIds, setSelectedIds] = useState<string[]>(Array(count).fill(""));
   const [slot, setSlot] = useState(0);
   const [query, setQuery] = useState("");
+  const [timingMode, setTimingMode] = useState<"fixed" | "self_paced">("fixed");
+  const [maxActiveSec, setMaxActiveSec] = useState(60);
+  const [typicalActiveSec, setTypicalActiveSec] = useState(45);
+  const [exitDurationSec, setExitDurationSec] = useState(15);
+  const [guidanceText, setGuidanceText] = useState<V2Text>({ full: "", mini: "" });
+  const [exitText, setExitText] = useState<V2Text>({ full: "", mini: "" });
+  const validText = (text: V2Text) => Boolean(text.full.trim() && text.mini.trim() && text.full.length <= 1800 && text.mini.length <= 600);
+  const validSelfPaced = Number.isSafeInteger(maxActiveSec) && maxActiveSec >= 1 && maxActiveSec <= 7200
+    && Number.isSafeInteger(typicalActiveSec) && typicalActiveSec >= 1 && typicalActiveSec <= maxActiveSec
+    && Number.isSafeInteger(exitDurationSec) && exitDurationSec >= 5 && exitDurationSec <= 300
+    && validText(guidanceText) && validText(exitText);
   const term = query.trim().toLocaleLowerCase("hu-HU");
   const available = Object.values(poses).filter(pose => pose.imageUrl)
     .sort((a, b) => a.name.localeCompare(b.name, "hu") || a.id.localeCompare(b.id));
@@ -170,11 +182,36 @@ function NewUnitComposer({ kind, poses, disabled, catalogueLoaded, catalogueLoad
       })}
       {matches.length === 0 && <p className={styles.hint}>Nincs ilyen, képpel rendelkező ászana a betöltött kínálatban.</p>}
     </div>
+    <fieldset className={styles.newUnitTiming}>
+      <legend>Időzítés az új egységhez</legend>
+      <div className={styles.timingModeChoices} role="group" aria-label="Új egység időzítési módja">
+        <button type="button" disabled={disabled} aria-pressed={timingMode === "fixed"}
+          className={timingMode === "fixed" ? styles.timingModeActive : ""} onClick={() => setTimingMode("fixed")}>Rögzített idő</button>
+        <button type="button" disabled={disabled} aria-pressed={timingMode === "self_paced"}
+          className={timingMode === "self_paced" ? styles.timingModeActive : ""} onClick={() => setTimingMode("self_paced")}>Saját ritmus · Kész</button>
+      </div>
+      {timingMode === "self_paced" ? <div className={styles.newUnitSelfPaced}>
+        <p className={styles.hint}>Írd meg az alapvezetést és a Kész utáni átvezetést is. A Kész nem kihagyja, hanem elindítja a kötelező kilépési szakaszt; nincs kötelező minimális aktív idő.</p>
+        <div className={styles.timeGrid}>
+          <Numeric title="Aktív felső korlát (mp)" value={maxActiveSec} min={1} max={7200} change={setMaxActiveSec} />
+          <Numeric title="Becsült aktív idő (mp)" value={typicalActiveSec} min={1} max={7200} change={setTypicalActiveSec} />
+          <Numeric title="Kilépési átvezetés (mp)" value={exitDurationSec} min={5} max={300} change={setExitDurationSec} />
+        </div>
+        <TextFields label="T · Új szakasz alapvezetése" value={guidanceText}
+          change={(key, value) => setGuidanceText(current => ({ ...current, [key]: value }))} />
+        <TextFields label="Kilépési átvezetés · külön megírt szöveg" value={exitText}
+          change={(key, value) => setExitText(current => ({ ...current, [key]: value }))} />
+        <p className={styles.hint}>Becsült idő az átvezetéssel: {typicalActiveSec + exitDurationSec} mp. A teljes gyakorlat időkeretét a v2 validátor ellenőrzi.</p>
+      </div> : <p className={styles.hint}>Alapesetben 60 mp-es, rögzített idejű egység jön létre, amelynek T-szövege utólag szerkeszthető.</p>}
+    </fieldset>
     <div className={styles.newUnitActions}>
-      <button type="button" disabled={disabled || !ready} onClick={() => onCreate([...selectedIds])}>Egység beszúrása</button>
+      <button type="button" disabled={disabled || !ready || (timingMode === "self_paced" && !validSelfPaced)}
+        onClick={() => onCreate([...selectedIds], timingMode === "self_paced" ? {
+          guidanceText, timing: { maxActiveSec, typicalActiveSec, exitDurationSec, exitText },
+        } : undefined)}>{timingMode === "self_paced" ? "Saját ritmusú egység beszúrása" : "Egység beszúrása"}</button>
       <button type="button" disabled={disabled} onClick={onCancel}>Mégse</button>
     </div>
-    <p className={styles.hint}>Új egység létrehozásakor a vezetőszöveg szerkesztendő minta. Sem publikálás, sem automatikus jóváhagyás nem történik.</p>
+    <p className={styles.hint}>A kiválasztott ászana aktív státusza nem jelent szakmai jóváhagyást. Nem történik publikálás; a mentés külön ellenőrzést igényel.</p>
   </div>;
 }
 
@@ -348,14 +385,16 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
     setNotice("Ászanakép cserélve a helyi másolatban. Ellenőrizd a vezetőszöveget és az anatómiai átvezetést; mentés előtt szerkezeti ellenőrzés szükséges.");
   }
 
-  function structureAction(action: V2StructureAction, newPoseIds?: string[]) {
+  function structureAction(action: V2StructureAction, newPoseIds?: string[], newSelfPaced?: V2NewSelfPacedSetup) {
     if (!script || !canEditStructure) return;
     if (action === "remove" && !window.confirm("Eltávolítod ezt az egységet a tervezet másolatából? A folytatás összekötését a szerkezeti validátor ellenőrzi.")) return;
     const selection = newPoseIds ? {
       poseIds: newPoseIds,
       allowedPoseIds: Object.values(allPoses).filter(pose => Boolean(pose.imageUrl)).map(pose => pose.id),
     } : undefined;
-    const result = applyV2StructureAction(script, selected, action, selection);
+    const result = newSelfPaced && selection && (action === "add_hold" || action === "add_sequence" || action === "add_transition")
+      ? createV2SelfPacedUnit(script, selected, action === "add_hold" ? "hold" : action === "add_transition" ? "transition" : "sequence", selection, newSelfPaced)
+      : applyV2StructureAction(script, selected, action, selection);
     if (!result.ok) { setError(result.error); setNotice(""); return; }
     change(next => { next.nodes = result.script.nodes; next.entry = result.script.entry; });
     setSelected(result.selectedId);
@@ -589,7 +628,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
           {createKind && <NewUnitComposer key={`${selected}-${createKind}`} kind={createKind} poses={allPoses} disabled={busy}
             catalogueLoaded={catalogue !== null} catalogueLoading={catalogueLoading} catalogueError={catalogueError}
             onLoadCatalogue={() => void loadFullCatalogue()} onCancel={() => setCreateKind(null)}
-            onCreate={selectedIds => structureAction(createKind === "hold" ? "add_hold" : createKind === "sequence" ? "add_sequence" : "add_transition", selectedIds)} />}
+            onCreate={(selectedIds, setup) => structureAction(createKind === "hold" ? "add_hold" : createKind === "sequence" ? "add_sequence" : "add_transition", selectedIds, setup)} />}
           <button className={styles.danger} type="button" disabled={busy} onClick={() => structureAction("remove")}>Egység eltávolítása</button>
           <p className={styles.hint}>Elágazás, közös újracsatlakozási pont vagy nem egyértelmű sorrend esetén a művelet indoklással leáll.</p>
         </section>}
