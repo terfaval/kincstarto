@@ -77,3 +77,30 @@
 .branchOptionActions .danger{color:#a4573e;border-color:rgba(166,79,61,.42)}
 .newBranch{margin-top:10px;margin-bottom:0}
 @media(max-width:420px){.branchBuilder,.newBranch{padding:11px}.branchOptionActions button{flex:1 1 auto}}
+
+/* UX04d: editorial branch lanes, visible pose picker and M time-window overview. */
+.branchLanes{margin:16px 0;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);display:grid;gap:9px}
+.branchLanes h3{margin:0;font-size:13px}.branchLane{display:grid;gap:5px;padding:10px;border-left:3px solid #a65e4b;background:var(--panel);border-radius:7px;min-width:0}
+.branchLane.defaultLane{border-left-color:var(--brand-ink)}
+.branchLane>.laneOwner{min-height:0;padding:3px 0;border:0;text-align:left;background:transparent!important;font-size:12px;font-weight:650}
+.branchLane>small{font-size:10px;color:var(--muted)}
+.laneStops{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.laneStops button{min-height:32px;padding:5px 6px;font-size:10px;text-align:left;max-width:100%;overflow-wrap:anywhere}
+.poseSlotList{display:flex;gap:6px;flex-wrap:wrap}
+.poseSlotList button{min-height:40px;max-width:100%;overflow-wrap:anywhere;text-align:left}
+.poseSlotList button.activePoseSlot{border-color:#a65e4b;background:var(--surface-2)}
+.posePickerResults{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(104px,100%),1fr));gap:7px;max-height:310px;overflow-y:auto;overscroll-behavior:contain}
+.posePickerResults button{display:grid;align-content:start;gap:5px;padding:7px;min-width:0;min-height:110px;text-align:center;font-size:11px;line-height:1.3}
+.posePickerResults img{width:100%;height:82px;object-fit:contain;mix-blend-mode:multiply}
+.posePickerResults span{overflow-wrap:anywhere}
+.posePickerResults button.currentPose{border-color:#a65e4b;background:var(--surface-2)}
+.cueTimeline{display:grid;gap:8px;padding:10px;border:1px solid var(--line);background:var(--surface-2);border-radius:10px}
+.cueTimelineLegend{display:grid;gap:3px;font-size:11px}.cueTimelineLegend small{font-weight:400;color:var(--muted);line-height:1.5}
+.cueScale{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cueRailRow{display:grid;gap:4px;align-items:center;text-align:left;padding:6px!important;min-height:48px!important}
+.cueRailLabel{font-size:11px;font-weight:650}.cueRailLabel em{font-weight:400;font-style:normal;color:#a65e4b}
+.cueRail{position:relative;display:block;height:10px;border-radius:12px;background:var(--line);overflow:hidden}
+.cueStartWindow,.cueMinimum{position:absolute;height:100%;display:block;min-width:2px;top:0}
+.cueStartWindow{background:rgba(166,94,75,.33)}.cueMinimum{background:#a65e4b;height:65%;top:17%}
+.cueRailTime{font-size:10px;font-variant-numeric:tabular-nums;color:var(--muted)}
+@media(max-width:420px){.branchLanes,.cueTimeline{padding:9px}.posePickerResults{grid-template-columns:repeat(2,minmax(0,1fr))}.laneStops{flex-direction:column;align-items:flex-start}}

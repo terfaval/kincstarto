@@ -6,6 +6,7 @@ import { getV2EditorRoute, cloneV2EditorScript, canSaveV2EditorScript } from "..
 import type { V2ValidationReport } from "../lib/practice-v2-validator";
 import { applyV2StructureAction, getV2BranchSummary, type V2StructureAction } from "../lib/practice-v2-structure";
 import { applyV2BranchAction, getV2BranchPoseIds, getV2RejoinCandidates, type V2BranchAction } from "../lib/practice-v2-branches";
+import { getV2EditorialBranchLanes, getV2CueWindows, replaceV2VisiblePose } from "../lib/practice-v2-editor-ergonomics";
 import YasuragiWorkshopNav from "./YasuragiWorkshopNav";
 import styles from "../styles/YasuragiV2VisualEditor.module.css";
 
@@ -54,6 +55,44 @@ function Numeric({ title, value, min, max, change }: { title: string; value: num
   return <label>{title}
     <input type="number" inputMode="numeric" min={min} max={max} step={1} value={value} onChange={event => change(Number(event.target.value))} />
   </label>;
+}
+
+/** Uses only illustrated poses already returned by the private draft API. */
+function PosePicker({ node, poses, disabled, onSwap }: {
+  node: Extract<V2Node, { type: "hold" | "sequence" }>;
+  poses: Record<string, PosePhoto>;
+  disabled: boolean;
+  onSwap: (slot: number, poseId: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [slot, setSlot] = useState(0);
+  const slots = node.type === "hold" ? [node.poseId] : node.poseIds;
+  const activeSlot = Math.min(slot, slots.length - 1);
+  const term = query.trim().toLocaleLowerCase("hu-HU");
+  const all = Object.values(poses).filter(pose => pose.imageUrl).sort((a, b) => a.name.localeCompare(b.name, "hu"));
+  const matches = all.filter(pose => !term || `${pose.name} ${pose.id}`.toLocaleLowerCase("hu-HU").includes(term));
+  return <fieldset className={styles.fieldset}>
+    <legend>Ászanák · képes választó</legend>
+    <p className={styles.hint}>A szerkesztőben már ismert, elérhető képek közül választhatsz. Nem a teljes ászanakatalógus.</p>
+    <div className={styles.poseSlotList} role="group" aria-label="Képpozíció kiválasztása">
+      {slots.map((id, index) => <button key={`${index}-${id}`} type="button" aria-pressed={activeSlot === index}
+        className={activeSlot === index ? styles.activePoseSlot : ""} onClick={() => setSlot(index)}>
+        {slots.length > 1 ? `${index + 1}. kép` : "Tartás"} · {poses[id]?.name || id}
+      </button>)}
+    </div>
+    <label>Ászana keresése<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Név vagy azonosító" /></label>
+    <p className={styles.hint} role="status">{matches.length} találat · legfeljebb 24 kép látható</p>
+    <div className={styles.posePickerResults} role="group" aria-label="Keresett ászanák">
+      {matches.slice(0, 24).map(pose => <button key={pose.id} type="button" disabled={disabled || pose.id === slots[activeSlot]}
+        aria-label={`${pose.name}, ${pose.id === slots[activeSlot] ? "jelenlegi ászana" : "ászana kiválasztása"}`}
+        className={pose.id === slots[activeSlot] ? styles.currentPose : ""}
+        onClick={() => onSwap(activeSlot, pose.id)}>
+        <img src={pose.imageUrl!} alt="" loading="lazy" />
+        <span>{pose.name}</span>
+      </button>)}
+      {matches.length === 0 && <p className={styles.hint}>Nincs ilyen ászana a betöltött képek között.</p>}
+    </div>
+  </fieldset>;
 }
 
 export default function YasuragiV2VisualEditor({ draftId }: { draftId: string }) {
@@ -125,7 +164,9 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   });
   const changePair = (target: V2Text, key: keyof V2Text, value: string) => { target[key] = value; };
   const route = useMemo(() => script ? getV2EditorRoute(script) : null, [script]);
+  const branchLanes = useMemo(() => script ? getV2EditorialBranchLanes(script) : [], [script]);
   const node = script?.nodes.find(item => item.id === selected);
+  const cueTimeline = useMemo(() => node && node.type !== "choice" ? getV2CueWindows(node) : null, [node]);
   const enabledSave = canSaveV2EditorScript(serialized, base, validated, report?.ok === true, busy);
   const branches = useMemo(() => script ? getV2BranchSummary(script, selected) : [], [script, selected]);
   const canEditStructure = Boolean(node && node.type !== "choice" && !busy);
@@ -146,6 +187,15 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
     setSelected(result.selectedId);
     setError("");
     setNotice(`${result.description} Az eredeti tervezet érintetlen; mentés előtt szerkezeti ellenőrzés szükséges.`);
+  }
+
+  function poseAction(slot: number, poseId: string) {
+    if (!script || !node || node.type === "choice" || busy) return;
+    const result = replaceV2VisiblePose(script, node.id, slot, poseId, Object.keys(poses));
+    if (!result.ok) { setError(result.error); return; }
+    change(next => { next.nodes = result.script.nodes; });
+    setError("");
+    setNotice("Ászanakép cserélve a helyi másolatban. Ellenőrizd a vezetőszöveget és az anatómiai átvezetést; mentés előtt szerkezeti ellenőrzés szükséges.");
   }
 
   function structureAction(action: V2StructureAction) {
@@ -248,7 +298,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   return <main className={styles.page}>
     <div onClickCapture={guardNavLinks}><YasuragiWorkshopNav format="v2" /></div>
     <header className={styles.header}>
-      <div><span className={styles.eyebrow}>YASURAGI · MŰHELY · UX04c</span><h1>{script.title}</h1>
+      <div><span className={styles.eyebrow}>YASURAGI · MŰHELY · UX04d</span><h1>{script.title}</h1>
         <p>Hárompaneles privát v2 szerkesztő · {script.practiceId} · kiinduló tervezet: {draftId}</p></div>
       <div className={styles.topActions}>
         <span className={dirty ? styles.dirty : styles.clean} role="status">{dirty ? "Nem mentett módosítások" : "Mentett kiinduló állapot"}</span>
@@ -272,6 +322,22 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
         <button type="button" className={`${styles.unit} ${selected === "entry" ? styles.active : ""}`} aria-current={selected === "entry" ? "step" : undefined} onClick={() => setSelected("entry")}><span>Indulás</span><small>{script.entry.type === "direct" ? "Közvetlen kezdés" : "Időkorlát nélküli választás"}</small></button>
         {route?.path.map((item, index) => <button type="button" key={item.id} className={`${styles.unit} ${selected === item.id ? styles.active : ""}`} aria-current={selected === item.id ? "step" : undefined} onClick={() => setSelected(item.id)}><span>{index + 1}. {item.name}</span><small>{labels[item.type]} · {item.id}</small></button>)}
         {Boolean(route?.other.length) && <><h3 className={styles.altTitle}>Alternatív útvonalak</h3>{route?.other.map(item => <button type="button" key={item.id} className={`${styles.unit} ${selected === item.id ? styles.active : ""}`} aria-current={selected === item.id ? "step" : undefined} onClick={() => setSelected(item.id)}><span>{item.name}</span><small>{labels[item.type]} · {item.id}</small></button>)}</>}
+        {branchLanes.length > 0 && <section className={styles.branchLanes} aria-label="Választási útvonalak és találkozások">
+          <h3>Választások és csatlakozások</h3>
+          <p className={styles.hint}>A nyilak a szerkesztett alapfolytatást szemléltetik; ez nem új útvonalmotor.</p>
+          {branchLanes.map(lane => <div key={`${lane.ownerId}-${lane.optionId}`} className={`${styles.branchLane} ${lane.isDefault ? styles.defaultLane : ""}`}>
+            <button type="button" className={styles.laneOwner} onClick={() => setSelected(lane.ownerId)}>
+              {lane.ownerName} · {lane.label}
+            </button>
+            <small>{lane.isDefault ? "Alapfolytatás" : lane.blocked ? "Blokkolt lehetőség" : "Alternatív út"}</small>
+            <div className={styles.laneStops}>
+              <button type="button" onClick={() => setSelected(lane.targetId)} disabled={lane.targetId === script.endNodeId}>Indul: {script.nodes.find(item => item.id === lane.targetId)?.name || "Gyakorlás vége"}</button>
+              {lane.pathIds.length > 1 && <span aria-label={`${lane.pathIds.length} ágegység`}>→ {lane.pathIds.length} egység</span>}
+              <span aria-hidden="true">→</span>
+              {lane.joinId && lane.joinId !== script.endNodeId ? <button type="button" onClick={() => setSelected(lane.joinId!)}>Találkozás: {script.nodes.find(item => item.id === lane.joinId)?.name || lane.joinId}</button> : <span>{lane.joinId ? "Gyakorlás vége" : "Nincs megállapított találkozás"}</span>}
+            </div>
+          </div>)}
+        </section>}
         <div className={styles.timelineFooter}>A tartások és mozgássorok szerkeszthetők; a döntési ágak és az újracsatlakozási pontok külön helyi szerkesztőben alakíthatók.</div>
       </aside>
       <section className={styles.preview} aria-label="Élő szerkesztői előnézet">
@@ -367,9 +433,25 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
                 <TextFields label="Kilépési vezetőszöveg" value={node.timing.exit.text} change={(key, value) => changeNode(item => { if (item.type !== "choice" && item.timing.mode === "self_paced") changePair(item.timing.exit.text, key, value); })} />
               </>}
             </fieldset>
+            <PosePicker node={node} poses={poses} disabled={busy} onSwap={poseAction} />
             <TextFields label="T · Alapvezetés" value={node.guidance.t} change={(key, value) => changeNode(item => { if (item.type !== "choice") changePair(item.guidance.t, key, value); })} />
             <fieldset className={styles.fieldset}><legend>M · Időzített útmutatások ({node.guidance.cues.length})</legend>
-              {node.guidance.cues.map((cue, index) => <div className={styles.cueEditor} key={cue.id}>
+              {cueTimeline && <div className={styles.cueTimeline} aria-label="M-instrukciók idővonala">
+                <div className={styles.cueTimelineLegend}><strong>Aktív szakasz · {SECOND(cueTimeline.activeSec)}</strong><small>Világos sáv: indulási ablak · sötét sáv: minimális láthatóság</small></div>
+                <div className={styles.cueScale}><span>0 mp</span><span>{SECOND(cueTimeline.activeSec)}</span></div>
+                {cueTimeline.windows.map(window => <button key={`${window.id}-${window.index}`} type="button" className={styles.cueRailRow}
+                  aria-label={`${window.id}: indulás ${window.atSec} másodpercnél, legkésőbb ${window.latestSec} másodpercnél. Minimum ${window.minVisibleSec} másodperc.`}
+                  onClick={() => document.getElementById(`yasuragi-cue-${node.id}-${window.id}`)?.querySelector("input")?.focus()}>
+                  <span className={styles.cueRailLabel}>{window.id}{!window.valid && <em> · ellenőrizendő</em>}</span>
+                  <span className={styles.cueRail} aria-hidden="true">
+                    <span className={styles.cueStartWindow} style={{ left: `${window.startPercent}%`, width: `${Math.max(0.5, window.windowPercent)}%` }} />
+                    <span className={styles.cueMinimum} style={{ left: `${window.startPercent}%`, width: `${Math.max(0.5, window.minimumPercent)}%` }} />
+                  </span>
+                  <span className={styles.cueRailTime}>{window.atSec}–{window.latestSec} mp</span>
+                </button>)}
+                {cueTimeline.windows.length === 0 && <p className={styles.hint}>Még nincs időzített útmutatás.</p>}
+              </div>}
+              {node.guidance.cues.map((cue, index) => <div className={styles.cueEditor} id={`yasuragi-cue-${node.id}-${cue.id}`} key={cue.id}>
                 <div className={styles.cueHeader}><strong>{cue.id}</strong><button type="button" onClick={() => changeNode(item => { if (item.type !== "choice") item.guidance.cues.splice(index, 1); })}>Eltávolítás</button></div>
                 <div className={styles.timeGrid}>
                   {([ ["atLocalSec", "Indul (mp)"], ["latestStartLocalSec", "Legkésőbb (mp)"], ["minVisibleSec", "Minimum (mp)"], ["maxVisibleSec", "Maximum (mp)"] ] as const).map(([key, title]) => <Numeric key={key} title={title} value={cue[key]} min={key === "atLocalSec" || key === "latestStartLocalSec" ? 0 : 1} max={14400} change={value => changeNode(item => { if (item.type !== "choice") item.guidance.cues[index][key] = value; })} />)}
