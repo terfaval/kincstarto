@@ -112,3 +112,17 @@
 .catalogueLoader .catalogueError{color:#a4573e}
 .posePickerResults button small{font-weight:400;font-size:10px;color:var(--muted);line-height:1.25}
 @media(max-width:420px){.catalogueLoader button{width:100%}}
+
+/* UX04f: explicit pose-first unit creation; no placeholder image insertion. */
+.newUnitComposer{display:grid;gap:11px;margin:5px 0 10px;padding:12px;border:1px solid var(--line);border-radius:11px;background:var(--panel);min-width:0}
+.newUnitComposer h4{margin:0;font-size:13px;font-weight:650}
+.newUnitComposer>label{display:grid;gap:6px;font-size:12px;font-weight:600}
+.newUnitComposer input[type=search]{width:100%;box-sizing:border-box;padding:10px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:inherit}
+.newUnitSlots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr));gap:8px}
+.newUnitSlots button{min-width:0;min-height:136px;display:grid;gap:6px;justify-items:center;align-content:start;text-align:center;overflow-wrap:anywhere}
+.newUnitSlots button.newUnitActiveSlot{border-color:#a65e4b;background:var(--surface-2)}
+.newUnitSlots img{width:100%;height:84px;object-fit:contain;mix-blend-mode:multiply}
+.newUnitSlots small{font-size:11px;font-weight:400;color:var(--muted)}
+.newUnitEmpty{min-height:84px;display:flex;align-items:center;font-size:11px;color:var(--muted)}
+.newUnitActions{display:flex;gap:8px;flex-wrap:wrap}.newUnitActions button{min-height:44px;flex:1 1 auto}
+@media(max-width:420px){.newUnitComposer{padding:9px}.newUnitSlots{grid-template-columns:repeat(2,minmax(0,1fr))}.newUnitSlots button{padding:7px}}

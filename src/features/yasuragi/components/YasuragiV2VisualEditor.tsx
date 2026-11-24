@@ -110,6 +110,73 @@ function PosePicker({ node, poses, disabled, onSwap, catalogueLoaded, catalogueL
   </fieldset>;
 }
 
+/** Explicit pose-first creation, separate from the existing post-creation pose swapper. */
+function NewUnitComposer({ kind, poses, disabled, catalogueLoaded, catalogueLoading, catalogueError, onLoadCatalogue, onCreate, onCancel }: {
+  kind: "hold" | "sequence" | "transition";
+  poses: Record<string, PosePhoto>;
+  disabled: boolean;
+  catalogueLoaded: boolean;
+  catalogueLoading: boolean;
+  catalogueError: string;
+  onLoadCatalogue: () => void;
+  onCreate: (poseIds: string[]) => void;
+  onCancel: () => void;
+}) {
+  const count = kind === "hold" ? 1 : 2;
+  const [selectedIds, setSelectedIds] = useState<string[]>(Array(count).fill(""));
+  const [slot, setSlot] = useState(0);
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLocaleLowerCase("hu-HU");
+  const available = Object.values(poses).filter(pose => pose.imageUrl)
+    .sort((a, b) => a.name.localeCompare(b.name, "hu") || a.id.localeCompare(b.id));
+  const matches = available.filter(pose => !term || `${pose.name} ${pose.id}`.toLocaleLowerCase("hu-HU").includes(term));
+  const ready = selectedIds.length === count && selectedIds.every(id => id && poses[id]?.imageUrl) && new Set(selectedIds).size === count;
+  const selectPose = (poseId: string) => {
+    if (disabled || !poses[poseId]?.imageUrl || selectedIds.some((id, i) => i !== slot && id === poseId)) return;
+    setSelectedIds(current => current.map((id, index) => index === slot ? poseId : id));
+    if (count === 2 && slot === 0 && !selectedIds[1]) setSlot(1);
+  };
+  return <div className={styles.newUnitComposer} role="group" aria-label="Új egység ászanáinak kiválasztása">
+    <h4>{kind === "hold" ? "Új tartás · ászana" : kind === "transition" ? "Új átvezetés · képsorrend" : "Új mozgássor · képsorrend"}</h4>
+    <p className={styles.hint}>Válaszd ki {count === 1 ? "a tartás ászanáját" : "a két különböző ászanát a megjelenés sorrendjében"}, majd erősítsd meg a beszúrást. A katalógusbeli aktív státusz nem jelent szakmai validációt.</p>
+    <div className={styles.newUnitSlots} role="group" aria-label="Új egység képsorrendje">
+      {selectedIds.map((id, index) => <button key={index} type="button" disabled={disabled} aria-pressed={slot === index}
+        className={slot === index ? styles.newUnitActiveSlot : ""} onClick={() => setSlot(index)}>
+        <span>{count === 1 ? "Tartás" : `${index + 1}. kép`}</span>
+        {id && poses[id]?.imageUrl ? <img src={poses[id].imageUrl!} alt="" /> : <span className={styles.newUnitEmpty}>Válassz ászanát</span>}
+        <small>{id ? poses[id]?.name || id : "Még nincs kiválasztva"}</small>
+      </button>)}
+    </div>
+    <div className={styles.catalogueLoader}>
+      <button type="button" disabled={disabled || catalogueLoading} onClick={onLoadCatalogue}>
+        {catalogueLoading ? "Ászanatár betöltése…" : catalogueLoaded ? "Teljes ászanatár frissítése" : "Teljes ászanatár betöltése"}
+      </button>
+      {catalogueError && <small role="alert" className={styles.catalogueError}>{catalogueError}</small>}
+    </div>
+    <label>Ászana keresése az új egységhez<input type="search" value={query} disabled={disabled} onChange={event => setQuery(event.target.value)} placeholder="Név vagy azonosító" /></label>
+    <p className={styles.hint} role="status">{matches.length} találat · legfeljebb 24 kép jelenik meg</p>
+    <div className={styles.posePickerResults} role="group" aria-label="Új egység választható ászanái">
+      {matches.slice(0, 24).map(pose => {
+        const takenElsewhere = selectedIds.some((id, index) => index !== slot && id === pose.id);
+        return <button key={pose.id} type="button" disabled={disabled || takenElsewhere}
+          aria-label={`${pose.name}${takenElsewhere ? ", másik képpozícióban már kiválasztva" : ", kiválasztás"}`}
+          className={selectedIds[slot] === pose.id ? styles.currentPose : ""}
+          aria-pressed={selectedIds[slot] === pose.id} onClick={() => selectPose(pose.id)}>
+          <img src={pose.imageUrl!} alt="" loading="lazy" />
+          <span>{pose.name}</span>
+          {catalogueLoaded && <small>{pose.validated ? "Validált ászana" : "Szakmai validáció nincs igazolva"}</small>}
+        </button>;
+      })}
+      {matches.length === 0 && <p className={styles.hint}>Nincs ilyen, képpel rendelkező ászana a betöltött kínálatban.</p>}
+    </div>
+    <div className={styles.newUnitActions}>
+      <button type="button" disabled={disabled || !ready} onClick={() => onCreate([...selectedIds])}>Egység beszúrása</button>
+      <button type="button" disabled={disabled} onClick={onCancel}>Mégse</button>
+    </div>
+    <p className={styles.hint}>Új egység létrehozásakor a vezetőszöveg szerkesztendő minta. Sem publikálás, sem automatikus jóváhagyás nem történik.</p>
+  </div>;
+}
+
 export default function YasuragiV2VisualEditor({ draftId }: { draftId: string }) {
   const [script, setScript] = useState<V2Practice | null>(null);
   const [base, setBase] = useState("");
@@ -130,6 +197,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   const [branchUnit, setBranchUnit] = useState<"hold" | "transition">("hold");
   const [joinChoice, setJoinChoice] = useState("");
   const [newOptionTarget, setNewOptionTarget] = useState("");
+  const [createKind, setCreateKind] = useState<"hold" | "sequence" | "transition" | null>(null);
   const latest = useRef("");
   const allPoses = useMemo(() => ({ ...poses, ...(catalogue ?? {}) }), [poses, catalogue]);
   const serialized = script ? JSON.stringify(script) : "";
@@ -243,13 +311,18 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
     setNotice("Ászanakép cserélve a helyi másolatban. Ellenőrizd a vezetőszöveget és az anatómiai átvezetést; mentés előtt szerkezeti ellenőrzés szükséges.");
   }
 
-  function structureAction(action: V2StructureAction) {
+  function structureAction(action: V2StructureAction, newPoseIds?: string[]) {
     if (!script || !canEditStructure) return;
     if (action === "remove" && !window.confirm("Eltávolítod ezt az egységet a tervezet másolatából? A folytatás összekötését a szerkezeti validátor ellenőrzi.")) return;
-    const result = applyV2StructureAction(script, selected, action);
+    const selection = newPoseIds ? {
+      poseIds: newPoseIds,
+      allowedPoseIds: Object.values(allPoses).filter(pose => Boolean(pose.imageUrl)).map(pose => pose.id),
+    } : undefined;
+    const result = applyV2StructureAction(script, selected, action, selection);
     if (!result.ok) { setError(result.error); setNotice(""); return; }
     change(next => { next.nodes = result.script.nodes; next.entry = result.script.entry; });
     setSelected(result.selectedId);
+    setCreateKind(null);
     setError("");
     setNotice(`${result.description} Az eredeti privát tervezet változatlan; mentés előtt ellenőrzés szükséges.`);
   }
@@ -457,15 +530,19 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
         </section>}
         {canEditStructure && <section className={styles.structureActions} aria-label="Egység szerkezeti műveletei">
           <h3>Egység szerkesztése</h3>
-          <p className={styles.hint}>A beszúrás a kijelölt egység után történik, az összes következő kapcsolatot megtartva. A műveletek csak érvényes útvonal esetén alkalmazhatók.</p>
+          <p className={styles.hint}>Új tartás vagy mozgássor létrehozásakor először képeket választasz. A beszúrás a kijelölt egység után történik, a folytatás megőrzésével.</p>
           <div className={styles.actionGrid}>
-            <button type="button" disabled={busy} onClick={() => structureAction("add_hold")}>+ Tartás</button>
-            <button type="button" disabled={busy} onClick={() => structureAction("add_sequence")}>+ Mozgássor</button>
-            <button type="button" disabled={busy} onClick={() => structureAction("add_transition")}>+ Átvezetés</button>
+            <button type="button" disabled={busy} aria-expanded={createKind === "hold"} onClick={() => setCreateKind("hold")}>+ Tartás</button>
+            <button type="button" disabled={busy} aria-expanded={createKind === "sequence"} onClick={() => setCreateKind("sequence")}>+ Mozgássor</button>
+            <button type="button" disabled={busy} aria-expanded={createKind === "transition"} onClick={() => setCreateKind("transition")}>+ Átvezetés</button>
             <button type="button" disabled={busy} onClick={() => structureAction("duplicate")}>Másolat</button>
             <button type="button" disabled={busy} onClick={() => structureAction("move_up")}>Feljebb</button>
             <button type="button" disabled={busy} onClick={() => structureAction("move_down")}>Lejjebb</button>
           </div>
+          {createKind && <NewUnitComposer key={`${selected}-${createKind}`} kind={createKind} poses={allPoses} disabled={busy}
+            catalogueLoaded={catalogue !== null} catalogueLoading={catalogueLoading} catalogueError={catalogueError}
+            onLoadCatalogue={() => void loadFullCatalogue()} onCancel={() => setCreateKind(null)}
+            onCreate={selectedIds => structureAction(createKind === "hold" ? "add_hold" : createKind === "sequence" ? "add_sequence" : "add_transition", selectedIds)} />}
           <button className={styles.danger} type="button" disabled={busy} onClick={() => structureAction("remove")}>Egység eltávolítása</button>
           <p className={styles.hint}>Elágazás, közös újracsatlakozási pont vagy nem egyértelmű sorrend esetén a művelet indoklással leáll.</p>
         </section>}

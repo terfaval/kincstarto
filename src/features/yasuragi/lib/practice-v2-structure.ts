@@ -3,6 +3,12 @@ import { cloneV2EditorScript } from "./practice-v2-editor.ts";
 import { inspectPracticeV2 } from "./practice-v2-validator.ts";
 
 export type V2StructureAction = "add_hold" | "add_sequence" | "add_transition" | "duplicate" | "move_up" | "move_down" | "remove";
+export type V2StructurePoseSelection = {
+  /** Explicit ordered ids from the illustrated private editor catalogue. */
+  poseIds: readonly string[];
+  /** Current editor image inventory; ids not present cannot be inserted. */
+  allowedPoseIds: readonly string[];
+};
 export type V2StructureResult =
   | { ok: true; script: V2Practice; selectedId: string; description: string }
   | { ok: false; error: string };
@@ -48,8 +54,8 @@ function availablePoses(script: V2Practice): string[] {
   return [...new Set(ids)];
 }
 
-function newNode(script: V2Practice, type: "hold" | "sequence", presentation?: "transition"): V2HoldNode | V2SequenceNode | null {
-  const poseIds = availablePoses(script);
+function newNode(script: V2Practice, type: "hold" | "sequence", presentation?: "transition", explicitPoseIds?: readonly string[]): V2HoldNode | V2SequenceNode | null {
+  const poseIds = explicitPoseIds ? [...explicitPoseIds] : availablePoses(script);
   if (poseIds.length === 0 || (type === "sequence" && poseIds.length < 2)) return null;
   const base = {
     id: availableId(script, type === "hold" ? "hold" : presentation === "transition" ? "transition" : "sequence"),
@@ -66,7 +72,7 @@ function newNode(script: V2Practice, type: "hold" | "sequence", presentation?: "
 }
 
 /** All mutations operate on a new copy. No storage, no publication, no implicit branch rewiring. */
-export function applyV2StructureAction(source: V2Practice, selectedId: string, action: V2StructureAction): V2StructureResult {
+export function applyV2StructureAction(source: V2Practice, selectedId: string, action: V2StructureAction, selection?: V2StructurePoseSelection): V2StructureResult {
   if (!inspectPracticeV2(source).report.ok) return { ok: false, error: "A tervezet szerkezete már hibás. Előbb javítsd és ellenőrizd a meglévő módosításokat." };
   const script = cloneV2EditorScript(source);
   const node = script.nodes.find(item => item.id === selectedId);
@@ -76,9 +82,18 @@ export function applyV2StructureAction(source: V2Practice, selectedId: string, a
   const fail = (error: string): V2StructureResult => ({ ok: false, error });
 
   if (action === "add_hold" || action === "add_sequence" || action === "add_transition" || action === "duplicate") {
+    if (selection) {
+      if (action === "duplicate") return fail("A másolathoz nem használható új ászanaválasztás.");
+      const count = action === "add_hold" ? 1 : 2;
+      if (selection.poseIds.length !== count || new Set(selection.poseIds).size !== count)
+        return fail(count === 1 ? "A tartáshoz pontosan egy ászanát válassz." : "A mozgássorhoz pontosan két különböző ászanát válassz, sorrendben.");
+      const allowed = new Set(selection.allowedPoseIds);
+      if (selection.poseIds.some(id => typeof id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(id) || !allowed.has(id)))
+        return fail("Csak az aktuálisan betöltött, képpel rendelkező ászanákból választhatsz.");
+    }
     const created = action === "duplicate"
       ? JSON.parse(JSON.stringify(node)) as V2HoldNode | V2SequenceNode
-      : newNode(script, action === "add_hold" ? "hold" : "sequence", action === "add_transition" ? "transition" : undefined);
+      : newNode(script, action === "add_hold" ? "hold" : "sequence", action === "add_transition" ? "transition" : undefined, selection?.poseIds);
     if (!created) return fail("Ehhez a mozgássorhoz legalább két különböző, már használt ászana szükséges. Előbb készítsd el a pózválasztást.");
     if (action === "duplicate") {
       created.id = availableId(script, "copy");
