@@ -10,6 +10,7 @@ import { createV2Session, reduceV2Session, viewV2Session, type V2Session, type V
 import type { PracticeV2DraftSummary, SavedPracticeV2Draft } from "../lib/practice-v2-draft-store";
 import YasuragiV2ReviewPanel from "./YasuragiV2ReviewPanel";
 import YasuragiWorkshopNav from "./YasuragiWorkshopNav";
+import YasuragiV2PoseIntake from "./YasuragiV2PoseIntake";
 import styles from "../styles/YasuragiV2DraftAdmin.module.css";
 
 const API = "/api/admin/yasuragi/practices/v2";
@@ -48,6 +49,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
   const [items, setItems] = useState<PracticeV2DraftSummary[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [projectItems, setProjectItems] = useState<V2AuthoringProjectSummary[]>([]);
+  const [selectedProject, setSelectedProject] = useState<SavedV2AuthoringProject | null>(null);
   const [projectCursor, setProjectCursor] = useState<string | null>(null);
   const [projectListBusy, setProjectListBusy] = useState(false);
   const [projectListError, setProjectListError] = useState("");
@@ -110,6 +112,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
       const response = await fetch(`${PROJECT_API}?project=${encodeURIComponent(projectId)}`, { cache: "no-store", credentials: "same-origin" });
       const result = await response.json() as ApiResult;
       if (!response.ok || !result.ok || !result.project) throw new Error(result.error ?? "Nem olvasható a privát GPT projekt.");
+      setSelectedProject(result.project);
       setSource(result.project.source); setFileName(`Mentett GPT projekt: ${result.project.projectId}`);
       setCompareDraftId(result.project.baseline?.draftId ?? "");
       setOpened(null); setReport(null); setPreflight(null); setPoses({});
@@ -121,7 +124,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    setFileName(file?.name ?? ""); setSource(null); setReport(null); setPreflight(null); setOpened(null);
+    setFileName(file?.name ?? ""); setSource(null); setReport(null); setPreflight(null); setOpened(null); setSelectedProject(null);
     setSession(null); setError(""); setMessage(""); setPoses({});
     if (!file) return;
     if (file.size > MAX_FILE_BYTES || file.size === 0) { setError("Legfeljebb 500 KB-os JSON-fájlt válassz."); return; }
@@ -163,7 +166,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
       const result = await response.json() as ApiResult;
       if (!response.ok || !result.ok || !result.draft || !result.report) throw new Error(result.error ?? "A v2 tervezet nem található.");
       setOpened(result.draft); setReport(result.report); setPreflight(null); setPoses(result.poses ?? {});
-      setSource(null); setFileName("");
+      setSource(null); setFileName(""); setSelectedProject(null);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Tervezetolvasási hiba."); }
     finally { setBusy(false); }
   }
@@ -279,6 +282,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
           </article>)}</div>
           {!projectItems.length && !projectListError && <p className={styles.hint}>Még nincs megőrzött GPT projekt.</p>}
           {projectCursor && <button type="button" disabled={projectListBusy} onClick={() => { void loadProjectList(projectCursor); }}>További projektek</button>}
+          {selectedProject && <YasuragiV2PoseIntake key={`${selectedProject.projectId}:${selectedProject.sha256}`} project={selectedProject} />}
         </details>
       </section>
       <section className={styles.panel}>

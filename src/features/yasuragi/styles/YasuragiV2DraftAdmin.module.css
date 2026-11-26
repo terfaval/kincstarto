@@ -49,3 +49,16 @@
 /* Unified v2 authoring: compact, read-only preflight controls. */
 .kitLink { display:inline-flex; align-items:center; min-height:40px; font-size:13px; margin:4px 0 18px; color:var(--brand-ink); text-decoration:underline; }
 .select { display:block; max-width:100%; width:100%; border:1px solid var(--line); border-radius:9px; padding:9px 10px; font:inherit; font-size:13px; margin:4px 0 14px; background:var(--surface); color:var(--text); }
+
+/* U03: compact, opt-in, accessible intake inside the existing GPT project disclosure. */
+.intake { margin-top:14px; border-top:1px solid var(--line); padding-top:14px; }
+.intake h3 { font-size:15px; margin:0; }
+.intake h4 { font-size:14px; margin:4px 0 10px; }
+.intakeItem { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; border:1px solid var(--line); border-radius:9px; padding:10px; min-width:0; background:var(--surface); }
+.intakeItem strong,.intakeItem small { display:block; overflow-wrap:anywhere; }
+.intakeItem small { font-size:11px; margin-top:5px; color:var(--muted); }
+.intakeDetail { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; margin-top:12px; overflow-wrap:anywhere; }
+.intakeDetail li { margin:5px 0; }
+.intakeCheck { display:flex !important; align-items:start; gap:10px; margin:14px 0; font-weight:400 !important; line-height:1.5; }
+.intakeCheck input { margin-top:3px; flex:none; }
+@media(max-width:420px) { .intakeDetail { padding:10px; } .intakeItem button { min-height:44px; } }
