@@ -11,7 +11,7 @@ test('UX05a: editor alone uses compact navigation; main workshop navigation rema
   assert.match(nav, /<Link href="\/admin\/yasuragi\/workshop"/);
   assert.match(nav, /<Link href="\/admin\/yasuragi\/practices\/v2"/);
   assert.match(nav, /return <nav className=\{styles\.nav\}/);
-  assert.match(nav, /Authoring Kit \(v1\)/);
+  assert.match(nav, /Aktuális Authoring Kit/);
 });
 
 test('UX05a: full technical id and draft are behind disclosure, save remains directly visible', async () => {

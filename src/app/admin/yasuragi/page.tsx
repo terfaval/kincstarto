@@ -16,7 +16,7 @@ type PageProps = { searchParams: Promise<{ draft?: string; fixture?: string }> }
 export default async function YasuragiPrototypePage({ searchParams }: PageProps) {
   if (!(await isAdminRequest())) redirect("/login");
   const { draft, fixture } = await searchParams;
-  if (!draft && fixture !== "1") redirect("/admin/yasuragi/practices");
+  if (!draft && fixture !== "1") redirect("/admin/yasuragi/workshop");
   let script: PracticeScript;
   let title = "Földön dolgozás";
   if (draft) {

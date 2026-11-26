@@ -1,27 +1,27 @@
-.nav { max-width: 1280px; margin: 0 auto 28px; display: grid; gap: 16px; color: var(--text); }
-.breadcrumbs { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+.nav { max-width: 1280px; margin: 0 auto 22px; display: grid; gap: 12px; color: var(--text); }
+.breadcrumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; font-size: 12px; color: var(--muted); }
 .breadcrumbs a, .resources a { color: var(--brand-ink); text-decoration: none; text-underline-offset: 3px; }
 .breadcrumbs strong { color: var(--text); font-weight: 650; }
-.switch { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; max-width: 780px; }
-.tab { display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 12px 16px; min-height: 54px; border: 1px solid var(--line); background: var(--surface); border-radius: 11px; color: var(--text); font-weight: 650; font-size: 14px; text-decoration: none; }
-.overviewTab { background: var(--surface-2); }
+.switch { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+.tab { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 12px 15px; min-height: 58px; border: 1px solid var(--line); background: var(--surface); border-radius: 12px; color: var(--text); font-weight: 650; font-size: 14px; text-decoration: none; }
 .tab small { color: var(--muted); font-weight: 400; font-size: 11px; }
 .tab.current { border-color: var(--brand-ink); box-shadow: inset 0 0 0 1px var(--brand-ink); background: var(--surface-2); }
-.resources { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; font-size: 12px; }
-.resources a { min-height: 36px; display: inline-flex; align-items: center; }
-.nav a:focus-visible { outline: 3px solid var(--brand-ink); outline-offset: 3px; }
-@media (max-width: 420px) {
- .nav { margin-bottom: 21px; gap: 12px; }
- .switch { gap: 6px; grid-template-columns: repeat(2, minmax(0,1fr)); }
- .overviewTab { grid-column: 1 / -1; }
- .tab { padding: 11px; min-height: 58px; font-size: 13px; }
- .overviewTab { background: var(--surface-2); }
-.tab small { font-size: 10px; }
- .resources a { min-height: 44px; }
-}
-
-/* UX05a: compact breadcrumb only inside the editor; full workshop navigation is unchanged elsewhere. */
+.resources { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 15px; font-size: 12px; color: var(--muted); }
+.resources a { min-height: 44px; display: inline-flex; align-items: center; }
+.kitLink { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 13px; font-weight: 700; }
+.developer { position: relative; }
+.developer summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; }
+.developer a { margin-left: 10px; }
+.nav a:focus-visible, .nav summary:focus-visible { outline: 3px solid var(--brand-ink); outline-offset: 3px; }
 .navCompact { max-width: 1720px; width: 100%; margin: 0 auto; display: flex; align-items: center; min-height: 24px; gap: 8px; }
 .navCompact .breadcrumbs { flex-wrap: wrap; gap: 7px; font-size: 11px; }
 .navCompact .breadcrumbs a[aria-current="page"] { font-weight: 700; color: var(--text); }
-@media(max-width:420px) { .navCompact { margin: 0 auto 6px; } .navCompact .breadcrumbs { gap: 6px; } }
+@media (max-width: 420px) {
+  .nav { margin-bottom: 17px; gap: 10px; }
+  .switch { grid-template-columns: 1fr 1fr; gap: 7px; }
+  .switch .tab:first-child { grid-column: 1 / -1; }
+  .tab { min-height: 54px; padding: 10px 12px; font-size: 13px; }
+  .tab small { font-size: 10px; }
+  .resources a, .developer summary { min-height: 44px; }
+  .navCompact { margin: 0 auto 6px; }
+}

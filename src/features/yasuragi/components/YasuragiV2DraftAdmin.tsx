@@ -218,15 +218,15 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
   return <main className={styles.page}>
     <YasuragiWorkshopNav format="v2" />
     <header className={styles.header}>
-      <span className={styles.eyebrow}>YASURAGI · MŰHELY · V2</span>
-      <h1>Saját ritmusú gyakorlástervezetek</h1>
-      <p>A v2 gyakorlások ugyanannak a Yasuragi Műhelynek a részei. Itt még külön, védett tervezettárban dolgozunk: a korábbi v1 projektek változatlanok, a v2 publikálás jelenleg nem támogatott.</p>
+      <span className={styles.eyebrow}>YASURAGI · MŰHELY</span>
+      <h1>Gyakorlások</h1>
+      <p>GPT-csomagok importálása, ellenőrzése és privát gyakorlásverziók kezelése. Az ászanaadatlapok és képek az Ászanatárban szerkeszthetők.</p>
     </header>
     <div className={styles.grid}>
-      <section className={styles.panel}>
-        <h2>GPT authoring import</h2>
+      <section className={styles.panel} id="import">
+        <h2>GPT-import</h2>
         <p className={styles.hint}>Közvetlen <code>yasuragi.practice.v2</code> vagy pózjavaslatokat is tartalmazó <code>yasuragi.authoring.v2</code> csomag.</p>
-        <a className={styles.kitLink} href="/api/admin/yasuragi/authoring-kit/v2">Aktuális v2 Authoring Kit letöltése ↓</a>
+        <a className={styles.kitLink} href="/api/admin/yasuragi/authoring-kit/v2">Aktuális Authoring Kit letöltése ↓</a>
         <label htmlFor="yasuragi-v2-file">Gyakorlás-JSON</label>
         <input id="yasuragi-v2-file" type="file" accept=".json,application/json" onChange={event => { void upload(event); }} />
         {fileName && <p>{fileName}</p>}
@@ -265,7 +265,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
           </details>}
         </div>}
         {report && <div className={styles.report} aria-live="polite">
-          <h3>{report.ok ? "Szerkezetileg érvényes v2" : "Szerkezeti hibák"}</h3>
+          <h3>{report.ok ? "Szerkezetileg érvényes gyakorlás" : "Szerkezeti hibák"}</h3>
           <p>{report.practiceId || "—"} · {report.nodeCount} egység · {report.availableRouteCount} aktív útvonal</p>
           {report.durationEstimate && <p>Időtartam: {minutes(report.durationEstimate.minSec)} – {minutes(report.durationEstimate.maxSec)} · tipikusan {minutes(report.durationEstimate.typicalSec)}</p>}
           <p>Aktív képek: {report.previewImagesAvailable === true ? "rendelkezésre állnak" : report.previewImagesAvailable === false ? "hiányoznak" : "nem ellenőrizhetők"}</p>
@@ -288,7 +288,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
         </details>
       </section>
       <section className={styles.panel}>
-        <div className={styles.row}><h2>Mentett v2 tervezetek</h2><button type="button" disabled={listBusy} onClick={() => { void loadList(); }}>Frissítés</button></div>
+        <div className={styles.row}><h2>Mentett gyakorlások</h2><button type="button" disabled={listBusy} onClick={() => { void loadList(); }}>Frissítés</button></div>
         {listError && <p className={styles.error} role="alert">{listError}</p>}
         <div className={styles.list}>{items.map(item => <article key={item.draftId} className={styles.item}>
           <div><strong>{item.title}</strong><small>{item.practiceId} · {item.version} · ~{minutes(item.typicalDurationSec)}</small><small>{new Date(item.createdAt).toLocaleString("hu-HU")} · SHA {item.sha256.slice(0, 12)}</small></div>

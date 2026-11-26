@@ -1,9 +1,3 @@
-import YogiKnowledgeAdmin from "@/components/yogi/YogiKnowledgeAdmin";
-
-export const metadata = {
-  title: "Yogi's Choice",
-};
-
-export default function YogisChoicePage() {
-  return <YogiKnowledgeAdmin />;
-}
+import { redirect } from "next/navigation";
+/** Historical admin link. The catalogue now has a Yasuragi-owned entry. */
+export default function YogisChoicePage() { redirect("/admin/yasuragi/asanas"); }
