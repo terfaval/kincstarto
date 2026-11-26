@@ -62,3 +62,10 @@
 .intakeCheck { display:flex !important; align-items:start; gap:10px; margin:14px 0; font-weight:400 !important; line-height:1.5; }
 .intakeCheck input { margin-top:3px; flex:none; }
 @media(max-width:420px) { .intakeDetail { padding:10px; } .intakeItem button { min-height:44px; } }
+
+/* U04: optional, compact review under a stored GPT project. */
+.projectCommit { margin-top:16px; padding-top:14px; border-top:1px solid var(--line); }
+.projectCommit h3 { font-size:15px; margin:0 0 8px; }
+.projectCommitReview { margin-top:10px; padding:12px; border:1px solid var(--line); background:var(--surface-2); border-radius:11px; font-size:12px; overflow-wrap:anywhere; }
+.projectCommitReview li { margin:5px 0; }
+@media(max-width:420px) { .projectCommitReview { padding:10px; } .projectCommit button { min-height:44px; } }

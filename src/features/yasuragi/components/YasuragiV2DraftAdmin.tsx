@@ -11,6 +11,7 @@ import type { PracticeV2DraftSummary, SavedPracticeV2Draft } from "../lib/practi
 import YasuragiV2ReviewPanel from "./YasuragiV2ReviewPanel";
 import YasuragiWorkshopNav from "./YasuragiWorkshopNav";
 import YasuragiV2PoseIntake from "./YasuragiV2PoseIntake";
+import YasuragiV2ProjectCommit from "./YasuragiV2ProjectCommit";
 import styles from "../styles/YasuragiV2DraftAdmin.module.css";
 
 const API = "/api/admin/yasuragi/practices/v2";
@@ -283,6 +284,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
           {!projectItems.length && !projectListError && <p className={styles.hint}>Még nincs megőrzött GPT projekt.</p>}
           {projectCursor && <button type="button" disabled={projectListBusy} onClick={() => { void loadProjectList(projectCursor); }}>További projektek</button>}
           {selectedProject && <YasuragiV2PoseIntake key={`${selectedProject.projectId}:${selectedProject.sha256}`} project={selectedProject} />}
+          {selectedProject && <YasuragiV2ProjectCommit key={`commit:${selectedProject.projectId}:${selectedProject.sha256}`} project={selectedProject} onSaved={draftId => { void (async () => { await loadList(); await openDraft(draftId); setMessage(`GPT projektből új privát v2 tervezet mentve: ${draftId}.`); })(); }} />}
         </details>
       </section>
       <section className={styles.panel}>
