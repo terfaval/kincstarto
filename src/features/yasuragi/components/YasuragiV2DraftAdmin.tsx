@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "reac
 import Link from "next/link";
 import type { V2Practice } from "../lib/practice-v2-types";
 import type { V2AuthoringPreflight } from "../lib/practice-v2-authoring-bridge";
+import type { SavedV2AuthoringProject, V2AuthoringProjectSummary } from "../lib/practice-v2-authoring-project";
 import type { V2ValidationReport } from "../lib/practice-v2-validator";
 import { createV2Session, reduceV2Session, viewV2Session, type V2Session, type V2Event } from "../lib/practice-v2-runtime";
 import type { PracticeV2DraftSummary, SavedPracticeV2Draft } from "../lib/practice-v2-draft-store";
@@ -13,6 +14,7 @@ import styles from "../styles/YasuragiV2DraftAdmin.module.css";
 
 const API = "/api/admin/yasuragi/practices/v2";
 const PREFLIGHT_API = `${API}/authoring-preflight`;
+const PROJECT_API = `${API}/authoring-projects`;
 const MAX_FILE_BYTES = 500_000;
 type PosePhoto = { id: string; name: string; imageUrl: string | null };
 type ApiResult = {
@@ -26,7 +28,12 @@ type ApiResult = {
   nextCursor?: string | null;
   publication?: "not_supported";
   preflight?: V2AuthoringPreflight;
+  project?: SavedV2AuthoringProject;
+  projectId?: string;
+  created?: boolean;
+  projectItems?: V2AuthoringProjectSummary[];
 };
+type ProjectApiResult = Omit<ApiResult, "items"> & { items?: V2AuthoringProjectSummary[] };
 const minutes = (seconds: number) => `${(seconds / 60).toFixed(1).replace(".", ",")} perc`;
 
 /** Y1c: draft-only technical preview, NOT the public timer/player. */
@@ -40,6 +47,10 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
   const [poses, setPoses] = useState<Record<string, PosePhoto>>({});
   const [items, setItems] = useState<PracticeV2DraftSummary[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
+  const [projectItems, setProjectItems] = useState<V2AuthoringProjectSummary[]>([]);
+  const [projectCursor, setProjectCursor] = useState<string | null>(null);
+  const [projectListBusy, setProjectListBusy] = useState(false);
+  const [projectListError, setProjectListError] = useState("");
   const [opened, setOpened] = useState<SavedPracticeV2Draft | null>(null);
   const [session, setSession] = useState<V2Session | null>(null);
   const [busy, setBusy] = useState(false);
@@ -62,6 +73,51 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
     finally { setListBusy(false); }
   }, []);
   useEffect(() => { void loadList(); }, [loadList]);
+  const loadProjectList = useCallback(async (next: string | null = null) => {
+    setProjectListBusy(true);
+    try {
+      const response = await fetch(next ? `${PROJECT_API}?cursor=${encodeURIComponent(next)}` : PROJECT_API, { cache: "no-store", credentials: "same-origin" });
+      const result = await response.json() as ProjectApiResult;
+      if (!response.ok || !result.ok || !result.items) throw new Error(result.error ?? "A GPT projektek nem tölthetők be.");
+      setProjectItems(previous => next ? [...previous, ...result.items!.filter(item => !previous.some(old => old.projectId === item.projectId))] : result.items!);
+      setProjectCursor(result.nextCursor ?? null);
+      setProjectListError("");
+    } catch (cause) { setProjectListError(cause instanceof Error ? cause.message : "GPT projektlista-hiba."); }
+    finally { setProjectListBusy(false); }
+  }, []);
+  useEffect(() => { void loadProjectList(); }, [loadProjectList]);
+
+  async function preserveProject() {
+    if (busy || !source || !preflight?.ok || preflight.mode !== "unified" || preflight.proposalCount < 1 || preflight.comparison?.samePracticeId === false) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch(PROJECT_API, { method: "POST", credentials: "same-origin", cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source, ...(compareDraftId ? { compareDraftId } : {}) }),
+      });
+      const result = await response.json() as ApiResult;
+      if (!response.ok || !result.ok || !result.projectId) throw new Error(result.error ?? "Nem sikerült megőrizni a GPT projektet.");
+      setMessage(`${result.created ? "Új" : "Már megőrzött"} privát GPT projekt: ${result.projectId}. Az ászanatár és a v2 tervezetek változatlanok.`);
+      await loadProjectList();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Privát projektmentési hiba."); }
+    finally { setBusy(false); }
+  }
+
+  async function loadStoredProject(projectId: string) {
+    if (busy) return;
+    setBusy(true); setError(""); setMessage(""); setSession(null);
+    try {
+      const response = await fetch(`${PROJECT_API}?project=${encodeURIComponent(projectId)}`, { cache: "no-store", credentials: "same-origin" });
+      const result = await response.json() as ApiResult;
+      if (!response.ok || !result.ok || !result.project) throw new Error(result.error ?? "Nem olvasható a privát GPT projekt.");
+      setSource(result.project.source); setFileName(`Mentett GPT projekt: ${result.project.projectId}`);
+      setCompareDraftId(result.project.baseline?.draftId ?? "");
+      setOpened(null); setReport(null); setPreflight(null); setPoses({});
+      setMessage("A megőrzött GPT csomagot betöltöttem. Ellenőrizd újra az aktuális ászanatárhoz, mielőtt tovább dolgozol.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Projektbetöltési hiba."); }
+    finally { setBusy(false); }
+  }
+
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -180,8 +236,9 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
         <div className={styles.actions}>
           <button type="button" disabled={busy || source === null} onClick={() => { void inspect("preview"); }}>Előellenőrzés</button>
           <button type="button" disabled={busy || source === null || !preflight?.canSavePracticeOnly || Boolean(opened)} onClick={() => { void inspect("save"); }}>Mentés új privát verzióként</button>
+          <button type="button" disabled={busy || source === null || !preflight?.ok || preflight.mode !== "unified" || preflight.proposalCount < 1 || preflight.comparison?.samePracticeId === false || Boolean(opened)} onClick={() => { void preserveProject(); }}>GPT projekt megőrzése</button>
         </div>
-        <p className={styles.hint}>Az előellenőrzés nem ment adatot. Új pózjavaslatot tartalmazó csomag mentése itt egyelőre tiltott: előbb a javaslatok biztonságos, verziózott befogadási folyamata szükséges. Képhiányos, önálló v2 gyakorlás szerkezetileg menthető, de nem játszható le.</p>
+        <p className={styles.hint}>Az előellenőrzés nem ment adatot. Pózjavaslatokkal a teljes GPT csomagot egyetlen privát, változtathatatlan projektrekordként lehet megőrizni; ez nem hoz létre ászanát vagy v2 gyakorlásverziót. A külön gyakorlásmentés csak javaslat nélküli csomagnál elérhető. A képhiányos tervezet nem játszható le.</p>
         {error && <p className={styles.error} role="alert">{error}</p>}
         {message && <p className={styles.message} role="status">{message}</p>}
         {preflight && <div className={styles.report} aria-live="polite">
@@ -211,6 +268,18 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
           {report.errors.length > 0 && <ul>{report.errors.map((issue, i) => <li key={`e-${i}`}><code>{issue.path}</code>: {issue.message}</li>)}</ul>}
           {report.warnings.length > 0 && <details><summary>Figyelmeztetések ({report.warnings.length})</summary><ul>{report.warnings.map((issue, i) => <li key={`w-${i}`}><code>{issue.path}</code>: {issue.message}</li>)}</ul></details>}
         </div>}
+        <details className={styles.report}>
+          <summary>Megőrzött GPT projektek ({projectItems.length}{projectCursor ? "+" : ""})</summary>
+          <p className={styles.hint}>Privát csomagok; nem jelentenek ászanafelvételt vagy gyakorlásmentést.</p>
+          <button type="button" disabled={projectListBusy} onClick={() => { void loadProjectList(); }}>Projektlista frissítése</button>
+          {projectListError && <p className={styles.error} role="alert">{projectListError}</p>}
+          <div className={styles.list}>{projectItems.map(item => <article key={item.projectId} className={styles.item}>
+            <div><strong>{item.title}</strong><small>{item.projectId} · {item.proposalCount} ászanajavaslat</small><small>{new Date(item.createdAt).toLocaleString("hu-HU")} · SHA {item.sha256.slice(0, 12)}{item.baselineDraftId ? " · korábbi v2-höz kapcsolva" : ""}</small></div>
+            <button type="button" disabled={busy} onClick={() => { void loadStoredProject(item.projectId); }}>Csomag betöltése</button>
+          </article>)}</div>
+          {!projectItems.length && !projectListError && <p className={styles.hint}>Még nincs megőrzött GPT projekt.</p>}
+          {projectCursor && <button type="button" disabled={projectListBusy} onClick={() => { void loadProjectList(projectCursor); }}>További projektek</button>}
+        </details>
       </section>
       <section className={styles.panel}>
         <div className={styles.row}><h2>Mentett v2 tervezetek</h2><button type="button" disabled={listBusy} onClick={() => { void loadList(); }}>Frissítés</button></div>
