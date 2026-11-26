@@ -37,7 +37,9 @@ const emptyCue = (used: readonly V2Cue[]): V2Cue => {
 function PoseImage({ id, poses }: { id: string; poses: Record<string, PosePhoto> }) {
   const pose = poses[id];
   return <figure className={styles.pose}>
-    {pose?.imageUrl ? <img src={pose.imageUrl} alt={pose.name || id} /> : <div className={styles.missing} role="img" aria-label={`Nem elérhető illusztráció: ${pose?.name || id}`}>Kép hiányzik</div>}
+    <div className={styles.poseArtwork}>
+      {pose?.imageUrl ? <img src={pose.imageUrl} alt={pose.name || id} /> : <div className={styles.missing} role="img" aria-label={`Nem elérhető illusztráció: ${pose?.name || id}`}>Kép hiányzik</div>}
+    </div>
     <figcaption>{pose?.name || id}</figcaption>
   </figure>;
 }
@@ -568,7 +570,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
       <section ref={previewRef} className={styles.preview} aria-label="Élő szerkesztői előnézet">
         <div className={styles.panelHeader}><h2>Élő előnézet</h2><label className={styles.switch}>Szöveg <select value={full ? "full" : "mini"} onChange={event => setFull(event.target.value === "full")}><option value="full">Teljes</option><option value="mini">Rövid</option></select></label></div>
         <div className={styles.previewBody}>
-          <div className={styles.previewImages}>
+          <div className={`${styles.previewImages} ${imageIds.length > 1 ? styles.multiplePoseImages : ""}`}>
             {imageIds.length > 0 ? imageIds.map((id, i) => <div key={`${id}-${i}`} className={styles.numberedPose}><span aria-hidden="true">{imageIds.length > 1 ? i + 1 : ""}</span><PoseImage id={id} poses={allPoses} /></div>) : node?.type === "choice" ? node.options.filter(option => option.availability !== "blocked_missing_pose").map(option => <div key={option.id} className={styles.choicePreview}><PoseImage id={option.imagePoseId} poses={allPoses} /><small>{full ? option.label : option.miniLabel}</small>{node.defaultOptionId === option.id && <em>Alapfolytatás</em>}</div>) : selected === "entry" && script.entry.type === "prestart_choice" ? script.entry.options.filter(option => option.availability !== "blocked_missing_pose").map(option => <div key={option.id} className={styles.choicePreview}><PoseImage id={option.imagePoseId} poses={allPoses} /><small>{full ? option.label : option.miniLabel}</small></div>) : <div className={styles.emptyImage}>A kiválasztott szakaszhoz nincs külön ászanakép.</div>}
           </div>
           <div className={styles.previewGuidance}><span className={styles.eyebrow}>{node ? labels[node.type] : selected === "entry" ? "Indulás" : "A gyakorlás adatai"}</span>
