@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 import type { V2Practice, V2Node, V2Cue, V2Text, V2ChoiceOption } from "../lib/practice-v2-types";
 import { getV2EditorRoute, cloneV2EditorScript, canSaveV2EditorScript } from "../lib/practice-v2-editor";
 import { getV2EditorNavigation } from "../lib/practice-v2-editor-navigation";
+import { getV2EditorChangeSummary } from "../lib/practice-v2-editor-changes";
 import type { V2ValidationReport } from "../lib/practice-v2-validator";
 import { applyV2StructureAction, getV2BranchSummary, type V2StructureAction } from "../lib/practice-v2-structure";
 import { applyV2BranchAction, getV2BranchPoseIds, getV2RejoinCandidates, type V2BranchAction } from "../lib/practice-v2-branches";
@@ -282,6 +283,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   const allPoses = useMemo(() => ({ ...poses, ...(catalogue ?? {}) }), [poses, catalogue]);
   const serialized = script ? JSON.stringify(script) : "";
   const dirty = Boolean(script && serialized !== base);
+  const changeSummary = useMemo(() => script ? getV2EditorChangeSummary(base, script) : null, [base, script]);
   const hasUnsaved = useRef(false);
   const confirmedNavigation = useRef(false);
   hasUnsaved.current = dirty;
@@ -364,7 +366,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
       modify(next);
       return next;
     });
-    setValidated(""); setReport(null); setNotice(""); setSavedId("");
+    setValidated(""); setReport(null); setNotice(""); setSavedId(""); setError("");
   }, []);
   const changeNode = (fn: (node: V2Node) => void) => change(next => {
     const node = next.nodes.find(item => item.id === selected);
@@ -469,6 +471,20 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
     details.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true });
   };
 
+  const discardChanges = () => {
+    if (!dirty || busy) return;
+    if (!window.confirm("Elveted az összes helyi módosítást, beleértve az új vagy átrendezett egységeket is? A legutóbbi mentett változat áll vissza.")) return;
+    try {
+      const restored = JSON.parse(base) as V2Practice;
+      if (!Array.isArray(restored.nodes)) throw new Error("Nem érhető el a mentett kiinduló állapot.");
+      setScript(cloneV2EditorScript(restored));
+      setSelected(current => current === "catalogue" || current === "entry" || restored.nodes.some(item => item.id === current) ? current : "catalogue");
+      setCreateKind(null); setSelfPacedFor(null); setReport(null); setValidated("");
+      setError(""); setSavedId("");
+      setNotice("A helyi módosításokat elvetetted. A mentett változat változatlan maradt.");
+    } catch { setError("A mentett változat nem állítható vissza. Nem történt módosítás."); }
+  };
+
   const navAway = (url: string) => {
     if (!dirty || window.confirm("Nem mentett módosításaid vannak. Biztosan elhagyod a szerkesztőt?")) {
       confirmedNavigation.current = true;
@@ -548,7 +564,8 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
         </details>
       </div>
       <div className={styles.topActions}>
-        <span className={dirty ? styles.dirty : styles.clean} role="status">{dirty ? "Nem mentett módosítások" : "Mentett kiinduló állapot"}</span>
+        <span className={dirty ? styles.dirty : styles.clean} role="status">{dirty ? `Nem mentett módosítások · ${changeSummary?.touchedCount ?? 0} érintett rész` : "Mentett kiinduló állapot"}</span>
+        {dirty && <button type="button" className={styles.discardButton} disabled={busy} onClick={discardChanges}>Módosítások elvetése</button>}
         <button type="button" onClick={() => navAway("/admin/yasuragi/workshop")}>Vissza</button>
         <button type="button" disabled={busy || !dirty} onClick={() => void inspect("preview")}>Szerkezeti ellenőrzés</button>
         <button className={styles.primary} type="button" disabled={!enabledSave} onClick={() => void inspect("save")}>Új verzió mentése</button>
@@ -565,10 +582,10 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
     <div className={styles.workspace}>
       <aside ref={timelineRef} className={styles.timeline} aria-label="Gyakorlási idővonal">
         <div className={styles.panelHeader}><h2>Gyakorlási útvonal</h2><small>Alapfolytatás</small></div>
-        <button type="button" className={`${styles.unit} ${selected === "catalogue" ? styles.active : ""}`} aria-current={selected === "catalogue" ? "step" : undefined} onClick={() => setSelected("catalogue")}><span>Alapadatok</span><small>Cím · intenzitás · ismertető</small></button>
-        <button type="button" className={`${styles.unit} ${selected === "entry" ? styles.active : ""}`} aria-current={selected === "entry" ? "step" : undefined} onClick={() => setSelected("entry")}><span>Indulás</span><small>{script.entry.type === "direct" ? "Közvetlen kezdés" : "Időkorlát nélküli választás"}</small></button>
-        {route?.path.map((item, index) => <button type="button" key={item.id} className={`${styles.unit} ${selected === item.id ? styles.active : ""}`} aria-current={selected === item.id ? "step" : undefined} onClick={() => setSelected(item.id)}><span>{index + 1}. {item.name}</span><small>{labels[item.type]} · {item.id}</small></button>)}
-        {Boolean(route?.other.length) && <><h3 className={styles.altTitle}>Alternatív útvonalak</h3>{route?.other.map(item => <button type="button" key={item.id} className={`${styles.unit} ${selected === item.id ? styles.active : ""}`} aria-current={selected === item.id ? "step" : undefined} onClick={() => setSelected(item.id)}><span>{item.name}</span><small>{labels[item.type]} · {item.id}</small></button>)}</>}
+        <button type="button" className={`${styles.unit} ${selected === "catalogue" ? styles.active : ""}`} aria-current={selected === "catalogue" ? "step" : undefined} onClick={() => setSelected("catalogue")}><span>Alapadatok</span><small>Cím · intenzitás · ismertető{changeSummary?.catalogue && <em className={styles.editorChangeMark}> · Módosítva</em>}</small></button>
+        <button type="button" className={`${styles.unit} ${selected === "entry" ? styles.active : ""}`} aria-current={selected === "entry" ? "step" : undefined} onClick={() => setSelected("entry")}><span>Indulás</span><small>{script.entry.type === "direct" ? "Közvetlen kezdés" : "Időkorlát nélküli választás"}{changeSummary?.entry && <em className={styles.editorChangeMark}> · Módosítva</em>}</small></button>
+        {route?.path.map((item, index) => <button type="button" key={item.id} className={`${styles.unit} ${selected === item.id ? styles.active : ""}`} aria-current={selected === item.id ? "step" : undefined} onClick={() => setSelected(item.id)}><span>{index + 1}. {item.name}</span><small>{labels[item.type]} · {item.id}{changeSummary?.nodes[item.id] && <em className={styles.editorChangeMark}> · {changeSummary.nodes[item.id] === "new" ? "Új" : "Módosítva"}</em>}</small></button>)}
+        {Boolean(route?.other.length) && <><h3 className={styles.altTitle}>Alternatív útvonalak</h3>{route?.other.map(item => <button type="button" key={item.id} className={`${styles.unit} ${selected === item.id ? styles.active : ""}`} aria-current={selected === item.id ? "step" : undefined} onClick={() => setSelected(item.id)}><span>{item.name}</span><small>{labels[item.type]} · {item.id}{changeSummary?.nodes[item.id] && <em className={styles.editorChangeMark}> · {changeSummary.nodes[item.id] === "new" ? "Új" : "Módosítva"}</em>}</small></button>)}</>}
         {branchLanes.length > 0 && <section className={styles.branchLanes} aria-label="Választási útvonalak és találkozások">
           <h3>Választások és csatlakozások</h3>
           <p className={styles.hint}>A nyilak a szerkesztett alapfolytatást szemléltetik; ez nem új útvonalmotor.</p>
@@ -585,7 +602,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
             </div>
           </div>)}
         </section>}
-        <div className={styles.timelineFooter}>A tartások és mozgássorok szerkeszthetők; a döntési ágak és az újracsatlakozási pontok külön helyi szerkesztőben alakíthatók.</div>
+        <div className={styles.timelineFooter}>{changeSummary && changeSummary.removedCount > 0 && <p role="status">{changeSummary.removedCount} eltávolított egység a helyi változatban.</p>}A tartások és mozgássorok szerkeszthetők; a döntési ágak és az újracsatlakozási pontok külön helyi szerkesztőben alakíthatók.</div>
       </aside>
       <section ref={previewRef} className={styles.preview} aria-label="Élő szerkesztői előnézet">
         <div className={styles.panelHeader}><h2>Élő előnézet</h2><label className={styles.switch}>Szöveg <select value={full ? "full" : "mini"} onChange={event => setFull(event.target.value === "full")}><option value="full">Teljes</option><option value="mini">Rövid</option></select></label></div>

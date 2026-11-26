@@ -212,3 +212,9 @@
 .inspectorJumps button{min-width:44px;min-height:44px;flex:0 0 auto;padding:7px 9px;white-space:nowrap;font-size:11px}
 .editorFold[data-editor-section]{scroll-margin-top:68px}
 @media(max-width:420px){.unitNavigation{gap:5px}.unitNavigation button{padding:5px 8px}.unitNavigation span{font-size:10px}}
+
+/* UX05d: opaque sticky editor shortcuts and explicit unsaved-change feedback. */
+.inspectorJumps{background:var(--bg);box-shadow:0 2px 0 var(--bg);z-index:5}
+.editorChangeMark{font-style:normal;font-weight:700;color:#bd7a60}
+.discardButton{border-color:rgba(176,92,75,.48)!important;white-space:normal}
+@media(max-width:720px){.discardButton{flex:1 1 auto}}
