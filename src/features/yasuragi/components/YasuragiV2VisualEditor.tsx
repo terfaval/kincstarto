@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { V2Practice, V2Node, V2Cue, V2Text, V2ChoiceOption } from "../lib/practice-v2-types";
 import { getV2EditorRoute, cloneV2EditorScript, canSaveV2EditorScript } from "../lib/practice-v2-editor";
+import { getV2EditorNavigation } from "../lib/practice-v2-editor-navigation";
 import type { V2ValidationReport } from "../lib/practice-v2-validator";
 import { applyV2StructureAction, getV2BranchSummary, type V2StructureAction } from "../lib/practice-v2-structure";
 import { applyV2BranchAction, getV2BranchPoseIds, getV2RejoinCandidates, type V2BranchAction } from "../lib/practice-v2-branches";
@@ -276,6 +277,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   const [selfPacedFor, setSelfPacedFor] = useState<string | null>(null);
   const latest = useRef("");
   const inspectorRef = useRef<HTMLElement | null>(null);
+  const timelineRef = useRef<HTMLElement | null>(null);
   const previewRef = useRef<HTMLElement | null>(null);
   const allPoses = useMemo(() => ({ ...poses, ...(catalogue ?? {}) }), [poses, catalogue]);
   const serialized = script ? JSON.stringify(script) : "";
@@ -289,6 +291,15 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   useEffect(() => {
     inspectorRef.current?.scrollTo({ top: 0, behavior: "auto" });
     previewRef.current?.scrollTo({ top: 0, behavior: "auto" });
+    // Keep the selected item in the independent left pane without moving the whole page.
+    const timeline = timelineRef.current;
+    const active = timeline?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (timeline && active) {
+      const bounds = timeline.getBoundingClientRect();
+      const item = active.getBoundingClientRect();
+      if (item.top < bounds.top + 8) timeline.scrollTop += item.top - bounds.top - 8;
+      else if (item.bottom > bounds.bottom - 8) timeline.scrollTop += item.bottom - bounds.bottom + 8;
+    }
   }, [selected]);
 
   useEffect(() => {
@@ -361,6 +372,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   });
   const changePair = (target: V2Text, key: keyof V2Text, value: string) => { target[key] = value; };
   const route = useMemo(() => script ? getV2EditorRoute(script) : null, [script]);
+  const navigation = useMemo(() => route ? getV2EditorNavigation(route, selected) : null, [route, selected]);
   const branchLanes = useMemo(() => script ? getV2EditorialBranchLanes(script) : [], [script]);
   const node = script?.nodes.find(item => item.id === selected);
   const cueTimeline = useMemo(() => node && node.type !== "choice" ? getV2CueWindows(node) : null, [node]);
@@ -448,6 +460,14 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
     } catch (cause) { setError(cause instanceof Error ? cause.message : "V2 szerkesztői hiba."); }
     finally { setBusy(false); }
   }
+
+  const jumpToInspector = (section: "timing" | "poses" | "t" | "m" | "e" | "structure") => {
+    const details = inspectorRef.current?.querySelector<HTMLDetailsElement>(`details[data-editor-section="${section}"]`);
+    if (!details) return;
+    details.open = true;
+    details.scrollIntoView({ behavior: "smooth", block: "start", inline: "nearest" });
+    details.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true });
+  };
 
   const navAway = (url: string) => {
     if (!dirty || window.confirm("Nem mentett módosításaid vannak. Biztosan elhagyod a szerkesztőt?")) {
@@ -543,7 +563,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
       {report.warnings.length > 0 && <details><summary>Figyelmeztetések ({report.warnings.length})</summary><ul>{report.warnings.map((item, i) => <li key={`${item.path}-${i}`}>{item.path}: {item.message}</li>)}</ul></details>}
     </section>}
     <div className={styles.workspace}>
-      <aside className={styles.timeline} aria-label="Gyakorlási idővonal">
+      <aside ref={timelineRef} className={styles.timeline} aria-label="Gyakorlási idővonal">
         <div className={styles.panelHeader}><h2>Gyakorlási útvonal</h2><small>Alapfolytatás</small></div>
         <button type="button" className={`${styles.unit} ${selected === "catalogue" ? styles.active : ""}`} aria-current={selected === "catalogue" ? "step" : undefined} onClick={() => setSelected("catalogue")}><span>Alapadatok</span><small>Cím · intenzitás · ismertető</small></button>
         <button type="button" className={`${styles.unit} ${selected === "entry" ? styles.active : ""}`} aria-current={selected === "entry" ? "step" : undefined} onClick={() => setSelected("entry")}><span>Indulás</span><small>{script.entry.type === "direct" ? "Közvetlen kezdés" : "Időkorlát nélküli választás"}</small></button>
@@ -569,6 +589,11 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
       </aside>
       <section ref={previewRef} className={styles.preview} aria-label="Élő szerkesztői előnézet">
         <div className={styles.panelHeader}><h2>Élő előnézet</h2><label className={styles.switch}>Szöveg <select value={full ? "full" : "mini"} onChange={event => setFull(event.target.value === "full")}><option value="full">Teljes</option><option value="mini">Rövid</option></select></label></div>
+        {navigation && <nav className={styles.unitNavigation} aria-label="Szerkesztési sorrend">
+          <button type="button" disabled={busy || !navigation.previous} onClick={() => navigation.previous && setSelected(navigation.previous)}>← Előző</button>
+          <span aria-live="polite">{navigation.index}/{navigation.total} · {navigation.location === "default" ? "Alapútvonal" : navigation.location === "alternative" ? "Alternatív egység" : "Alapadatok / indulás"}</span>
+          <button type="button" disabled={busy || !navigation.next} onClick={() => navigation.next && setSelected(navigation.next)}>Következő →</button>
+        </nav>}
         <div className={styles.previewBody}>
           <div className={`${styles.previewImages} ${imageIds.length > 1 ? styles.multiplePoseImages : ""}`}>
             {imageIds.length > 0 ? imageIds.map((id, i) => <div key={`${id}-${i}`} className={styles.numberedPose}><span aria-hidden="true">{imageIds.length > 1 ? i + 1 : ""}</span><PoseImage id={id} poses={allPoses} /></div>) : node?.type === "choice" ? node.options.filter(option => option.availability !== "blocked_missing_pose").map(option => <div key={option.id} className={styles.choicePreview}><PoseImage id={option.imagePoseId} poses={allPoses} /><small>{full ? option.label : option.miniLabel}</small>{node.defaultOptionId === option.id && <em>Alapfolytatás</em>}</div>) : selected === "entry" && script.entry.type === "prestart_choice" ? script.entry.options.filter(option => option.availability !== "blocked_missing_pose").map(option => <div key={option.id} className={styles.choicePreview}><PoseImage id={option.imagePoseId} poses={allPoses} /><small>{full ? option.label : option.miniLabel}</small></div>) : <div className={styles.emptyImage}>A kiválasztott szakaszhoz nincs külön ászanakép.</div>}
@@ -587,6 +612,10 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
       </section>
       <aside ref={inspectorRef} className={styles.inspector} aria-label="Kiválasztott szakasz szerkesztése">
         <div className={styles.panelHeader}><h2>Szerkesztés</h2><small>{node?.id || (selected === "entry" ? "Indulás" : "Alapadatok")}</small></div>
+        {node && node.type !== "choice" && <nav className={styles.inspectorJumps} aria-label="Ugrás a szerkesztőmezőkhöz">
+          {([ ["timing", "Idő"], ["poses", "Ászanák"], ["t", "T"], ["m", "M"], ["e", "E"], ["structure", "Műveletek"] ] as const).map(([section, label]) =>
+            <button type="button" key={section} onClick={() => jumpToInspector(section)}>{label}</button>)}
+        </nav>}
         {selected === "catalogue" && <div className={styles.fields}>
           <label>Gyakorlás címe<input maxLength={160} value={script.title} onChange={event => change(next => { next.title = event.target.value; })} /></label>
           <label>Verziójelölés<input maxLength={80} value={script.version} onChange={event => change(next => { next.version = event.target.value; })} /></label>
@@ -611,7 +640,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
             {optionsEditor(node.options, (index, fn) => changeNode(item => { if (item.type === "choice") fn(item.options[index]); }))}
             <p className={styles.hint}>Alapértelmezett folytatás: {node.defaultOptionId}. Az ágak és az alapértelmezett útvonal a fenti vezérlőkkel módosíthatók.</p>
           </> : <>
-            <details className={styles.editorFold} key={`timing-${node.id}`} open>
+            <details className={styles.editorFold} data-editor-section="timing" key={`timing-${node.id}`} open>
               <summary>Időzítés</summary>
             <fieldset className={styles.fieldset}><legend className={styles.srOnly}>Időzítés</legend>
               <p className={styles.hint}>{node.timing.mode === "fixed" ? "Rögzített idejű egység" : "Saját ritmusú egység"}. A saját ritmusú egységnél a Kész és az időkorlát is kötelező kilépési átvezetésre vezet.</p>
@@ -631,18 +660,18 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
               </>}
             </fieldset>
             </details>
-            <details className={styles.editorFold} key={`poses-${node.id}`}>
+            <details className={styles.editorFold} data-editor-section="poses" key={`poses-${node.id}`}>
               <summary>Ászanák · képes választó</summary>
             <PosePicker node={node} poses={allPoses} disabled={busy} onSwap={poseAction}
               catalogueLoaded={catalogue !== null} catalogueLoading={catalogueLoading} catalogueError={catalogueError}
               onLoadCatalogue={() => void loadFullCatalogue()} activeCount={catalogueCounts.activeCount}
               withoutImages={catalogueCounts.withoutImages} />
             </details>
-            <details className={styles.editorFold} key={`t-${node.id}`} open>
+            <details className={styles.editorFold} data-editor-section="t" key={`t-${node.id}`} open>
               <summary>T · Alapvezetés</summary>
             <TextFields label="T · Alapvezetés" value={node.guidance.t} change={(key, value) => changeNode(item => { if (item.type !== "choice") changePair(item.guidance.t, key, value); })} />
             </details>
-            <details className={styles.editorFold} key={`m-${node.id}`}>
+            <details className={styles.editorFold} data-editor-section="m" key={`m-${node.id}`}>
               <summary>M · Időzített útmutatások ({node.guidance.cues.length})</summary>
             <fieldset className={styles.fieldset}><legend className={styles.srOnly}>M · Időzített útmutatások</legend>
               {cueTimeline && <div className={styles.cueTimeline} aria-label="M-instrukciók idővonala">
@@ -670,7 +699,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
               <button type="button" onClick={() => changeNode(item => { if (item.type !== "choice") item.guidance.cues.push(emptyCue(item.guidance.cues)); })}>+ M-instrukció hozzáadása</button>
             </fieldset>
             </details>
-            <details className={styles.editorFold} key={`e-${node.id}`}>
+            <details className={styles.editorFold} data-editor-section="e" key={`e-${node.id}`}>
               <summary>E · Eszköztippek ({(node.guidance.equipment ?? []).length})</summary>
             <fieldset className={styles.fieldset}><legend className={styles.srOnly}>E · Eszköztippek</legend>
               {(node.guidance.equipment ?? []).map((tip, index) => <div className={styles.cueEditor} key={`${tip.catalogKey}-${index}`}>
@@ -685,7 +714,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
           </>}
         </div>}
         {(branches.length > 0 || canCreateDecision || canEditStructure) &&
-          <details className={styles.editorFold} key={`structure-${selected}`}>
+          <details className={styles.editorFold} data-editor-section="structure" key={`structure-${selected}`}>
             <summary>Útvonal és egységműveletek</summary>
             <div className={styles.foldBody}>
         {branches.length > 0 && <section className={styles.branchSummary} aria-label="Választási útvonalak">
