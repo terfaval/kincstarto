@@ -42,3 +42,10 @@
 .optionImage { width:46px; height:46px; object-fit:contain; flex:none; }
 @media(max-width:880px) { .grid,.previewLayout { grid-template-columns:1fr; } }
 @media(max-width:420px) { .page { padding:16px 12px 48px; } .panel,.player { padding:15px; } .pose img { height:150px; } .textArea p { font-size:15px; } }
+
+.previewLink { display: inline-flex; align-items: center; min-height: 44px; border: 1px solid var(--line); background: var(--surface); border-radius: 9px; color: var(--brand-ink); font-size: 13px; padding: 10px 15px; text-decoration: none; margin-top: 9px; }
+.previewLink:hover, .previewLink:focus-visible { border-color: var(--brand-ink); }
+
+/* Unified v2 authoring: compact, read-only preflight controls. */
+.kitLink { display:inline-flex; align-items:center; min-height:40px; font-size:13px; margin:4px 0 18px; color:var(--brand-ink); text-decoration:underline; }
+.select { display:block; max-width:100%; width:100%; border:1px solid var(--line); border-radius:9px; padding:9px 10px; font:inherit; font-size:13px; margin:4px 0 14px; background:var(--surface); color:var(--text); }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import type { V2Practice } from "../lib/practice-v2-types";
+import type { V2AuthoringPreflight } from "../lib/practice-v2-authoring-bridge";
 import type { V2ValidationReport } from "../lib/practice-v2-validator";
 import { createV2Session, reduceV2Session, viewV2Session, type V2Session, type V2Event } from "../lib/practice-v2-runtime";
 import type { PracticeV2DraftSummary, SavedPracticeV2Draft } from "../lib/practice-v2-draft-store";
@@ -11,6 +12,7 @@ import YasuragiWorkshopNav from "./YasuragiWorkshopNav";
 import styles from "../styles/YasuragiV2DraftAdmin.module.css";
 
 const API = "/api/admin/yasuragi/practices/v2";
+const PREFLIGHT_API = `${API}/authoring-preflight`;
 const MAX_FILE_BYTES = 500_000;
 type PosePhoto = { id: string; name: string; imageUrl: string | null };
 type ApiResult = {
@@ -23,6 +25,7 @@ type ApiResult = {
   items?: PracticeV2DraftSummary[];
   nextCursor?: string | null;
   publication?: "not_supported";
+  preflight?: V2AuthoringPreflight;
 };
 const minutes = (seconds: number) => `${(seconds / 60).toFixed(1).replace(".", ",")} perc`;
 
@@ -32,6 +35,8 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
   const [source, setSource] = useState<unknown>(null);
   const [fileName, setFileName] = useState("");
   const [report, setReport] = useState<V2ValidationReport | null>(null);
+  const [preflight, setPreflight] = useState<V2AuthoringPreflight | null>(null);
+  const [compareDraftId, setCompareDraftId] = useState("");
   const [poses, setPoses] = useState<Record<string, PosePhoto>>({});
   const [items, setItems] = useState<PracticeV2DraftSummary[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -60,7 +65,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    setFileName(file?.name ?? ""); setSource(null); setReport(null); setOpened(null);
+    setFileName(file?.name ?? ""); setSource(null); setReport(null); setPreflight(null); setOpened(null);
     setSession(null); setError(""); setMessage(""); setPoses({});
     if (!file) return;
     if (file.size > MAX_FILE_BYTES || file.size === 0) { setError("Legfeljebb 500 KB-os JSON-fájlt válassz."); return; }
@@ -72,15 +77,25 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
     if (!source || busy) return;
     setBusy(true); setError(""); setMessage(""); setSession(null);
     try {
-      const response = await fetch(API, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, source }) });
+      const unified = typeof source === "object" && source !== null && !Array.isArray(source) &&
+        (source as Record<string, unknown>).format === "yasuragi.authoring.v2";
+      const practiceSource = unified ? (source as { practice: unknown }).practice : source;
+      if (action === "save" && !preflight?.canSavePracticeOnly) throw new Error("Előbb futtasd az előellenőrzést. Pózjavaslatokat tartalmazó csomag még nem menthető itt.");
+      const response = await fetch(action === "preview" ? PREFLIGHT_API : API, {
+        method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" },
+        body: action === "preview" ? JSON.stringify({ source, ...(compareDraftId ? { compareDraftId } : {}) }) :
+          JSON.stringify({ action: "save", source: practiceSource }),
+      });
       const result = await response.json() as ApiResult;
       setReport(result.report ?? null); setPoses(result.poses ?? {});
-      if (!response.ok || !result.ok) throw new Error(result.error ?? "A v2 ellenőrzés nem sikerült.");
+      if (action === "preview") setPreflight(result.preflight ?? null);
+      if (!response.ok || !result.ok) throw new Error(result.error ?? "Az authoring-előellenőrzés nem sikerült. Nézd meg a részletes hibákat.");
       if (action === "save" && result.draftId) {
         setMessage(`Új, privát v2 verzió mentve: ${result.draftId}. Korábbi verzió nem módosult.`);
+        setPreflight(null);
         await loadList();
         await openDraft(result.draftId);
-      } else setMessage("A v2 szerkezeti ellenőrzés sikeres. Mentés nem történt.");
+      } else setMessage("Az előellenőrzés kész. Nem történt mentés vagy pózkönyvtári módosítás.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "V2 importhiba."); }
     finally { setBusy(false); }
   }
@@ -91,7 +106,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
       const response = await fetch(`${API}?draft=${encodeURIComponent(id)}`, { cache: "no-store", credentials: "same-origin" });
       const result = await response.json() as ApiResult;
       if (!response.ok || !result.ok || !result.draft || !result.report) throw new Error(result.error ?? "A v2 tervezet nem található.");
-      setOpened(result.draft); setReport(result.report); setPoses(result.poses ?? {});
+      setOpened(result.draft); setReport(result.report); setPreflight(null); setPoses(result.poses ?? {});
       setSource(null); setFileName("");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Tervezetolvasási hiba."); }
     finally { setBusy(false); }
@@ -110,7 +125,9 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
     }
   }, [initialDraftId, opened?.draftId]);
 
-  const activeScript = opened?.script ?? (source && report?.ok ? source as V2Practice : null);
+  const uploadedPractice = source && typeof source === "object" && !Array.isArray(source) &&
+    (source as Record<string, unknown>).format === "yasuragi.authoring.v2" ? (source as { practice: V2Practice }).practice : source;
+  const activeScript = opened?.script ?? (uploadedPractice && report?.ok && preflight?.ok ? uploadedPractice as V2Practice : null);
   const previewAllowed = Boolean(activeScript && report?.ok && report.previewImagesAvailable === true);
   const view = session && activeScript ? viewV2Session(activeScript, session) : null;
   function beginPreview() {
@@ -147,17 +164,45 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
     </header>
     <div className={styles.grid}>
       <section className={styles.panel}>
-        <h2>Új v2 JSON</h2>
-        <label htmlFor="yasuragi-v2-file">Gyakorlásfájl</label>
+        <h2>GPT authoring import</h2>
+        <p className={styles.hint}>Közvetlen <code>yasuragi.practice.v2</code> vagy pózjavaslatokat is tartalmazó <code>yasuragi.authoring.v2</code> csomag.</p>
+        <a className={styles.kitLink} href="/api/admin/yasuragi/authoring-kit/v2">Aktuális v2 Authoring Kit letöltése ↓</a>
+        <label htmlFor="yasuragi-v2-file">Gyakorlás-JSON</label>
         <input id="yasuragi-v2-file" type="file" accept=".json,application/json" onChange={event => { void upload(event); }} />
         {fileName && <p>{fileName}</p>}
+        <label htmlFor="yasuragi-v2-compare">Összehasonlítás korábbi v2 tervezettel (nem kötelező)</label>
+        <select id="yasuragi-v2-compare" className={styles.select} value={compareDraftId} onChange={event => {
+          setCompareDraftId(event.target.value); setPreflight(null); setReport(null);
+        }}>
+          <option value="">Nincs összehasonlítás</option>
+          {items.map(item => <option key={item.draftId} value={item.draftId}>{item.title} · {item.version} · {item.draftId.slice(0, 13)}</option>)}
+        </select>
         <div className={styles.actions}>
-          <button type="button" disabled={busy || source === null} onClick={() => { void inspect("preview"); }}>Ellenőrzés</button>
-          <button type="button" disabled={busy || source === null || !report?.ok || Boolean(opened)} onClick={() => { void inspect("save"); }}>Mentés új privát verzióként</button>
+          <button type="button" disabled={busy || source === null} onClick={() => { void inspect("preview"); }}>Előellenőrzés</button>
+          <button type="button" disabled={busy || source === null || !preflight?.canSavePracticeOnly || Boolean(opened)} onClick={() => { void inspect("save"); }}>Mentés új privát verzióként</button>
         </div>
-        <p className={styles.hint}>A sikeres ellenőrzés önmagában nem jelent szakmai jóváhagyást. A képhiányos, de szerkezetileg érvényes tervezet menthető, lejátszáspróba azonban nem indulhat.</p>
+        <p className={styles.hint}>Az előellenőrzés nem ment adatot. Új pózjavaslatot tartalmazó csomag mentése itt egyelőre tiltott: előbb a javaslatok biztonságos, verziózott befogadási folyamata szükséges. Képhiányos, önálló v2 gyakorlás szerkezetileg menthető, de nem játszható le.</p>
         {error && <p className={styles.error} role="alert">{error}</p>}
         {message && <p className={styles.message} role="status">{message}</p>}
+        {preflight && <div className={styles.report} aria-live="polite">
+          <h3>Authoring-előellenőrzés · {preflight.ok ? "szerkezet rendben" : "javítandó"}</h3>
+          <p>{preflight.mode === "unified" ? "Egységes v2 csomag" : preflight.mode === "direct" ? "Önálló v2 gyakorlás" : "Nem támogatott formátum"} · {preflight.proposalCount} pózjavaslat · {preflight.dependencies.length} érintett ászana</p>
+          <p>{preflight.canSavePracticeOnly ? "A gyakorlás külön privát verzióként menthető." : "Mentés nem elérhető: ellenőrzési hiba vagy külön kezelendő pózjavaslat."}</p>
+          {preflight.errors.length > 0 && <ul>{preflight.errors.map((issue, i) => <li key={`p-${i}`}><code>{issue.path}</code>: {issue.message}</li>)}</ul>}
+          {preflight.warnings.length > 0 && <details><summary>Import-megjegyzések ({preflight.warnings.length})</summary><ul>{preflight.warnings.map((issue, i) => <li key={`a-${i}`}>{issue.message}</li>)}</ul></details>}
+          {preflight.dependencies.length > 0 && <details open><summary>Ászanák és hiányzó függőségek ({preflight.dependencies.length})</summary>
+            <ul>{preflight.dependencies.map(item => <li key={item.poseId}><strong>{item.label}</strong> <code>{item.poseId}</code> · {item.required ? "szükséges" : "opcionális"} · {{
+              active_illustrated: "aktív, képpel", active_no_image: "aktív, kép nélkül", inactive: "nem aktív", proposed: "új javaslat", missing: "hiányzik",
+            }[item.state]}{item.validated ? " · könyvtári validált" : ""}</li>)}</ul>
+          </details>}
+          {preflight.comparison && <details open><summary>Összehasonlítás a mentett változattal</summary>
+            {!preflight.comparison.samePracticeId && <p>Más gyakorlásazonosító: ezt nem kezeljük ugyanazon gyakorlás új verziójaként.</p>}
+            <p>{preflight.comparison.changed ? "Tartalmi eltérés van." : "A teljes gyakorlás-JSON egyezik."} {preflight.comparison.addedNodeIds.length} új, {preflight.comparison.removedNodeIds.length} elhagyott, {preflight.comparison.changedNodeIds.length} módosított egység.</p>
+            <p>{preflight.comparison.metadataChanged ? "Katalógusadat változott. " : ""}{preflight.comparison.entryChanged ? "Indulási útvonal változott. " : ""}{preflight.comparison.versionChanged ? "Verziójelzés változott. " : ""}{preflight.comparison.titleChanged ? "Cím változott." : ""}</p>
+            {[...preflight.comparison.addedNodeIds, ...preflight.comparison.removedNodeIds, ...preflight.comparison.changedNodeIds].length > 0 &&
+              <p className={styles.hint}>Egységazonosítók: {[...preflight.comparison.addedNodeIds, ...preflight.comparison.removedNodeIds, ...preflight.comparison.changedNodeIds].join(", ")}</p>}
+          </details>}
+        </div>}
         {report && <div className={styles.report} aria-live="polite">
           <h3>{report.ok ? "Szerkezetileg érvényes v2" : "Szerkezeti hibák"}</h3>
           <p>{report.practiceId || "—"} · {report.nodeCount} egység · {report.availableRouteCount} aktív útvonal</p>
