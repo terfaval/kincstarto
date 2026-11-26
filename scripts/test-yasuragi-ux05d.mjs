@@ -60,8 +60,8 @@ test('UX05d: confirm-before-discard restores only in-memory script and existing 
   const editor = await read('src/features/yasuragi/components/YasuragiV2VisualEditor.tsx');
   assert.match(editor, /getV2EditorChangeSummary\(base, script\)/);
   assert.match(editor, /window\.confirm\("Elveted az összes helyi módosítást/);
-  assert.match(editor, /setScript\(cloneV2EditorScript\(restored\)\)/);
-  assert.match(editor, /setSelected\(current =>/);
+  assert.match(editor, /setEditor\(previous => freshV2EditorHistory\(restored/);
+  assert.match(editor, /previous\.selected === \"catalogue\"/);
   assert.match(editor, /setValidated\(""\)/);
   assert.match(editor, /onClick=\{discardChanges\}/);
   assert.match(editor, /<em className=\{styles\.editorChangeMark\}>/);

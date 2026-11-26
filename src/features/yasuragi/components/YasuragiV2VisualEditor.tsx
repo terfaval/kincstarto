@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
 import type { V2Practice, V2Node, V2Cue, V2Text, V2ChoiceOption } from "../lib/practice-v2-types";
 import { getV2EditorRoute, cloneV2EditorScript, canSaveV2EditorScript } from "../lib/practice-v2-editor";
 import { getV2EditorNavigation } from "../lib/practice-v2-editor-navigation";
 import { getV2EditorChangeSummary } from "../lib/practice-v2-editor-changes";
+import { freshV2EditorHistory, selectV2EditorHistory, editV2EditorHistory, undoV2EditorHistory, redoV2EditorHistory, type V2EditorHistory } from "../lib/practice-v2-editor-history";
 import type { V2ValidationReport } from "../lib/practice-v2-validator";
 import { applyV2StructureAction, getV2BranchSummary, type V2StructureAction } from "../lib/practice-v2-structure";
 import { applyV2BranchAction, getV2BranchPoseIds, getV2RejoinCandidates, type V2BranchAction } from "../lib/practice-v2-branches";
@@ -255,14 +256,29 @@ function SelfPacedComposer({ node, disabled, onCreate, onCancel }: {
 }
 
 export default function YasuragiV2VisualEditor({ draftId }: { draftId: string }) {
-  const [script, setScript] = useState<V2Practice | null>(null);
+  const [editor, setEditor] = useState<V2EditorHistory | null>(null);
+  const script = editor?.script ?? null;
+  const selected = editor?.selected ?? "catalogue";
+  const setSelected = (selection: string | ((previous: string) => string)) => {
+    setEditor(previous => previous ? selectV2EditorHistory(previous,
+      typeof selection === "function" ? selection(previous.selected) : selection) : previous);
+  };
+  const focusSequence = useRef(0);
+  const focusedField = useRef<{ element: EventTarget; group: string } | null>(null);
+  const handleEditorFocus = (event: FocusEvent<HTMLElement>) => {
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+      focusedField.current = { element: event.target, group: `field-${++focusSequence.current}` };
+    } else focusedField.current = null;
+  };
+  const handleEditorBlur = (event: FocusEvent<HTMLElement>) => {
+    if (focusedField.current?.element === event.target) focusedField.current = null;
+  };
   const [base, setBase] = useState("");
   const [poses, setPoses] = useState<Record<string, PosePhoto>>({});
   const [catalogue, setCatalogue] = useState<Record<string, PosePhoto> | null>(null);
   const [catalogueLoading, setCatalogueLoading] = useState(false);
   const [catalogueError, setCatalogueError] = useState("");
   const [catalogueCounts, setCatalogueCounts] = useState({ activeCount: 0, withoutImages: 0 });
-  const [selected, setSelected] = useState("catalogue");
   const [full, setFull] = useState(true);
   const [report, setReport] = useState<V2ValidationReport | null>(null);
   const [validated, setValidated] = useState("");
@@ -322,11 +338,10 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
         const value = await response.json() as Loaded;
         if (!response.ok || !value.ok || !value.draft || !value.report) throw new Error(value.error || "Nem tölthető be a tervezet.");
         const content = JSON.stringify(value.draft.script);
-        setScript(value.draft.script);
+        setEditor(freshV2EditorHistory(value.draft.script));
         setBase(content);
         setPoses(value.poses ?? {});
         setReport(value.report);
-        setSelected("catalogue");
       } catch (cause) {
         if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Betöltési hiba.");
       } finally { if (!controller.signal.aborted) setLoading(false); }
@@ -360,14 +375,31 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   }
 
   const change = useCallback((modify: (next: V2Practice) => void) => {
-    setScript(previous => {
-      if (!previous) return previous;
-      const next = cloneV2EditorScript(previous);
-      modify(next);
-      return next;
-    });
+    const focused = focusedField.current;
+    const group = focused && document.activeElement === focused.element ? focused.group : null;
+    setEditor(previous => previous ? editV2EditorHistory(previous, modify, group) : previous);
     setValidated(""); setReport(null); setNotice(""); setSavedId(""); setError("");
   }, []);
+  const restoreHistoryStep = (direction: "undo" | "redo") => {
+    if (busy) return;
+    focusedField.current = null;
+    setEditor(previous => previous ? (direction === "undo" ? undoV2EditorHistory(previous) : redoV2EditorHistory(previous)) : previous);
+    setCreateKind(null); setSelfPacedFor(null);
+    setValidated(""); setReport(null); setNotice(""); setSavedId(""); setError("");
+  };
+  const onHistoryKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (busy || event.altKey || !(event.ctrlKey || event.metaKey)) return;
+    // Do not hijack the browser's native text-field undo or selection behavior.
+    const target = event.target;
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement || (target instanceof HTMLElement && target.isContentEditable)) return;
+    const key = event.key.toLowerCase();
+    if (key === "z" && !event.shiftKey && editor?.past.length) {
+      event.preventDefault(); restoreHistoryStep("undo");
+    } else if (((key === "z" && event.shiftKey) || key === "y") && editor?.future.length) {
+      event.preventDefault(); restoreHistoryStep("redo");
+    }
+  };
   const changeNode = (fn: (node: V2Node) => void) => change(next => {
     const node = next.nodes.find(item => item.id === selected);
     if (node) fn(node);
@@ -456,7 +488,8 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
         setValidated(checked);
         setNotice("Szerkezeti ellenőrzés kész. Az új privát verzió menthető; szakmai jóváhagyás nem történt.");
       } else if (result.draftId) {
-        setBase(checked); setValidated(""); setSavedId(result.draftId);
+        setBase(checked); setEditor(previous => previous ? freshV2EditorHistory(previous.script, previous.selected) : previous);
+        setValidated(""); setSavedId(result.draftId);
         setNotice(`Új, változtathatatlan privát verzió mentve: ${result.draftId}. Az eredeti tervezet megmaradt.`);
       }
     } catch (cause) { setError(cause instanceof Error ? cause.message : "V2 szerkesztői hiba."); }
@@ -477,8 +510,9 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
     try {
       const restored = JSON.parse(base) as V2Practice;
       if (!Array.isArray(restored.nodes)) throw new Error("Nem érhető el a mentett kiinduló állapot.");
-      setScript(cloneV2EditorScript(restored));
-      setSelected(current => current === "catalogue" || current === "entry" || restored.nodes.some(item => item.id === current) ? current : "catalogue");
+      setEditor(previous => freshV2EditorHistory(restored, previous && (
+        previous.selected === "catalogue" || previous.selected === "entry" ||
+        restored.nodes.some(item => item.id === previous.selected)) ? previous.selected : "catalogue"));
       setCreateKind(null); setSelfPacedFor(null); setReport(null); setValidated("");
       setError(""); setSavedId("");
       setNotice("A helyi módosításokat elvetetted. A mentett változat változatlan maradt.");
@@ -553,7 +587,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
     </div>}
   </div>;
 
-  return <main className={styles.page}>
+  return <main className={styles.page} onKeyDown={onHistoryKeyDown} onFocusCapture={handleEditorFocus} onBlurCapture={handleEditorBlur}>
     <div onClickCapture={guardNavLinks}><YasuragiWorkshopNav format="v2" compact /></div>
     <header className={styles.header}>
       <div className={styles.headerIdentity}>
@@ -565,6 +599,10 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
       </div>
       <div className={styles.topActions}>
         <span className={dirty ? styles.dirty : styles.clean} role="status">{dirty ? `Nem mentett módosítások · ${changeSummary?.touchedCount ?? 0} érintett rész` : "Mentett kiinduló állapot"}</span>
+        <div className={styles.historyActions} role="group" aria-label="Szerkesztési előzmények">
+          <button type="button" disabled={busy || !editor?.past.length} onClick={() => restoreHistoryStep("undo")} title="Utolsó helyi szerkesztés visszavonása (Ctrl+Z)">↶ Visszavonás</button>
+          <button type="button" disabled={busy || !editor?.future.length} onClick={() => restoreHistoryStep("redo")} title="Visszavont szerkesztés újra (Ctrl+Y vagy Ctrl+Shift+Z)">↷ Újra</button>
+        </div>
         {dirty && <button type="button" className={styles.discardButton} disabled={busy} onClick={discardChanges}>Módosítások elvetése</button>}
         <button type="button" onClick={() => navAway("/admin/yasuragi/workshop")}>Vissza</button>
         <button type="button" disabled={busy || !dirty} onClick={() => void inspect("preview")}>Szerkezeti ellenőrzés</button>

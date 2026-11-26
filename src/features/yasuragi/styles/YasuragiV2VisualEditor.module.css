@@ -218,3 +218,7 @@
 .editorChangeMark{font-style:normal;font-weight:700;color:#bd7a60}
 .discardButton{border-color:rgba(176,92,75,.48)!important;white-space:normal}
 @media(max-width:720px){.discardButton{flex:1 1 auto}}
+/* UX05e: local undo/redo controls stay compact in the editor's action row. */
+.historyActions{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
+.historyActions button{min-height:40px;padding:7px 10px;white-space:nowrap}
+@media(max-width:640px){.historyActions{width:100%}.historyActions button{flex:1}}
