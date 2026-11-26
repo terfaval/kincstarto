@@ -145,3 +145,56 @@
 .newUnitSelfPaced .fieldset{background:var(--panel)}
 .newUnitSelfPaced .hint{margin:0}
 @media(max-width:420px){.newUnitTiming{padding:9px}.newUnitSelfPaced .timeGrid{grid-template-columns:minmax(0,1fr)}}
+
+/* UX05a: editing canvas is the first screen, not a long technical landing page. */
+.headerIdentity{min-width:0;flex:1 1 275px}
+.headerIdentity h1{font-size:clamp(18px,1.65vw,24px);line-height:1.2;margin:2px 0 0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sourceDetails{font-size:11px;color:var(--muted);margin-top:3px;position:relative}
+.sourceDetails summary{cursor:pointer;width:max-content;max-width:100%;text-decoration:underline;text-underline-offset:3px}
+.sourceDetails[open]{display:grid;gap:3px;max-width:100%;overflow-wrap:anywhere}
+.topActions{gap:6px}.topActions button{padding:8px 10px}
+.report{padding:7px 12px;margin-bottom:9px;font-size:12px;gap:5px 12px}
+.report span{font-size:11px}
+.editorFold{min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:visible}
+.editorFold>summary{min-height:44px;display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;font-size:12px;font-weight:650;list-style-position:inside}
+.editorFold[open]>summary{border-bottom:1px solid var(--line)}
+.editorFold>.fieldset,.editorFold>.fields{border:0;border-radius:0;padding:12px}
+.editorFold>.fieldset{margin:0}
+.editorFold>.fieldset>.fieldset{border:0}
+.editorFold>.foldBody{padding:12px;display:grid;gap:10px}
+.editorFold>.foldBody>.branchBuilder,.editorFold>.foldBody>.structureActions,.editorFold>.foldBody>.branchSummary{margin:0}
+.editorFold>fieldset{min-width:0}
+.editorFold>.fieldset label{min-width:0}
+.editorFold .catalogueLoader{margin:8px 0}
+.srOnly{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.unitQuickInfo{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:9px 11px;border-radius:10px;background:var(--surface-2);font-size:11px}
+.unitQuickInfo span{color:var(--muted)}
+.previewHelp{color:var(--muted);font-size:11px;line-height:1.5;margin:13px 0 7px}
+.previewHelp summary{width:max-content;max-width:100%;cursor:pointer}
+.previewHelp p{margin:7px 0;line-height:1.6}
+.previewBody{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;min-height:0}
+.previewGuidance h3{font-size:clamp(17px,1.55vw,23px);margin:5px 0 9px}
+.previewGuidance>p{font-size:clamp(13px,1.12vw,15px);line-height:1.65}
+.previewGuidance .previewMeta{font-size:12px}
+@media (min-width:1181px) and (min-height:520px){
+ .page{height:100dvh;min-height:0;overflow:hidden;box-sizing:border-box;padding:10px clamp(12px,2vw,32px);display:flex;flex-direction:column;gap:8px}
+ .header{margin:0 auto;width:100%;gap:9px;align-items:center}
+ .workspace{min-height:0;flex:1 1 auto;align-items:stretch;width:100%}
+ .timeline,.preview,.inspector{height:100%;box-sizing:border-box;max-height:none;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+ .preview{padding-bottom:15px}
+ .error,.notice,.report{width:100%;box-sizing:border-box;margin-top:0;margin-bottom:0;max-height:84px;overflow-y:auto}
+ .header .eyebrow{font-size:9px}
+}
+@media (max-width:1180px), (max-height:519px){
+ .header{align-items:flex-start}
+ .headerIdentity h1{white-space:normal}
+ .timeline,.preview,.inspector{max-height:none;height:auto;overflow:visible}
+}
+@media (max-width:720px){
+ .headerIdentity{flex-basis:100%}
+ .topActions{width:100%}
+ .topActions .clean,.topActions .dirty{width:100%}
+ .topActions button{flex:1 1 auto}
+ .previewBody{grid-template-columns:minmax(0,1fr)}
+ .editorFold>.foldBody{padding:9px}
+}

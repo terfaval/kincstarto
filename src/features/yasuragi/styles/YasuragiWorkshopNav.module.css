@@ -19,3 +19,9 @@
 .tab small { font-size: 10px; }
  .resources a { min-height: 44px; }
 }
+
+/* UX05a: compact breadcrumb only inside the editor; full workshop navigation is unchanged elsewhere. */
+.navCompact { max-width: 1720px; width: 100%; margin: 0 auto; display: flex; align-items: center; min-height: 24px; gap: 8px; }
+.navCompact .breadcrumbs { flex-wrap: wrap; gap: 7px; font-size: 11px; }
+.navCompact .breadcrumbs a[aria-current="page"] { font-weight: 700; color: var(--text); }
+@media(max-width:420px) { .navCompact { margin: 0 auto 6px; } .navCompact .breadcrumbs { gap: 6px; } }
