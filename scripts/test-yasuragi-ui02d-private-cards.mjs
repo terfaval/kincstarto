@@ -36,8 +36,11 @@ test('UI-02d: list API remains admin-only, projects one bounded image map and fa
 test('UI-02d: private drafts render a reusable presentation-only cover and real read-only pose strip', () => {
   const list = source('../src/features/yasuragi/components/YasuragiV2DraftAdmin.tsx');
   const media = source('../src/features/yasuragi/components/YasuragiPracticeMedia.tsx');
-  assert.match(list, /YasuragiCoverMedia coverUrl=\{coverPrivatePreviewUrl\(item\.coverAssetId\)\}/);
-  assert.match(list, /YasuragiFeaturedPoses ids=\{item\.featuredPoseIds\}/);
+  const card = source('../src/features/yasuragi/components/YasuragiPracticeCard.tsx');
+  assert.match(list, /coverUrl=\{coverPrivatePreviewUrl\(item\.coverAssetId\)\}/);
+  assert.match(list, /featuredPoseIds=\{item\.featuredPoseIds\}/);
+  assert.match(card, /YasuragiCoverMedia coverUrl=\{coverUrl\}/);
+  assert.match(card, /YasuragiFeaturedPoses ids=\{featuredPoseIds\}/);
   assert.match(list, /featuredPoses:?[ \t]/); // client catalogue state
   assert.match(media, /export function YasuragiFeaturedPoses/);
   assert.match(media, /ids\.map\(id =>/);

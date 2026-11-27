@@ -1,0 +1,12 @@
+/* Shared card geometry; only its callers decide where the data and actions come from. */
+.card { min-width:0; height:100%; overflow:hidden; display:flex; flex-direction:column; border-radius:20px; border:1px solid var(--y-line, var(--line, #d6cdbd)); background:var(--y-panel, var(--surface, #fff8eb)); box-shadow:var(--y-shadow, var(--shadow, 0 10px 24px rgba(34,36,23,.09))); color:var(--y-ink, var(--text, #21382b)); }
+.card > :first-child { flex-shrink:0; }
+.body { display:flex; flex:1; flex-direction:column; min-width:0; padding:16px; }
+.title { margin:0 0 9px; font:700 clamp(17px,1.8vw,22px)/1.2 Georgia, "Times New Roman", serif; letter-spacing:-.02em; overflow-wrap:anywhere; }
+.duration { display:inline-flex; align-items:center; gap:7px; color:var(--y-dim, var(--muted, #526457)); font-size:13px; }
+.detail { margin:8px 0 0; min-width:0; color:var(--y-dim, var(--muted, #526457)); }
+.detail small { display:block; font-size:11px; line-height:1.55; margin:4px 0; overflow-wrap:anywhere; }
+.actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:auto; padding-top:16px; }
+.actions > * { max-width:100%; }
+.privateCard .title { font-size:19px; }
+@media (max-width:420px) { .body { padding:14px; } .actions > a, .actions > button { min-height:44px; } }

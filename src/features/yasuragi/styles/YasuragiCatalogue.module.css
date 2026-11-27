@@ -104,3 +104,8 @@
 :global(:root[data-time-theme="night"] [data-yasuragi-preview-theme="day"]) .primaryAction,
 :global(:root[data-time-theme="night"] [data-yasuragi-preview-theme="day"]) .cardLink { background:#315c2d; color:#fff9ee; }
 :global(:root[data-time-theme="night"] [data-yasuragi-preview-theme="day"]) .heroTag { background:rgba(104,144,67,.17); }
+
+/* UI-02e: shared card occupies the whole catalogue grid cell. */
+.cardSlot { min-width:0; display:block; height:100%; }
+.cardSlot > * { min-width:0; }
+@media(max-width:420px) { .cardSlot { min-height:0; } }

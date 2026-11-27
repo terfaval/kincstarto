@@ -1,6 +1,6 @@
 /* Shared, presentation-only media. Data and permissions come from the caller. */
-.cover { position:relative; isolation:isolate; overflow:hidden; width:100%; aspect-ratio:16 / 7; min-height:115px; background:var(--surface-2); border-bottom:1px solid var(--line); }
-.coverPlaceholder { position:absolute; inset:0; background:linear-gradient(128deg, color-mix(in srgb, var(--panel) 70%, #e8ad96), color-mix(in srgb, var(--surface-2) 85%, #a9be90) 56%, color-mix(in srgb, var(--panel) 65%, #9abfd7)); }
+.cover { position:relative; isolation:isolate; overflow:hidden; width:100%; aspect-ratio:16 / 7; min-height:115px; background:var(--y-soft, var(--surface-2, #f8ebd9)); border-bottom:1px solid var(--y-line, var(--line, #ded3c3)); }
+.coverPlaceholder { position:absolute; inset:0; background:linear-gradient(128deg, color-mix(in srgb, var(--y-panel, var(--panel, #fff6e9)) 70%, #e8ad96), color-mix(in srgb, var(--y-soft, var(--surface-2, #f7e9d8)) 85%, #a9be90) 56%, color-mix(in srgb, var(--y-panel, var(--panel, #fff6e9)) 65%, #9abfd7)); }
 .coverImage { position:absolute; inset:0; height:100%; width:100%; object-fit:cover; }
 .coverFallback { position:absolute; inset:0; display:grid; place-items:center; padding:16px; font-size:12px; font-weight:600; color:var(--text); text-align:center; }
 .coverStatus { position:absolute; top:10px; left:10px; z-index:1; border-radius:999px; padding:5px 10px; color:var(--text); background:var(--panel); border:1px solid var(--line); font-size:11px; font-weight:600; }
@@ -15,3 +15,12 @@
 .note { font-size:11px; color:var(--muted); line-height:1.45; }
 .srOnly { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 @media (max-width:420px) { .cover { min-height:105px; } .poseTile { width:60px; } }
+
+/* UI-02e: neutral, stable painted placeholders until approved per-practice covers exist.
+   Not generated art and not a substitute for Cover Studio assets. */
+.decorative .coverPlaceholder { background:radial-gradient(ellipse at 83% 19%, #ffdeb0 0 16%, transparent 17%), linear-gradient(154deg,#a4d5cc 0 34%,#f3d9b3 35% 63%,#d89b85 64% 100%); }
+.decorative .coverPlaceholder::after { content:""; position:absolute; inset:-12% 32% 5% -18%; transform:rotate(-17deg); border-radius:45% 58% 51% 30%; border:24px solid rgba(53,110,85,.27); }
+.decorative.accent1 .coverPlaceholder { background:radial-gradient(circle at 75% 22%,#fee7b5 0 13%,transparent 14%),linear-gradient(143deg,#b7c8db 0 37%,#e0bfa5 38% 70%,#df9f8c 71%); }
+.decorative.accent2 .coverPlaceholder { background:radial-gradient(circle at 73% 27%,#f8e6ab 0 13%,transparent 14%),linear-gradient(156deg,#a8b8b2 0 36%,#b1b8d5 37% 56%,#e1ba95 57%); }
+.decorative.accent3 .coverPlaceholder { background:radial-gradient(circle at 81% 24%,#f9d5a3 0 16%,transparent 17%),linear-gradient(160deg,#b2c7a6 0 31%,#f1cbba 32% 69%,#aebfbe 70%); }
+.decorativeEmblem { position:absolute; right:14px; bottom:12px; width:45px; height:45px; background:url('/symbols/mon-yasuragi-accent.svg') center/contain no-repeat; opacity:.65; }

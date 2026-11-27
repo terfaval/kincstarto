@@ -12,7 +12,7 @@ import YasuragiV2ReviewPanel from "./YasuragiV2ReviewPanel";
 import YasuragiWorkshopNav from "./YasuragiWorkshopNav";
 import YasuragiV2PoseIntake from "./YasuragiV2PoseIntake";
 import YasuragiV2ProjectCommit from "./YasuragiV2ProjectCommit";
-import { YasuragiCoverMedia, YasuragiFeaturedPoses } from "./YasuragiPracticeMedia";
+import YasuragiPracticeCard from "./YasuragiPracticeCard";
 import { coverPrivatePreviewUrl } from "../lib/practice-cover-id";
 import styles from "../styles/YasuragiV2DraftAdmin.module.css";
 
@@ -299,19 +299,16 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
         <div className={styles.row}><h2>Mentett gyakorlások</h2><button type="button" disabled={listBusy} onClick={() => { void loadList(); }}>Frissítés</button></div>
         {listError && <p className={styles.error} role="alert">{listError}</p>}
         <p className={styles.hint}>Privát v2 tervezetek. A borítók és a kiemelt ászanák az Authoring JSON-ból érkeznek; egyik sem jelent publikációt.</p>
-        <div className={styles.practiceList}>{items.map(item => <article key={item.draftId} className={styles.practiceItem}>
-          <YasuragiCoverMedia coverUrl={coverPrivatePreviewUrl(item.coverAssetId)} title={item.title} statusLabel="Privát tervezet" />
-          <div className={styles.practiceDetails}>
-            <strong>{item.title}</strong>
-            <small>{item.practiceId} · {item.version} · becsült {minutes(item.typicalDurationSec)}</small>
-            <small>{new Date(item.createdAt).toLocaleString("hu-HU")} · SHA {item.sha256.slice(0, 12)}</small>
-            <YasuragiFeaturedPoses ids={item.featuredPoseIds} poses={featuredPoses} unavailable={posePreviewsUnavailable} />
-            <div className={styles.practiceActions}>
-              <button type="button" disabled={busy} onClick={() => { void openDraft(item.draftId); }}>Megnyitás</button>
-              <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/edit/${encodeURIComponent(item.draftId)}`}>Szerkesztés</Link>
-            </div>
-          </div>
-        </article>)}</div>
+        <div className={styles.practiceList}>{items.map(item => <YasuragiPracticeCard key={item.draftId}
+          mode="private" title={item.title} durationSec={item.typicalDurationSec}
+          coverUrl={coverPrivatePreviewUrl(item.coverAssetId)} statusLabel="Privát tervezet"
+          featuredPoseIds={item.featuredPoseIds} poses={featuredPoses} posePreviewsUnavailable={posePreviewsUnavailable}
+          detail={<><small>{item.practiceId} · {item.version}</small><small>{new Date(item.createdAt).toLocaleString("hu-HU")} · SHA {item.sha256.slice(0, 12)}</small></>}
+          actions={<div className={styles.practiceActions}>
+            <button type="button" disabled={busy} onClick={() => { void openDraft(item.draftId); }}>Megnyitás</button>
+            <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/edit/${encodeURIComponent(item.draftId)}`}>Szerkesztés</Link>
+          </div>}
+        />)}</div>
         {!items.length && !listError && <p className={styles.hint}>Még nincs mentett v2 tervezet.</p>}
         {cursor && <button type="button" disabled={listBusy} onClick={() => { void loadList(cursor); }}>További tervezetek</button>}
       </section>

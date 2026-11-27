@@ -6,6 +6,7 @@ import { ArrowRight, Clock3, Leaf, Play, Search, SlidersHorizontal, Sunrise, Win
 import type { PublicPracticeSummary } from "../lib/practice-release-core";
 import { durationCounts, filterPractices, orderPublicPractices, visualVariant, type DayPhase, type DurationFilter } from "../lib/catalogue-ui";
 import YasuragiSurface from "./YasuragiSurface";
+import YasuragiPracticeCard from "./YasuragiPracticeCard";
 import styles from "../styles/YasuragiCatalogue.module.css";
 
 type Props = {
@@ -91,11 +92,10 @@ export default function YasuragiCatalogue({ practices, phase, isAdmin, unavailab
           {(query || duration !== "all") && <button className={styles.clearButton} type="button" onClick={() => {setQuery("");setDuration("all");}}><X size={17} aria-hidden="true"/> Szűrők törlése</button>}
         </div>
         {filtered.length === 0 ? <div className={styles.noResults} role="status"><strong>Most nincs találat.</strong><p>Próbálj rövidebb keresést, vagy töröld a szűrőket.</p></div> :
-          <ul className={styles.cards}>{filtered.map((practice) => <li key={practice.practiceId} className={styles.card}>
-            <div className={`${styles.cardArt} ${styles[`art${visualVariant(practice.practiceId)}`]}`} aria-hidden="true"><span className={styles.artHalo}/><span className={styles.artEmblem}/></div>
-            <div className={styles.cardText}><h3>{practice.title}</h3><span><Clock3 size={15} aria-hidden="true"/> {minutesLabel(practice.durationSec)}</span></div>
-            <div className={styles.cardBottom}>{preview ? <span className={styles.previewCardAction}>Szemléltető minta</span> : <Link href={`/yasuragi/${encodeURIComponent(practice.practiceId)}`} className={styles.cardLink}>Megnézem <ArrowRight size={16} aria-hidden="true"/></Link>}
-            </div>
+          <ul className={styles.cards}>{filtered.map((practice) => <li key={practice.practiceId} className={styles.cardSlot}>
+            <YasuragiPracticeCard title={practice.title} durationSec={practice.durationSec}
+              mode="public" accent={visualVariant(practice.practiceId)} statusLabel={preview ? "Privát látványpróba" : undefined}
+              actions={preview ? <span className={styles.previewCardAction}>Szemléltető minta</span> : <Link href={`/yasuragi/${encodeURIComponent(practice.practiceId)}`} className={styles.cardLink}>Megnézem <ArrowRight size={16} aria-hidden="true"/></Link>}/>
           </li>)}</ul>}
       </section>
     </>}
