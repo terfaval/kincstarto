@@ -55,26 +55,10 @@ export default function YasuragiWorkshopOverview() {
       <h1>Gyakorlások és ászanák</h1>
       <p>A GPT megtervezi a gyakorlást; itt importálhatod, ellenőrizheted, finomíthatod a szöveget és az időzítést. Az ászanák adatlapjai és képei a saját munkaterületükön kezelhetők.</p>
     </header>
-    <section className={styles.quickGrid} aria-label="Műhely gyorsműveletek">
-      <div className={styles.quickCard}>
-        <span className={styles.cardKicker}>01 · GYAKORLÁSOK</span>
-        <h2>GPT-import és tervezetek</h2>
-        <p>JSON előellenőrzése, projektmegőrzés, új privát verzió és finomhangolás.</p>
-        <Link className={styles.quickAction} href="/admin/yasuragi/practices/v2#import">Gyakorlások megnyitása →</Link>
-      </div>
-      <div className={styles.quickCard}>
-        <span className={styles.cardKicker}>02 · ÁSZANATÁR</span>
-        <h2>Adatlapok és képek</h2>
-        <p>Pózinformációk, képfeltöltés és képcsere a meglévő, ellenőrzött szerkesztőkkel.</p>
-        <Link className={styles.quickAction} href="/admin/yasuragi/asanas">Ászanatár megnyitása →</Link>
-      </div>
-      <div className={styles.quickCard}>
-        <span className={styles.cardKicker}>03 · GPT AUTHORING</span>
-        <h2>Aktuális Authoring Kit</h2>
-        <p>A jelenlegi ászanatárból előállított v2 szerződés. Ezt add a GPT-nek a következő gyakorláshoz.</p>
-        <a className={styles.quickAction} href="/api/admin/yasuragi/authoring-kit/v2">Authoring Kit letöltése ↓</a>
-      </div>
-    </section>
+    <div className={styles.shortcutRow}>
+      <Link className={styles.quickAction} href="/admin/yasuragi/practices/v2#import">Új GPT-import →</Link>
+      <a className={styles.quickAction} href="/api/admin/yasuragi/authoring-kit/v2">Aktuális v2 Authoring Kit ↓</a>
+    </div>
     <section className={styles.recent} aria-label="Mentett gyakorlástervezetek">
       <div className={styles.sectionHead}><div><h2>Mentett gyakorlások</h2><p>Aktuális tervezetverziók, csak olvasó áttekintés.</p></div>
         <Link href="/admin/yasuragi/practices/v2" className={styles.open}>Teljes kezelőfelület →</Link></div>

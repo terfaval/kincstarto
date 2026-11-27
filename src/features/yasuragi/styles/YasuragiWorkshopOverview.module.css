@@ -36,3 +36,10 @@
 @media (max-width: 880px) { .quickGrid { grid-template-columns: 1fr; } .quickCard { padding: 16px; } }
 @media (max-width: 420px) { .page { padding: 16px 12px 45px; } .quickAction, .open { min-height: 44px; } .draft .open { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .page * { scroll-behavior: auto !important; } }
+
+/* U07: replace the duplicated three-card navigation with a compact action row. */
+.shortcutRow { max-width: 1280px; margin: 0 auto; display: flex; gap: 9px; flex-wrap: wrap; }
+.shortcutRow .quickAction { min-height: 44px; }
+.heading { margin-bottom: 14px; }
+.recent { margin-top: 22px; }
+@media (max-width: 420px) { .shortcutRow .quickAction { flex: 1 1 100%; } }
