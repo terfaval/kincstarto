@@ -1,0 +1,42 @@
+"use client";
+
+import { useState } from "react";
+import styles from "../styles/YasuragiPracticeMedia.module.css";
+
+type PoseVisual = { id: string; name: string; imageUrl: string | null };
+/** Presentation-only: callers must resolve cover permissions on their own boundary. */
+export function YasuragiCoverMedia({ coverUrl, title, statusLabel }: { coverUrl: string | null; title: string; statusLabel?: string }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const available = Boolean(coverUrl && failedUrl !== coverUrl);
+  return <div className={styles.cover}>
+    <span className={styles.coverPlaceholder} aria-hidden="true" />
+    {available ? <img key={coverUrl} className={styles.coverImage} src={coverUrl!} alt="" loading="lazy" onError={() => setFailedUrl(coverUrl)} /> :
+      <span className={styles.coverFallback} role="status">{coverUrl ? "Borító nem elérhető" : "Még nincs borító"}</span>}
+    {statusLabel && <span className={styles.coverStatus}>{statusLabel}</span>}
+    <span className={styles.srOnly}>Borító: {title}</span>
+  </div>;
+}
+
+/** Selection is owned by Yasuragi Authoring. This strip is strictly read-only. */
+export function YasuragiFeaturedPoses({ ids, poses, unavailable = false }: {
+  ids: readonly string[];
+  poses: Readonly<Record<string, PoseVisual>>;
+  unavailable?: boolean;
+}) {
+  if (!ids.length) return <p className={styles.note}>Az Authoring még nem jelölt ki kiemelt ászanákat.</p>;
+  return <div className={styles.featured} aria-label={`${ids.length} kiemelt ászana az Authoringból`}>
+    <div className={styles.featuredHeading}>Kiemelt ászanák <span>{ids.length} póz</span></div>
+    {unavailable && <p className={styles.note} role="status">Az ászanaképek most nem ellenőrizhetők.</p>}
+    <div className={styles.poseList} role="list">
+      {ids.map(id => {
+        const pose = Object.hasOwn(poses, id) ? poses[id] : undefined;
+        const image = pose?.imageUrl;
+        const safeImage = typeof image === "string" && image.startsWith("/") && !image.startsWith("//") ? image : null;
+        return <div className={styles.poseTile} role="listitem" key={id} title={pose?.name || id}>
+          {safeImage ? <img src={safeImage} alt={pose?.name || id} loading="lazy" /> : <span aria-label={unavailable ? "Kép nem ellenőrizhető" : "Kép hiányzik"} className={styles.poseMissing}>—</span>}
+          <span className={styles.poseName}>{pose?.name || id}</span>
+        </div>;
+      })}
+    </div>
+  </div>;
+}

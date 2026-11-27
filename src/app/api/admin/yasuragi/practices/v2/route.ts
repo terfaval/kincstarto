@@ -33,7 +33,21 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const draftId = url.searchParams.get("draft");
   try {
-    if (!draftId) return respond({ ok: true, ...await listPracticeV2Drafts(url.searchParams.get("cursor")) });
+    if (!draftId) {
+      const page = await listPracticeV2Drafts(url.searchParams.get("cursor"));
+      const wanted = [...new Set(page.items.flatMap(item => item.featuredPoseIds))];
+      let featuredPoses: Record<string, { id: string; name: string; imageUrl: string | null }> = Object.create(null);
+      let posePreviewsUnavailable = false;
+      if (wanted.length) {
+        try { featuredPoses = safePoseMap(await loadYasuragiPosePreviews(), wanted); }
+        catch (cause) {
+          // A transient pose-library issue must not hide otherwise healthy immutable drafts.
+          serverDiagnostic("FEATURED_POSES", cause);
+          posePreviewsUnavailable = true;
+        }
+      }
+      return respond({ ok: true, ...page, featuredPoses, posePreviewsUnavailable, publication: "not_supported" });
+    }
     if (!DRAFT_ID.test(draftId)) return respond({ error: "Érvénytelen v2 tervezetazonosító." }, 400);
     const draft = await readPracticeV2Draft(draftId);
     if (!draft) return respond({ error: "A v2 tervezet nem található." }, 404);

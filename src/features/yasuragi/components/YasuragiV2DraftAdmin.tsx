@@ -12,6 +12,8 @@ import YasuragiV2ReviewPanel from "./YasuragiV2ReviewPanel";
 import YasuragiWorkshopNav from "./YasuragiWorkshopNav";
 import YasuragiV2PoseIntake from "./YasuragiV2PoseIntake";
 import YasuragiV2ProjectCommit from "./YasuragiV2ProjectCommit";
+import { YasuragiCoverMedia, YasuragiFeaturedPoses } from "./YasuragiPracticeMedia";
+import { coverPrivatePreviewUrl } from "../lib/practice-cover-id";
 import styles from "../styles/YasuragiV2DraftAdmin.module.css";
 
 const API = "/api/admin/yasuragi/practices/v2";
@@ -34,6 +36,8 @@ type ApiResult = {
   projectId?: string;
   created?: boolean;
   projectItems?: V2AuthoringProjectSummary[];
+  featuredPoses?: Record<string, PosePhoto>;
+  posePreviewsUnavailable?: boolean;
 };
 type ProjectApiResult = Omit<ApiResult, "items"> & { items?: V2AuthoringProjectSummary[] };
 const minutes = (seconds: number) => `${(seconds / 60).toFixed(1).replace(".", ",")} perc`;
@@ -48,6 +52,8 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
   const [compareDraftId, setCompareDraftId] = useState("");
   const [poses, setPoses] = useState<Record<string, PosePhoto>>({});
   const [items, setItems] = useState<PracticeV2DraftSummary[]>([]);
+  const [featuredPoses, setFeaturedPoses] = useState<Record<string, PosePhoto>>({});
+  const [posePreviewsUnavailable, setPosePreviewsUnavailable] = useState(false);
   const [cursor, setCursor] = useState<string | null>(null);
   const [projectItems, setProjectItems] = useState<V2AuthoringProjectSummary[]>([]);
   const [selectedProject, setSelectedProject] = useState<SavedV2AuthoringProject | null>(null);
@@ -71,6 +77,8 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
       if (!response.ok || !result.ok || !result.items) throw new Error(result.error ?? "A v2 lista nem tölthető be.");
       setItems(previous => next ? [...previous, ...result.items!.filter(item => !previous.some(existing => existing.draftId === item.draftId))] : result.items!);
       setCursor(result.nextCursor ?? null);
+      setFeaturedPoses(previous => next ? { ...previous, ...(result.featuredPoses ?? {}) } : (result.featuredPoses ?? {}));
+      setPosePreviewsUnavailable(previous => next ? previous || Boolean(result.posePreviewsUnavailable) : Boolean(result.posePreviewsUnavailable));
       setListError("");
     } catch (cause) { setListError(cause instanceof Error ? cause.message : "Listaolvasási hiba."); }
     finally { setListBusy(false); }
@@ -290,9 +298,19 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
       <section className={styles.panel}>
         <div className={styles.row}><h2>Mentett gyakorlások</h2><button type="button" disabled={listBusy} onClick={() => { void loadList(); }}>Frissítés</button></div>
         {listError && <p className={styles.error} role="alert">{listError}</p>}
-        <div className={styles.list}>{items.map(item => <article key={item.draftId} className={styles.item}>
-          <div><strong>{item.title}</strong><small>{item.practiceId} · {item.version} · ~{minutes(item.typicalDurationSec)}</small><small>{new Date(item.createdAt).toLocaleString("hu-HU")} · SHA {item.sha256.slice(0, 12)}</small></div>
-          <button type="button" disabled={busy} onClick={() => { void openDraft(item.draftId); }}>Megnyitás</button>
+        <p className={styles.hint}>Privát v2 tervezetek. A borítók és a kiemelt ászanák az Authoring JSON-ból érkeznek; egyik sem jelent publikációt.</p>
+        <div className={styles.practiceList}>{items.map(item => <article key={item.draftId} className={styles.practiceItem}>
+          <YasuragiCoverMedia coverUrl={coverPrivatePreviewUrl(item.coverAssetId)} title={item.title} statusLabel="Privát tervezet" />
+          <div className={styles.practiceDetails}>
+            <strong>{item.title}</strong>
+            <small>{item.practiceId} · {item.version} · becsült {minutes(item.typicalDurationSec)}</small>
+            <small>{new Date(item.createdAt).toLocaleString("hu-HU")} · SHA {item.sha256.slice(0, 12)}</small>
+            <YasuragiFeaturedPoses ids={item.featuredPoseIds} poses={featuredPoses} unavailable={posePreviewsUnavailable} />
+            <div className={styles.practiceActions}>
+              <button type="button" disabled={busy} onClick={() => { void openDraft(item.draftId); }}>Megnyitás</button>
+              <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/edit/${encodeURIComponent(item.draftId)}`}>Szerkesztés</Link>
+            </div>
+          </div>
         </article>)}</div>
         {!items.length && !listError && <p className={styles.hint}>Még nincs mentett v2 tervezet.</p>}
         {cursor && <button type="button" disabled={listBusy} onClick={() => { void loadList(cursor); }}>További tervezetek</button>}

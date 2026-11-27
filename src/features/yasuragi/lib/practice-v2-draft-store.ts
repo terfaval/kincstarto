@@ -30,6 +30,9 @@ export type PracticeV2DraftSummary = {
   version: string;
   nodeCount: number;
   typicalDurationSec: number;
+  /** Editorial catalogue metadata; never an assertion of public availability. */
+  coverAssetId?: string;
+  featuredPoseIds: string[];
 };
 
 function token(): string | null {
@@ -126,6 +129,8 @@ export async function listPracticeV2Drafts(cursor: string | null = null): Promis
         practiceId: item.script.practiceId, title: item.script.title,
         version: item.script.version, nodeCount: item.script.nodes.length,
         typicalDurationSec: estimate?.typicalSec ?? 0,
+        ...(item.script.catalogue.coverAssetId ? { coverAssetId: item.script.catalogue.coverAssetId } : {}),
+        featuredPoseIds: [...(item.script.catalogue.featuredPoseIds ?? [])],
       };
     }), nextCursor, hasMore: nextCursor !== null,
   };
