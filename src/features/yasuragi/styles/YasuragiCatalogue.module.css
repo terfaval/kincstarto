@@ -11,11 +11,7 @@
 .primaryAction, .previewAction { display: inline-flex; min-height: 49px; justify-content: center; align-items: center; gap: 12px; background: #355f30; color: #fff9ee; text-decoration: none; border-radius: 100px; padding: 12px 22px; font-size: 14px; font-weight: 730; }
 .primaryAction:hover { background: #284a24; }
 .previewAction { color: var(--y-dim); background: var(--y-soft); border: 1px solid var(--y-line); }
-.heroScene { position: relative; min-height: 330px; overflow: hidden; background: linear-gradient(180deg, #9ad4e5 0 55%, #c1e0cf 55% 60%, #6d947e 60% 66%, #ca9d9c 66% 100%); }
-.sun { position: absolute; width: 100px; height: 100px; top: 40px; left: 24%; border-radius: 50%; background: #fff1bb; box-shadow: 0 0 75px rgba(255,255,200,.65); }
-.arch { position: absolute; width: 65%; height: 93%; right: 7%; top: 6%; border: clamp(23px, 4vw, 53px) solid #d9907f; border-bottom: 0; border-radius: 47% 47% 0 0; box-shadow: -12px 5px 0 rgba(109,92,114,.19), inset 13px 10px 0 rgba(245,183,146,.3); }
-.heroEmblem { position: absolute; width: 43%; aspect-ratio: 1; bottom: 12%; left: 28%; background: url('/symbols/hanko-yasuragi.svg') center/contain no-repeat; filter: drop-shadow(0 10px 9px rgba(51,48,38,.22)); }
-.gardenFloor { position: absolute; width: 100%; height: 15%; bottom: 0; background: repeating-linear-gradient(105deg, rgba(142,78,101,.15) 0 2px, transparent 2px 75px), linear-gradient(180deg, #e9b7a3, #daa4aa); border-top: 5px solid rgba(255,243,216,.7); }
+.heroScene { position: relative; min-height: 330px; overflow: hidden; background: #9ad4e5 var(--y-garden-image) center / cover no-repeat; }
 .quickSelect { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin: 16px 0 45px; }
 .quickCard { display: flex; align-items: center; text-align: left; gap: 13px; cursor: pointer; min-width: 0; min-height: 112px; border: 1px solid rgba(255,255,255,.75); background: var(--y-panel); color: var(--y-ink); border-radius: 21px; padding: 15px 20px; box-shadow: var(--y-shadow); font: inherit; }
 .quickCard:hover:not(:disabled) { border-color: #9faf88; box-shadow: 0 13px 31px rgba(87, 100, 54, .18); }
@@ -42,10 +38,10 @@
 .clearButton { display: inline-flex; gap: 8px; align-items: center; justify-content: center; min-height: 48px; border: 1px solid var(--y-line); border-radius: 16px; padding: 10px 15px; cursor: pointer; background: transparent; color: var(--y-ink); font: inherit; font-size: 13px; }
 .cards { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .card { min-width: 0; display: flex; flex-direction: column; min-height: 250px; overflow: hidden; border-radius: 20px; border: 1px solid rgba(255,255,255,.83); background: var(--y-panel); box-shadow: var(--y-shadow); }
-.cardArt { position: relative; height: 126px; overflow: hidden; background: linear-gradient(135deg,#d9e7b5,#f8c9ac); }
-.art1 { background: linear-gradient(135deg,#d2dfe4,#dfc0d0); } .art2 { background: linear-gradient(135deg,#eadab0,#e5af82); } .art3 { background: linear-gradient(135deg,#bcc9b1,#b7cccf); }
-.artHalo { position: absolute; width: 150px; height: 150px; left: -20px; top: 17px; border: 15px solid rgba(253,242,219,.6); border-radius: 50%; }
-.artEmblem { position: absolute; width: 115px; height: 115px; right: 10px; top: -5px; background: url('/symbols/hanko-yasuragi.svg') center/contain no-repeat; opacity: .78; }
+.cardArt { position: relative; height: 136px; overflow: hidden; background: #eec29f var(--y-garden-image) 56% 61% / 165% auto no-repeat; }
+.art1 { background-position: 35% 49%; } .art2 { background-position: 74% 44%; } .art3 { background-position: 90% 64%; }
+.artHalo { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255,244,221,.1), transparent 75%); }
+.artEmblem { position: absolute; width: 65px; height: 65px; right: 12px; top: 10px; background: url('/symbols/mon-yasuragi-accent.svg') center/contain no-repeat; opacity: .78; filter: drop-shadow(0 3px 4px rgba(38,40,27,.2)); }
 .cardText { flex: 1; padding: 13px 16px 12px; }
 .cardText h3 { font: 700 clamp(17px, 1.8vw, 22px)/1.16 Georgia, serif; margin: 0 0 8px; overflow-wrap: anywhere; }
 .cardText span { display: flex; align-items: center; gap: 6px; color: var(--y-dim); font-size: 13px; }
@@ -66,14 +62,45 @@
 @media(prefers-reduced-motion: reduce) { .quickCard, .cardLink { scroll-behavior: auto; } }
 
 /* UI-02 visual states: the paper remains legible in the evening, without overriding the common shell. */
-:global(:root[data-time-theme="night"]) .heroScene { background: linear-gradient(180deg, #293e59 0 53%, #4c6667 53% 66%, #744e59 66% 100%); }
-:global(:root[data-time-theme="night"]) .sun { background: #e5e3d6; box-shadow: 0 0 45px rgba(241,238,220,.25); }
-:global(:root[data-time-theme="night"]) .arch { border-color: #715360; box-shadow: -12px 5px 0 rgba(9,22,37,.23), inset 13px 10px 0 rgba(182,140,126,.13); }
-:global(:root[data-time-theme="night"]) .gardenFloor { background: repeating-linear-gradient(105deg, rgba(80,53,70,.15) 0 2px, transparent 2px 75px), linear-gradient(180deg,#795c69,#634858); border-top-color: rgba(215,195,182,.24); }
+:global(:root[data-time-theme="night"]) .heroScene { background-image: var(--y-garden-image); }
 :global(:root[data-time-theme="night"]) .heroTag { background: rgba(166,198,135,.19); }
 :global(:root[data-time-theme="night"]) .primaryAction, :global(:root[data-time-theme="night"]) .cardLink { background: #b6d59d; color: #203623; }
 :global(:root[data-time-theme="night"]) .primaryAction:hover, :global(:root[data-time-theme="night"]) .cardLink:hover { background: #d3e7ae; }
-:global(:root[data-time-theme="night"]) .art0 { background: linear-gradient(135deg,#455a55,#745968); }
-:global(:root[data-time-theme="night"]) .art1 { background: linear-gradient(135deg,#4a506a,#785466); }
-:global(:root[data-time-theme="night"]) .art2 { background: linear-gradient(135deg,#666049,#8f6359); }
-:global(:root[data-time-theme="night"]) .art3 { background: linear-gradient(135deg,#475e60,#496d6c); }
+:global(:root[data-time-theme="night"]) .art0 { background-color: #455a55; }
+:global(:root[data-time-theme="night"]) .art1 { background-color: #4a506a; }
+:global(:root[data-time-theme="night"]) .art2 { background-color: #666049; }
+:global(:root[data-time-theme="night"]) .art3 { background-color: #475e60; }
+
+/* UI-02b — reusable garden artwork and private-only daytime/evening comparison. */
+.sceneSeal { position: absolute; right: 4%; bottom: 5%; width: clamp(48px, 6vw, 82px); aspect-ratio: 1; background: url('/symbols/mon-yasuragi-accent.svg') center/contain no-repeat; opacity: .75; filter: drop-shadow(0 5px 7px rgba(65,36,39,.2)); }
+.previewSwitch { display: flex; align-items: center; justify-content: flex-end; gap: 7px; padding: 10px 0 14px; color: var(--y-dim); font-size: 13px; }
+.previewSwitch span { margin-right: 7px; }
+.previewSwitch button { min-height: 44px; padding: 9px 16px; border-radius: 50px; border: 1px solid var(--y-line); background: var(--y-paper); color: var(--y-ink); cursor: pointer; font: inherit; font-weight: 650; }
+.previewSwitch button[aria-pressed="true"] { background: var(--y-green); color: var(--y-paper); }
+.previewSwitch button:focus-visible { outline: 3px solid #ca7735; outline-offset: 3px; }
+.hero { border-color: rgba(253,232,203,.88); }
+.heroContent { background: linear-gradient(115deg, var(--y-paper), transparent); }
+.quickCard { position: relative; isolation: isolate; overflow: hidden; min-height: 122px; }
+.quickCard::before { content:""; position: absolute; inset:0; z-index:-1; background: var(--y-garden-image) center / cover no-repeat; opacity:.17; }
+.quickCard::after { content:""; position: absolute; inset:0; z-index:-1; background: linear-gradient(90deg,var(--y-panel) 10%,transparent 100%); }
+.quickShort::before { background-position: 12% 65%; }
+.quickMedium::before { background-position: 50% 45%; }
+.quickLong::before { background-position: 92% 70%; }
+.heroScene { background-position: 53% 52%; }
+:global(:root[data-time-theme="night"]) .art0,
+:global(:root[data-time-theme="night"]) .art1,
+:global(:root[data-time-theme="night"]) .art2,
+:global(:root[data-time-theme="night"]) .art3 { background-image: var(--y-garden-image); }
+/* Explicit local preview theme outranks the host time-of-day. */
+:global([data-yasuragi-preview-theme="day"]) .heroScene,
+:global([data-yasuragi-preview-theme="day"]) .cardArt,
+:global([data-yasuragi-preview-theme="day"]) .quickCard::before { background-image: url('/yasuragi/terrace-day.svg'); }
+:global([data-yasuragi-preview-theme="night"]) .heroScene,
+:global([data-yasuragi-preview-theme="night"]) .cardArt,
+:global([data-yasuragi-preview-theme="night"]) .quickCard::before { background-image: url('/yasuragi/terrace-night.svg'); }
+@media (max-width: 800px) { .heroScene { min-height: 220px; background-position: center; } .quickCard { min-height: 92px; } }
+@media (max-width: 420px) { .previewSwitch { flex-wrap: wrap; justify-content: flex-start; } .previewSwitch span { flex-basis: 100%; } .heroScene { min-height: 186px; } .cardArt { background-size: cover; } }
+
+:global(:root[data-time-theme="night"] [data-yasuragi-preview-theme="day"]) .primaryAction,
+:global(:root[data-time-theme="night"] [data-yasuragi-preview-theme="day"]) .cardLink { background:#315c2d; color:#fff9ee; }
+:global(:root[data-time-theme="night"] [data-yasuragi-preview-theme="day"]) .heroTag { background:rgba(104,144,67,.17); }

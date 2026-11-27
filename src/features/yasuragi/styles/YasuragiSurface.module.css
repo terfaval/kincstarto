@@ -9,6 +9,7 @@
   --y-soft: #f7ebd8;
   --y-peach: #f2c5a5;
   --y-shadow: 0 16px 38px rgba(111, 73, 35, .10);
+  --y-garden-image: url('/yasuragi/terrace-day.svg');
   isolation: isolate;
   min-height: 100dvh;
   padding: clamp(12px, 2.8vw, 35px) clamp(12px, 3vw, 40px) 55px;
@@ -53,11 +54,19 @@
 .space small { color: var(--y-dim); line-height: 1.45; }
 .space:hover { border-color: #93aa6c; transform: translateY(-2px); }
 .root a:focus-visible { outline: 3px solid #ca7735; outline-offset: 3px; }
-:global(:root[data-time-theme="night"]) .root { --y-ink: #f2ede1; --y-dim: #c5cbbe; --y-green: #b7d19c; --y-green-hover: #d3e7ae; --y-paper: rgba(28, 43, 45, .96); --y-panel: rgba(28, 43, 45, .96); --y-line: rgba(208, 221, 193, .22); --y-soft: #273934; --y-peach: #784b4c; --y-shadow: 0 18px 40px rgba(1, 8, 11, .33); background: radial-gradient(ellipse at 100% 5%, rgba(145, 78, 82, .25), transparent 37%), linear-gradient(180deg, #182f43, #142d32 30%, #1b2c2d 100%); }
+:global(:root[data-time-theme="night"]) .root { --y-ink: #f2ede1; --y-dim: #c5cbbe; --y-green: #b7d19c; --y-green-hover: #d3e7ae; --y-paper: rgba(28, 43, 45, .96); --y-panel: rgba(28, 43, 45, .96); --y-line: rgba(208, 221, 193, .22); --y-soft: #273934; --y-peach: #784b4c; --y-shadow: 0 18px 40px rgba(1, 8, 11, .33); --y-garden-image: url('/yasuragi/terrace-night.svg'); background: radial-gradient(ellipse at 100% 5%, rgba(145, 78, 82, .25), transparent 37%), linear-gradient(180deg, #182f43, #142d32 30%, #1b2c2d 100%); }
 :global(:root[data-time-theme="night"]) .brandIcon { background-color: #e9b698; }
 :global(:root[data-time-theme="night"]) .previewNotice { background: #111f1c; }
-@media (prefers-color-scheme: dark) { :global(:root:not([data-time-theme])) .root { --y-ink: #f2ede1; --y-dim: #c5cbbe; --y-green: #b7d19c; --y-green-hover: #d3e7ae; --y-paper: rgba(28, 43, 45, .96); --y-panel: rgba(28, 43, 45, .96); --y-line: rgba(208, 221, 193, .22); --y-soft: #273934; --y-peach: #784b4c; --y-shadow: 0 18px 40px rgba(1, 8, 11, .33); background: linear-gradient(180deg, #182f43, #142d32 30%, #1b2c2d 100%); } }
+@media (prefers-color-scheme: dark) { :global(:root:not([data-time-theme])) .root { --y-ink: #f2ede1; --y-dim: #c5cbbe; --y-green: #b7d19c; --y-green-hover: #d3e7ae; --y-paper: rgba(28, 43, 45, .96); --y-panel: rgba(28, 43, 45, .96); --y-line: rgba(208, 221, 193, .22); --y-soft: #273934; --y-peach: #784b4c; --y-shadow: 0 18px 40px rgba(1, 8, 11, .33); --y-garden-image: url('/yasuragi/terrace-night.svg'); background: linear-gradient(180deg, #182f43, #142d32 30%, #1b2c2d 100%); } }
 @media (max-width: 970px) { .topbar { gap: 10px; } .mainnav { width: 100%; margin-left: 0; order: 3; } .adminLink { margin-left: auto; } }
 @media (max-width: 600px) { .root { padding: 9px 10px 38px; } .topbar { border-radius: 17px; padding: 11px 12px; } .brandIcon { flex-basis: 43px; width: 43px; height: 43px; } .brandText strong { font-size: 24px; } .brandText small { font-size: 8px; letter-spacing: .14em; } .mainnav { gap: 2px; justify-content: space-between; } .navlink { min-width: 44px; font-size: 12px; padding: 9px; } .otherSpaces { grid-template-columns: 1fr; } .space { min-height: 80px; } }
 @media (max-width: 420px) { .navlink { font-size: 11px; gap: 4px; padding: 8px 6px; } .navlink svg { width: 14px; } .adminLink { font-size: 12px; } .brandText small { max-width: 240px; line-height: 1.3; } }
 @media (prefers-reduced-motion: reduce) { .space:hover { transform: none; } }
+
+/* UI-02b: the private preview can compare both palettes regardless of local clock. */
+.root[data-yasuragi-preview-theme="day"],
+:global(:root[data-time-theme="night"]) .root[data-yasuragi-preview-theme="day"] { --y-ink:#20352c; --y-dim:#526457; --y-green:#315d32; --y-green-hover:#254c27; --y-paper:rgba(255,249,235,.96); --y-panel:rgba(255,249,239,.95); --y-line:rgba(80,95,60,.18); --y-soft:#f7ebd8; --y-shadow:0 16px 38px rgba(111,73,35,.10); --y-garden-image:url('/yasuragi/terrace-day.svg'); background:linear-gradient(180deg,#9bd9e9 0%,#e0efe0 22%,#fae7cd 52%,#f8ead8 100%); }
+.root[data-yasuragi-preview-theme="night"],
+:global(:root[data-time-theme="night"]) .root[data-yasuragi-preview-theme="night"] { --y-ink:#f2ede1; --y-dim:#c5cbbe; --y-green:#b7d19c; --y-green-hover:#d3e7ae; --y-paper:rgba(28,43,45,.96); --y-panel:rgba(28,43,45,.96); --y-line:rgba(208,221,193,.22); --y-soft:#273934; --y-shadow:0 18px 40px rgba(1,8,11,.33); --y-garden-image:url('/yasuragi/terrace-night.svg'); background:linear-gradient(180deg,#182f43,#142d32 30%,#1b2c2d 100%); }
+:global(:root[data-time-theme="night"]) .root[data-yasuragi-preview-theme="day"] .brandIcon { background-color:#eab28c; }
+@media (prefers-color-scheme: dark) { :global(:root:not([data-time-theme])) .root[data-yasuragi-preview-theme="day"] { --y-ink:#20352c; --y-dim:#526457; --y-green:#315d32; --y-green-hover:#254c27; --y-paper:rgba(255,249,235,.96); --y-panel:rgba(255,249,239,.95); --y-line:rgba(80,95,60,.18); --y-soft:#f7ebd8; --y-garden-image:url('/yasuragi/terrace-day.svg'); background:linear-gradient(180deg,#9bd9e9,#fae7cd); } }

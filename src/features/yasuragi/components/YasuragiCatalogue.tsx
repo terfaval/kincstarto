@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Clock3, Leaf, Play, Search, SlidersHorizontal, Sunrise, Wind, X } from "lucide-react";
 import type { PublicPracticeSummary } from "../lib/practice-release-core";
-import { durationCounts, filterPractices, visualVariant, type DayPhase, type DurationFilter } from "../lib/catalogue-ui";
+import { durationCounts, filterPractices, orderPublicPractices, visualVariant, type DayPhase, type DurationFilter } from "../lib/catalogue-ui";
 import YasuragiSurface from "./YasuragiSurface";
 import styles from "../styles/YasuragiCatalogue.module.css";
 
@@ -29,22 +29,30 @@ function minutesLabel(seconds: number) {
 
 export default function YasuragiCatalogue({ practices, phase, isAdmin, unavailable = false, preview = false }: Props) {
   const [query, setQuery] = useState("");
+  const [previewPhase, setPreviewPhase] = useState<"morning" | "evening">("morning");
+  const activePhase = preview ? previewPhase : phase;
+  const availablePractices = useMemo(() => preview ? orderPublicPractices(practices, activePhase) : practices, [practices, activePhase, preview]);
   const [duration, setDuration] = useState<DurationFilter>("all");
-  const filtered = useMemo(() => filterPractices(practices, query, duration), [practices, query, duration]);
-  const recommended = practices[0];
-  const counts = useMemo(() => durationCounts(practices), [practices]);
-  const phaseLabel = phase === "morning" ? "A reggel ritmusához" : phase === "evening" ? "Az este ritmusához" : "A napod ritmusához";
+  const filtered = useMemo(() => filterPractices(availablePractices, query, duration), [availablePractices, query, duration]);
+  const recommended = availablePractices[0];
+  const counts = useMemo(() => durationCounts(availablePractices), [availablePractices]);
+  const phaseLabel = activePhase === "morning" ? "A reggel ritmusához" : activePhase === "evening" ? "Az este ritmusához" : "A napod ritmusához";
 
   function selectDuration(next: DurationFilter) {
     setDuration((previous) => previous === next ? "all" : next);
     document.getElementById("yasuragi-catalogue")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  return <YasuragiSurface isAdmin={isAdmin} preview={preview}>
+  return <YasuragiSurface isAdmin={isAdmin} preview={preview} previewTheme={preview ? previewPhase : undefined}>
+    {preview && <div className={styles.previewSwitch} role="group" aria-label="Privát látványpróba: napszak">
+      <span>A látványterv napszaka</span>
+      <button type="button" aria-pressed={previewPhase === "morning"} onClick={() => setPreviewPhase("morning")}>Nappal</button>
+      <button type="button" aria-pressed={previewPhase === "evening"} onClick={() => setPreviewPhase("evening")}>Este</button>
+    </div>}
     <div className={styles.intro}>
       <span className={styles.eyebrow}><Leaf size={16} aria-hidden="true"/> A mozgás saját ritmusban</span>
       <h1>Találj egy kis teret a mozgásnak.</h1>
-      <p>Nézz körül, és válassz a saját ritmusodban.</p>
+      <p>Válassz egy gyakorlást a napodhoz. A ritmust és a megállás pillanatait te alakítod.</p>
     </div>
 
     {unavailable ? <div className={styles.message} role="alert"><strong>A gyakorlások most nem érhetők el.</strong><p>A katalógus betöltése nem sikerült. Próbáld meg később.</p></div> : practices.length === 0 ?
@@ -60,16 +68,16 @@ export default function YasuragiCatalogue({ practices, phase, isAdmin, unavailab
           <span className={styles.heroTag}><Sunrise size={18} aria-hidden="true"/> Most ajánljuk · {phaseLabel}</span>
           <h2>{recommended.title}</h2>
           <span className={styles.heroDuration}><Clock3 size={18} aria-hidden="true"/>{minutesLabel(recommended.durationSec)}</span>
-          <p>A nap most ezt a gyakorlást hozta előre. Nézd meg, és döntsd el, jól esne-e most.</p>
+          <p>{preview ? "A kiemelt gyakorlás látványpróbája. A végleges szöveg mindig a jóváhagyott kiadásból érkezik." : "Ezt a gyakorlást ajánljuk a nap jelenlegi szakaszához. Nézd meg, és döntsd el, jól esne-e most."}</p>
           {preview ? <span className={styles.previewAction}>Mintagyakorlás · nem indítható</span> : <Link className={styles.primaryAction} href={`/yasuragi/${encodeURIComponent(recommended.practiceId)}`}><Play size={18} fill="currentColor" aria-hidden="true"/> Gyakorlás megtekintése <ArrowRight size={18} aria-hidden="true"/></Link>}
         </div>
-        <div className={styles.heroScene} aria-hidden="true"><div className={styles.sun} /><div className={styles.arch}/><div className={styles.heroEmblem}/><div className={styles.gardenFloor}/></div>
+        <div className={styles.heroScene} aria-hidden="true"><span className={styles.sceneSeal}/></div>
       </section>
 
       <section className={styles.quickSelect} aria-label="Választás időtartam alapján">
-        <button type="button" disabled={counts.short === 0} aria-pressed={duration === "short"} className={`${styles.quickCard} ${duration === "short" ? styles.quickCardSelected : ""}`} onClick={() => selectDuration("short")}><span className={styles.quickIcon}><Clock3 size={25} aria-hidden="true"/></span><span><strong>Ha kevés az időd</strong><small>Legfeljebb 15 perc · {counts.short} gyakorlás</small></span><ArrowRight size={17} aria-hidden="true"/></button>
-        <button type="button" disabled={counts.medium === 0} aria-pressed={duration === "medium"} className={`${styles.quickCard} ${duration === "medium" ? styles.quickCardSelected : ""}`} onClick={() => selectDuration("medium")}><span className={styles.quickIcon}><Wind size={25} aria-hidden="true"/></span><span><strong>Ha van egy kis időd</strong><small>16–30 perc · {counts.medium} gyakorlás</small></span><ArrowRight size={17} aria-hidden="true"/></button>
-        <button type="button" disabled={counts.long === 0} aria-pressed={duration === "long"} className={`${styles.quickCard} ${duration === "long" ? styles.quickCardSelected : ""}`} onClick={() => selectDuration("long")}><span className={styles.quickIcon}><Leaf size={25} aria-hidden="true"/></span><span><strong>Ha elmélyülnél</strong><small>30 perc felett · {counts.long} gyakorlás</small></span><ArrowRight size={17} aria-hidden="true"/></button>
+        <button type="button" disabled={counts.short === 0} aria-pressed={duration === "short"} className={`${styles.quickCard} ${styles.quickShort} ${duration === "short" ? styles.quickCardSelected : ""}`} onClick={() => selectDuration("short")}><span className={styles.quickIcon}><Clock3 size={25} aria-hidden="true"/></span><span><strong>Ha kevés az időd</strong><small>Legfeljebb 15 perc · {counts.short} gyakorlás</small></span><ArrowRight size={17} aria-hidden="true"/></button>
+        <button type="button" disabled={counts.medium === 0} aria-pressed={duration === "medium"} className={`${styles.quickCard} ${styles.quickMedium} ${duration === "medium" ? styles.quickCardSelected : ""}`} onClick={() => selectDuration("medium")}><span className={styles.quickIcon}><Wind size={25} aria-hidden="true"/></span><span><strong>Ha van egy kis időd</strong><small>16–30 perc · {counts.medium} gyakorlás</small></span><ArrowRight size={17} aria-hidden="true"/></button>
+        <button type="button" disabled={counts.long === 0} aria-pressed={duration === "long"} className={`${styles.quickCard} ${styles.quickLong} ${duration === "long" ? styles.quickCardSelected : ""}`} onClick={() => selectDuration("long")}><span className={styles.quickIcon}><Leaf size={25} aria-hidden="true"/></span><span><strong>Ha elmélyülnél</strong><small>30 perc felett · {counts.long} gyakorlás</small></span><ArrowRight size={17} aria-hidden="true"/></button>
       </section>
 
       <section className={styles.catalogueSection} id="yasuragi-catalogue" aria-labelledby="yasuragi-list-title">

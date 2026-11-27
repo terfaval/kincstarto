@@ -3,11 +3,11 @@ import { ArrowLeft, BookOpen, Flower2, Leaf, Pencil, Sparkles } from "lucide-rea
 import type { ReactNode } from "react";
 import styles from "../styles/YasuragiSurface.module.css";
 
-type Props = { children: ReactNode; isAdmin: boolean; preview?: boolean };
+type Props = { children: ReactNode; isAdmin: boolean; preview?: boolean; previewTheme?: "morning" | "evening" };
 
 /** Shared public/admin presentation shell. Admin rights change the controls, never the public dataset. */
-export default function YasuragiSurface({ children, isAdmin, preview = false }: Props) {
-  return <main className={styles.root}>
+export default function YasuragiSurface({ children, isAdmin, preview = false, previewTheme }: Props) {
+  return <main className={styles.root} data-yasuragi-preview-theme={preview ? (previewTheme === "evening" ? "night" : "day") : undefined}>
     <div className={styles.wrap}>
       <header className={styles.topbar}>
         <Link href="/yasuragi" className={styles.brand} aria-label="Yasuragi – gyakorlások">
