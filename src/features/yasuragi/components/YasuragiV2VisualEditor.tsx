@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type ChangeEvent } from "react";
 import type { V2Practice, V2Node, V2Cue, V2Text, V2ChoiceOption } from "../lib/practice-v2-types";
 import { getV2EditorRoute, cloneV2EditorScript, canSaveV2EditorScript } from "../lib/practice-v2-editor";
 import { getV2EditorNavigation } from "../lib/practice-v2-editor-navigation";
@@ -13,6 +13,7 @@ import { getV2EditorialBranchLanes, getV2CueWindows, replaceV2VisiblePose } from
 import { convertV2UnitToSelfPaced, type V2SelfPacedSetup } from "../lib/practice-v2-self-paced-editor";
 import { createV2SelfPacedUnit, type V2NewSelfPacedSetup } from "../lib/practice-v2-new-self-paced";
 import YasuragiWorkshopNav from "./YasuragiWorkshopNav";
+import { coverPrivatePreviewUrl } from "../lib/practice-cover-id";
 import styles from "../styles/YasuragiV2VisualEditor.module.css";
 
 type PosePhoto = { id: string; name: string; imageUrl: string | null; validated?: boolean };
@@ -26,6 +27,7 @@ type Loaded = {
   draftId?: string;
 };
 const API = "/api/admin/yasuragi/practices/v2";
+const COVERS_API = "/api/admin/yasuragi/covers";
 const SECOND = (value: number) => `${Math.round(value)} mp`;
 const labels: Record<V2Node["type"], string> = { hold: "Tartás", sequence: "Mozgássor", choice: "Választás" };
 const emptyCue = (used: readonly V2Cue[]): V2Cue => {
@@ -283,6 +285,8 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   const [report, setReport] = useState<V2ValidationReport | null>(null);
   const [validated, setValidated] = useState("");
   const [busy, setBusy] = useState(false);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const [coverError, setCoverError] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [savedId, setSavedId] = useState("");
@@ -380,6 +384,29 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
     setEditor(previous => previous ? editV2EditorHistory(previous, modify, group) : previous);
     setValidated(""); setReport(null); setNotice(""); setSavedId(""); setError("");
   }, []);
+  async function uploadCover(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !script || busy || coverBusy) return;
+    if (file.size < 30 || file.size > 6_000_000 || !["image/png", "image/webp"].includes(file.type)) {
+      setCoverError("6 MB-nál kisebb PNG vagy WebP borítót válassz.");
+      return;
+    }
+    setCoverError(""); setCoverBusy(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const response = await fetch(COVERS_API, { method: "POST", body: form, credentials: "same-origin", cache: "no-store" });
+      const payload = await response.json() as { ok?: boolean; assetId?: string; error?: string };
+      if (!response.ok || !payload.ok || !payload.assetId || !coverPrivatePreviewUrl(payload.assetId))
+        throw new Error(payload.error ?? "A borítófeltöltés nem sikerült.");
+      // Deliberately only change the editor's local copy. Do not write an immutable draft here.
+      change(next => { next.catalogue.coverAssetId = payload.assetId; });
+      setNotice("Borító fogadva a privát tárba. A hivatkozás még csak a helyi másolatban szerepel. Ellenőrizd, majd ments új v2 tervezetverziót.");
+    } catch (cause) { setCoverError(cause instanceof Error ? cause.message : "Borítófeltöltési hiba."); }
+    finally { setCoverBusy(false); }
+  }
+
   const restoreHistoryStep = (direction: "undo" | "redo") => {
     if (busy) return;
     focusedField.current = null;
@@ -410,7 +437,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   const branchLanes = useMemo(() => script ? getV2EditorialBranchLanes(script) : [], [script]);
   const node = script?.nodes.find(item => item.id === selected);
   const cueTimeline = useMemo(() => node && node.type !== "choice" ? getV2CueWindows(node) : null, [node]);
-  const enabledSave = canSaveV2EditorScript(serialized, base, validated, report?.ok === true, busy);
+  const enabledSave = canSaveV2EditorScript(serialized, base, validated, report?.ok === true, busy || coverBusy);
   const branches = useMemo(() => script ? getV2BranchSummary(script, selected) : [], [script, selected]);
   const canEditStructure = Boolean(node && node.type !== "choice" && !busy);
   const canCreateDecision = Boolean((selected === "entry" && script?.entry.type === "direct") || (node && node.type !== "choice"));
@@ -470,7 +497,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   }
 
   async function inspect(action: "preview" | "save") {
-    if (!script || busy || (action === "save" && !enabledSave)) return;
+    if (!script || busy || coverBusy || (action === "save" && !enabledSave)) return;
     const checked = JSON.stringify(script);
     setBusy(true); setError(""); setNotice("");
     try {
@@ -677,7 +704,34 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
           <label>Rövid ismertető<textarea rows={4} maxLength={600} value={script.catalogue.summaryShort} onChange={event => change(next => { next.catalogue.summaryShort = event.target.value; })} /></label>
           <label>Intenzitás<select value={script.catalogue.intensity} onChange={event => change(next => { next.catalogue.intensity = event.target.value as V2Practice["catalogue"]["intensity"]; })}><option value="gentle">Kímélő</option><option value="moderate">Mérsékelt</option><option value="dynamic">Dinamikus</option></select></label>
           <label>Elsődleges napszak<select value={script.catalogue.primaryTimeOfDay} onChange={event => change(next => { next.catalogue.primaryTimeOfDay = event.target.value as V2Practice["catalogue"]["primaryTimeOfDay"]; next.catalogue.secondaryTimes = (next.catalogue.secondaryTimes ?? []).filter(t => t !== next.catalogue.primaryTimeOfDay && next.catalogue.primaryTimeOfDay !== "anytime"); })}><option value="morning">Reggel</option><option value="daytime">Napközben</option><option value="evening">Este</option><option value="late_evening">Késő este</option><option value="anytime">Bármikor</option></select></label>
-          <p className={styles.hint}>A borító, a kiemelt ászanák és az eszközkulcsok ebben az első szerkesztői körben változatlanok maradnak.</p>
+          <section className={styles.coverIntake} aria-label="Privát borító csatolása">
+            <h3>Gyakorlásborító</h3>
+            <p className={styles.hint}>A Cover Studio által készített PNG/WebP kép itt tölthető fel. Csak a privát borítótárba kerül; nem publikál, és nem módosítja automatikusan a mentett tervezetet.</p>
+            {coverPrivatePreviewUrl(script.catalogue.coverAssetId) ?
+              <img className={styles.coverPreview} src={coverPrivatePreviewUrl(script.catalogue.coverAssetId)!} alt={`Borítóelőnézet: ${script.title}`} /> :
+              <div className={styles.coverPlaceholder}>Nincs a privát borítótárból feloldható kép.</div>}
+            {script.catalogue.coverAssetId && <small className={styles.coverId}>Borítóazonosító: {script.catalogue.coverAssetId}</small>}
+            <label>Borítókép feltöltése (PNG/WebP, legfeljebb 6 MB)
+              <input type="file" accept="image/png,image/webp" disabled={busy || coverBusy} onChange={event => { void uploadCover(event); }} />
+            </label>
+            {coverBusy && <small role="status">A privát borító feltöltése és visszaellenőrzése…</small>}
+            {coverError && <p role="alert" className={styles.coverError}>{coverError}</p>}
+            {script.catalogue.coverAssetId && <button type="button" disabled={busy || coverBusy} onClick={() => {
+              change(next => { delete next.catalogue.coverAssetId; });
+              setNotice("A borítóhivatkozás eltávolítva a helyi másolatból. A tárolt képfájl és a régi tervezetek megmaradnak.");
+            }}>Borítóhivatkozás eltávolítása</button>}
+          </section>
+          <section className={styles.featuredPoseReview} aria-label="Az Authoring által kiválasztott ászanák">
+            <h3>Kiemelt ászanák</h3>
+            <p className={styles.hint}>A 6–8 póz kiválasztása a Yasuragi Authoring feladata. Itt csak megjelenítjük a gyakorlás JSON-jában szereplő azonosítókat és a már jóváhagyott illusztrációkat.</p>
+            {script.catalogue.featuredPoseIds?.length ? <div className={styles.featuredPoseStrip}>
+              {script.catalogue.featuredPoseIds.map(id => <figure key={id}>
+                {allPoses[id]?.imageUrl ? <img src={allPoses[id].imageUrl!} alt={allPoses[id].name || id} /> : <div className={styles.featuredPoseMissing}>Kép hiányzik</div>}
+                <figcaption>{allPoses[id]?.name || id}</figcaption>
+              </figure>)}
+            </div> : <p className={styles.hint}>Az Authoring még nem jelölt ki kiemelt ászanákat.</p>}
+          </section>
+          <p className={styles.hint}>Az eszközkulcsok ebben a szerkesztői körben változatlanok maradnak.</p>
         </div>}
         {selected === "entry" && <div className={styles.fields}>
           {script.entry.type === "direct" ? <p className={styles.hint}>Közvetlen belépés: {script.entry.nextNodeId}. Induló választás itt hozható létre, külön szerkesztett alternatív ággal.</p> : <>
