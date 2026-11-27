@@ -40,3 +40,22 @@ export function orderPublicPractices(practices: readonly PublicPracticeSummary[]
     return a.practiceId.localeCompare(b.practiceId, "hu-HU");
   });
 }
+
+/**
+ * A stable visual variation for a release ID; never depends on search result position.
+ * This is only a decorative colour family, not a pose/character assignment.
+ */
+export function visualVariant(practiceId: string): 0 | 1 | 2 | 3 {
+  let hash = 0;
+  for (const char of practiceId) hash = ((hash * 31) + char.codePointAt(0)!) >>> 0;
+  return (hash % 4) as 0 | 1 | 2 | 3;
+}
+
+/** Counts for truthful duration shortcuts. Empty groups are never featured. */
+export function durationCounts(practices: readonly PublicPracticeSummary[]): Record<Exclude<DurationFilter, "all">, number> {
+  return {
+    short: practices.filter((item) => durationMatches(item.durationSec, "short")).length,
+    medium: practices.filter((item) => durationMatches(item.durationSec, "medium")).length,
+    long: practices.filter((item) => durationMatches(item.durationSec, "long")).length,
+  };
+}
