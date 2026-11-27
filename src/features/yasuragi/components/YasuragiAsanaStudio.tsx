@@ -206,7 +206,8 @@ export default function YasuragiAsanaStudio({ initialPoseId = "" }: { initialPos
   }
 
   return <div className={styles.studio}>
-    <YasuragiAsanaAuthoring revision={revision} onNavigate={selectPose} />
+    <YasuragiAsanaAuthoring revision={revision} onNavigate={selectPose}
+      canApply={!dirty && !imageFile && !busy && !loading} onApplied={fetchPoses} />
     <aside className={styles.catalogue} aria-label="Ászanakatalógus">
       <div className={styles.catalogueHead}>
         <div><h2>Ászanák</h2><p>{poses.length} póz · {filtered.length} találat</p></div>
