@@ -8,6 +8,7 @@ import {
   updateAsanaList, updateAsanaText, type AsanaListKey, type AsanaTextKey,
 } from "../lib/asana-studio";
 import styles from "../styles/YasuragiAsanaStudio.module.css";
+import YasuragiAsanaAuthoring from "./YasuragiAsanaAuthoring";
 
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const SIMPLE: { key: AsanaTextKey; title: string; rows?: number }[] = [
@@ -205,6 +206,7 @@ export default function YasuragiAsanaStudio({ initialPoseId = "" }: { initialPos
   }
 
   return <div className={styles.studio}>
+    <YasuragiAsanaAuthoring revision={revision} onNavigate={selectPose} />
     <aside className={styles.catalogue} aria-label="Ászanakatalógus">
       <div className={styles.catalogueHead}>
         <div><h2>Ászanák</h2><p>{poses.length} póz · {filtered.length} találat</p></div>
