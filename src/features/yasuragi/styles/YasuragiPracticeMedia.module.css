@@ -24,3 +24,9 @@
 .decorative.accent2 .coverPlaceholder { background:radial-gradient(circle at 73% 27%,#f8e6ab 0 13%,transparent 14%),linear-gradient(156deg,#a8b8b2 0 36%,#b1b8d5 37% 56%,#e1ba95 57%); }
 .decorative.accent3 .coverPlaceholder { background:radial-gradient(circle at 81% 24%,#f9d5a3 0 16%,transparent 17%),linear-gradient(160deg,#b2c7a6 0 31%,#f1cbba 32% 69%,#aebfbe 70%); }
 .decorativeEmblem { position:absolute; right:14px; bottom:12px; width:45px; height:45px; background:url('/symbols/mon-yasuragi-accent.svg') center/contain no-repeat; opacity:.65; }
+
+/* UI-02f/1: media status and pose strip respect Yasuragi and admin palettes. */
+.coverFallback, .coverStatus, .featuredHeading { color: var(--y-ink, var(--text)); }
+.coverStatus { background: var(--y-panel, var(--panel)); border-color: var(--y-line, var(--line)); }
+.featuredHeading span, .poseName, .note { color: var(--y-dim, var(--muted)); }
+.poseTile { background: var(--y-soft, var(--surface-2)); border-color: var(--y-line, var(--line)); }

@@ -109,3 +109,11 @@
 .cardSlot { min-width:0; display:block; height:100%; }
 .cardSlot > * { min-width:0; }
 @media(max-width:420px) { .cardSlot { min-height:0; } }
+
+/* UI-02f/1: globals.css assigns --foreground to every heading. The preview
+   can be day while the host root theme is still night; use local ink. */
+.intro h1,
+.hero h2,
+.sectionHeading h2,
+.message h2 { color: var(--y-ink); }
+.heroDuration { color: var(--y-ink); }

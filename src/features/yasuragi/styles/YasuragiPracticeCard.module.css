@@ -10,3 +10,6 @@
 .actions > * { max-width:100%; }
 .privateCard .title { font-size:19px; }
 @media (max-width:420px) { .body { padding:14px; } .actions > a, .actions > button { min-height:44px; } }
+
+/* UI-02f/1: shared public/private card title follows the immediate palette. */
+.card .title { color: var(--y-ink, var(--text, #20352c)); }

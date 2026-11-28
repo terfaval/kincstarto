@@ -70,3 +70,6 @@
 :global(:root[data-time-theme="night"]) .root[data-yasuragi-preview-theme="night"] { --y-ink:#f2ede1; --y-dim:#c5cbbe; --y-green:#b7d19c; --y-green-hover:#d3e7ae; --y-paper:rgba(28,43,45,.96); --y-panel:rgba(28,43,45,.96); --y-line:rgba(208,221,193,.22); --y-soft:#273934; --y-shadow:0 18px 40px rgba(1,8,11,.33); --y-garden-image:url('/yasuragi/terrace-night.svg'); background:linear-gradient(180deg,#182f43,#142d32 30%,#1b2c2d 100%); }
 :global(:root[data-time-theme="night"]) .root[data-yasuragi-preview-theme="day"] .brandIcon { background-color:#eab28c; }
 @media (prefers-color-scheme: dark) { :global(:root:not([data-time-theme])) .root[data-yasuragi-preview-theme="day"] { --y-ink:#20352c; --y-dim:#526457; --y-green:#315d32; --y-green-hover:#254c27; --y-paper:rgba(255,249,235,.96); --y-panel:rgba(255,249,239,.95); --y-line:rgba(80,95,60,.18); --y-soft:#f7ebd8; --y-garden-image:url('/yasuragi/terrace-day.svg'); background:linear-gradient(180deg,#9bd9e9,#fae7cd); } }
+
+/* UI-02f/1: block global SVG theming from leaking into the Yasuragi preview. */
+.root :where(svg, svg *) { color: inherit; }
