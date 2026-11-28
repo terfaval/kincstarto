@@ -1,119 +1,106 @@
-.intro { padding: clamp(20px,2.4vw,28px) 9px 17px; max-width: 950px; }
-.eyebrow { margin: 0; color: var(--y-green); display: inline-flex; gap: 8px; align-items: center; font-size: 12px; font-weight: 750; letter-spacing: .09em; text-transform: uppercase; }
-.intro h1 { font: 700 clamp(27px,2.9vw,42px)/1.08 Georgia, "Times New Roman", serif; letter-spacing: -.035em; margin: 7px 0; }
-.intro p { margin: 0; max-width: 660px; font-size: clamp(13px,1.1vw,15px); line-height: 1.6; color: var(--y-dim); }
-.hero { position: relative; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); min-height: 330px; overflow: hidden; background: var(--y-paper); border: 1px solid rgba(255,255,255,.86); border-radius: 31px; box-shadow: var(--y-shadow); }
-.heroContent { z-index: 1; padding: clamp(26px, 3vw, 46px); align-self: center; }
-.heroTag { display: inline-flex; gap: 8px; align-items: center; padding: 9px 16px; background: rgba(104, 144, 67, .17); border-radius: 100px; color: var(--y-green); font-size: 12px; font-weight: 740; }
-.hero h2 { font: 700 clamp(32px,3.8vw,55px)/1.05 Georgia, serif; letter-spacing: -.045em; overflow-wrap: anywhere; margin: 19px 0 15px; }
-.heroDuration { display: flex; align-items: center; gap: 7px; font-weight: 710; font-size: 16px; }
-.heroContent > p { max-width: 530px; line-height: 1.65; color: var(--y-dim); font-size: 15px; margin: 17px 0 24px; }
-.primaryAction, .previewAction { display: inline-flex; min-height: 49px; justify-content: center; align-items: center; gap: 12px; background: #355f30; color: #fff9ee; text-decoration: none; border-radius: 100px; padding: 12px 22px; font-size: 14px; font-weight: 730; }
-.primaryAction:hover { background: #284a24; }
-.previewAction { color: var(--y-dim); background: var(--y-soft); border: 1px solid var(--y-line); }
-.heroScene { position: relative; min-height: 330px; overflow: hidden; background: #9ad4e5 var(--y-garden-image) center / cover no-repeat; }
-.quickSelect { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin: 16px 0 45px; }
-.quickCard { display: flex; align-items: center; text-align: left; gap: 13px; cursor: pointer; min-width: 0; min-height: 112px; border: 1px solid rgba(255,255,255,.75); background: var(--y-panel); color: var(--y-ink); border-radius: 21px; padding: 15px 20px; box-shadow: var(--y-shadow); font: inherit; }
-.quickCard:hover:not(:disabled) { border-color: #9faf88; box-shadow: 0 13px 31px rgba(87, 100, 54, .18); }
-.quickCardSelected { border-color: var(--y-green); outline: 2px solid var(--y-green); outline-offset: -2px; background: var(--y-soft); }
-.quickCard:disabled { cursor: not-allowed; opacity: .53; }
-.quickCard:focus-visible { outline: 3px solid #ca7735; outline-offset: 3px; }
-.quickCard > span:nth-child(2) { flex: 1; min-width: 0; display: grid; gap: 5px; }
-.quickCard strong { font: 700 clamp(17px,1.6vw,23px)/1.14 Georgia, serif; }
-.quickCard small { color: var(--y-dim); line-height: 1.45; }
-.quickIcon { display: grid; place-items: center; width: 53px; height: 53px; flex: 0 0 53px; border-radius: 17px; background: rgba(143,171,105,.17); color: var(--y-green); }
-.catalogueSection { scroll-margin-top: 25px; padding: 5px 0 10px; }
-.sectionHeading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 17px; }
-.sectionHeading h2 { font: 700 clamp(27px,3vw,40px)/1.1 Georgia, serif; margin: 4px 0 0; letter-spacing: -.03em; }
-.sectionHeading > span { color: var(--y-dim); font-size: 13px; }
-.controls { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 17px; }
-.searchBox, .selectBox { min-height: 50px; display: flex; align-items: center; gap: 12px; background: var(--y-panel); border: 1px solid var(--y-line); color: var(--y-green); border-radius: 18px; padding: 0 15px; }
-.searchBox { flex: 1 1 380px; }
-.searchBox input { width: 100%; min-width: 0; border: 0; background: none; padding: 13px 0; font: inherit; color: var(--y-ink); outline: none; }
-.searchBox input::placeholder { color: var(--y-dim); }
-.selectBox { flex: 0 1 220px; }
-.selectBox select { width: 100%; color: var(--y-ink); font: inherit; font-size: 14px; font-weight: 630; cursor: pointer; border: 0; background: transparent; padding: 12px 4px 12px 0; outline: none; }
-.selectBox select option { background: #faf4e9; color: #25372a; }
-.searchBox:focus-within, .selectBox:focus-within { outline: 3px solid #ca7735; outline-offset: 2px; }
-.clearButton { display: inline-flex; gap: 8px; align-items: center; justify-content: center; min-height: 48px; border: 1px solid var(--y-line); border-radius: 16px; padding: 10px 15px; cursor: pointer; background: transparent; color: var(--y-ink); font: inherit; font-size: 13px; }
-.cards { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.card { min-width: 0; display: flex; flex-direction: column; min-height: 250px; overflow: hidden; border-radius: 20px; border: 1px solid rgba(255,255,255,.83); background: var(--y-panel); box-shadow: var(--y-shadow); }
-.cardArt { position: relative; height: 136px; overflow: hidden; background: #eec29f var(--y-garden-image) 56% 61% / 165% auto no-repeat; }
-.art1 { background-position: 35% 49%; } .art2 { background-position: 74% 44%; } .art3 { background-position: 90% 64%; }
-.artHalo { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255,244,221,.1), transparent 75%); }
-.artEmblem { position: absolute; width: 65px; height: 65px; right: 12px; top: 10px; background: url('/symbols/mon-yasuragi-accent.svg') center/contain no-repeat; opacity: .78; filter: drop-shadow(0 3px 4px rgba(38,40,27,.2)); }
-.cardText { flex: 1; padding: 13px 16px 12px; }
-.cardText h3 { font: 700 clamp(17px, 1.8vw, 22px)/1.16 Georgia, serif; margin: 0 0 8px; overflow-wrap: anywhere; }
-.cardText span { display: flex; align-items: center; gap: 6px; color: var(--y-dim); font-size: 13px; }
-.cardBottom { padding: 0 13px 14px; display: flex; align-items: center; gap: 10px; justify-content: space-between; }
-.cardLink { display: inline-flex; gap: 6px; align-items: center; justify-content: center; min-height: 44px; background: #315c2d; border-radius: 14px; color: #fff8eb; text-decoration: none; padding: 10px 16px; font-size: 13px; font-weight: 720; }
-.cardLink:hover { background: #224822; }
-.previewCardAction { font-size: 12px; color: var(--y-dim); border: 1px dashed var(--y-line); border-radius: 10px; padding: 8px 10px; }
-.noResults, .message { border: 1px solid var(--y-line); background: var(--y-panel); border-radius: 22px; padding: clamp(25px,4vw,50px); text-align: center; color: var(--y-ink); }
-.noResults p, .message p { margin: 7px auto 0; line-height: 1.6; color: var(--y-dim); max-width: 580px; }
-.message { min-height: 250px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
-.message h2 { font: 700 clamp(26px,3.4vw,42px)/1.15 Georgia,serif; margin: 8px 0; }
-.messageEmblem { display: block; width: 80px; height: 80px; background: url('/symbols/hanko-yasuragi.svg') center / contain no-repeat; }
-.inlineLink { min-height: 44px; margin-top: 13px; display: inline-flex; align-items: center; gap: 8px; color: var(--y-green); text-underline-offset: 4px; }
-.visuallyHidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
-@media(max-width: 1100px) { .cards { grid-template-columns: repeat(3, minmax(0,1fr)); } .hero { grid-template-columns: minmax(0, 1fr) minmax(0,.88fr); } .quickCard { padding: 14px; } .quickIcon { width: 43px; flex-basis: 43px; height: 43px; } }
-@media(max-width: 800px) { .cards { grid-template-columns: repeat(2, minmax(0,1fr)); } .quickSelect { grid-template-columns: 1fr; gap: 10px; margin-bottom: 29px; } .quickCard { min-height: 77px; } .hero { grid-template-columns: 1fr; } .heroScene { order: -1; min-height: 210px; } .heroContent { padding: 25px; } .hero h2 { font-size: clamp(30px,5vw,43px); } }
-@media(max-width: 420px) { .intro { padding: 22px 4px 15px; } .intro h1 { font-size: 30px; } .hero { border-radius: 22px; } .heroScene { min-height: 190px; } .heroContent { padding: 20px 19px 24px; } .heroTag { font-size: 11px; } .hero h2 { font-size: 31px; } .heroContent > p { font-size: 14px; } .primaryAction, .previewAction { width: 100%; padding: 12px; } .quickCard strong { font-size: 18px; } .cards { grid-template-columns: 1fr; gap: 11px; } .card { min-height: 225px; } .cardArt { height: 104px; } .controls { gap: 9px; } .searchBox { flex-basis: 100%; } .selectBox { flex: 1 1 100%; } .sectionHeading { align-items: start; } .sectionHeading > span { white-space: nowrap; font-size: 11px; margin-top: 23px; } }
-@media(prefers-reduced-motion: reduce) { .quickCard, .cardLink { scroll-behavior: auto; } }
-
-/* UI-02 visual states: the paper remains legible in the evening, without overriding the common shell. */
-:global(:root[data-time-theme="night"]) .heroScene { background-image: var(--y-garden-image); }
-:global(:root[data-time-theme="night"]) .heroTag { background: rgba(166,198,135,.19); }
-:global(:root[data-time-theme="night"]) .primaryAction, :global(:root[data-time-theme="night"]) .cardLink { background: #b6d59d; color: #203623; }
-:global(:root[data-time-theme="night"]) .primaryAction:hover, :global(:root[data-time-theme="night"]) .cardLink:hover { background: #d3e7ae; }
-:global(:root[data-time-theme="night"]) .art0 { background-color: #455a55; }
-:global(:root[data-time-theme="night"]) .art1 { background-color: #4a506a; }
-:global(:root[data-time-theme="night"]) .art2 { background-color: #666049; }
-:global(:root[data-time-theme="night"]) .art3 { background-color: #475e60; }
-
-/* UI-02b — reusable garden artwork and private-only daytime/evening comparison. */
-.sceneSeal { position: absolute; right: 4%; bottom: 5%; width: clamp(48px, 6vw, 82px); aspect-ratio: 1; background: url('/symbols/mon-yasuragi-accent.svg') center/contain no-repeat; opacity: .75; filter: drop-shadow(0 5px 7px rgba(65,36,39,.2)); }
-.previewSwitch { display: flex; align-items: center; justify-content: flex-end; gap: 7px; padding: 10px 0 14px; color: var(--y-dim); font-size: 13px; }
-.previewSwitch span { margin-right: 7px; }
-.previewSwitch button { min-height: 44px; padding: 9px 16px; border-radius: 50px; border: 1px solid var(--y-line); background: var(--y-paper); color: var(--y-ink); cursor: pointer; font: inherit; font-weight: 650; }
-.previewSwitch button[aria-pressed="true"] { background: var(--y-green); color: var(--y-paper); }
+/* UI-02f/3 — the introductory copy, ambient painting and recommendation
+   form one editorial opening. All colors and imagery use the local shell. */
+.previewToolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; margin: 4px 0 0; }
+.previewNotice { display: flex; align-items: flex-start; gap: 7px; margin: 3px 4px; color: var(--y-dim); font-size: 12px; line-height: 1.4; }
+.previewNotice svg { flex: 0 0 auto; color: var(--y-green); margin-top: 1px; }
+.previewSwitch { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 4px 0 5px; color: var(--y-dim); font-size: 12px; }
+.previewSwitch span { margin-right: 4px; }
+.previewSwitch button { min-height: 44px; padding: 6px 13px; border-radius: 999px; border: 1px solid var(--y-line); background: transparent; color: var(--y-ink); cursor: pointer; font: inherit; font-weight: 650; }
+.previewSwitch button[aria-pressed="true"] { background: var(--y-green); color: var(--y-action-ink); }
 .previewSwitch button:focus-visible { outline: 3px solid #ca7735; outline-offset: 3px; }
-.hero { border-color: rgba(253,232,203,.88); }
-.heroContent { background: linear-gradient(115deg, var(--y-paper), transparent); }
-.quickCard { position: relative; isolation: isolate; overflow: hidden; min-height: 122px; }
-.quickCard::before { content:""; position: absolute; inset:0; z-index:-1; background: var(--y-garden-image) center / cover no-repeat; opacity:.17; }
-.quickCard::after { content:""; position: absolute; inset:0; z-index:-1; background: linear-gradient(90deg,var(--y-panel) 10%,transparent 100%); }
-.quickShort::before { background-position: 12% 65%; }
-.quickMedium::before { background-position: 50% 45%; }
-.quickLong::before { background-position: 92% 70%; }
-.heroScene { background-position: 53% 52%; }
-:global(:root[data-time-theme="night"]) .art0,
-:global(:root[data-time-theme="night"]) .art1,
-:global(:root[data-time-theme="night"]) .art2,
-:global(:root[data-time-theme="night"]) .art3 { background-image: var(--y-garden-image); }
-/* Explicit local preview theme outranks the host time-of-day. */
-:global([data-yasuragi-preview-theme="day"]) .heroScene,
-:global([data-yasuragi-preview-theme="day"]) .cardArt,
-:global([data-yasuragi-preview-theme="day"]) .quickCard::before { background-image: url('/yasuragi/terrace-day.svg'); }
-:global([data-yasuragi-preview-theme="night"]) .heroScene,
-:global([data-yasuragi-preview-theme="night"]) .cardArt,
-:global([data-yasuragi-preview-theme="night"]) .quickCard::before { background-image: url('/yasuragi/terrace-night.svg'); }
-@media (max-width: 800px) { .heroScene { min-height: 220px; background-position: center; } .quickCard { min-height: 92px; } }
-@media (max-width: 420px) { .previewSwitch { flex-wrap: wrap; justify-content: flex-start; } .previewSwitch span { flex-basis: 100%; } .heroScene { min-height: 186px; } .cardArt { background-size: cover; } }
-
-:global(:root[data-time-theme="night"] [data-yasuragi-preview-theme="day"]) .primaryAction,
-:global(:root[data-time-theme="night"] [data-yasuragi-preview-theme="day"]) .cardLink { background:#315c2d; color:#fff9ee; }
-:global(:root[data-time-theme="night"] [data-yasuragi-preview-theme="day"]) .heroTag { background:rgba(104,144,67,.17); }
-
-/* UI-02e: shared card occupies the whole catalogue grid cell. */
-.cardSlot { min-width:0; display:block; height:100%; }
-.cardSlot > * { min-width:0; }
-@media(max-width:420px) { .cardSlot { min-height:0; } }
-
-/* UI-02f/1: globals.css assigns --foreground to every heading. The preview
-   can be day while the host root theme is still night; use local ink. */
+.hero { position: relative; isolation: isolate; --hero-bleed: clamp(14px,3vw,44px); display: grid; grid-template-columns: minmax(0,40%) minmax(0,60%); align-items: center; min-height: clamp(310px,24vw,375px); margin-top: 0; margin-right: calc(var(--hero-bleed) * -1); }
+.heroScene { position: absolute; z-index: -1; top: 0; right: 0; bottom: 0; width: 72%; pointer-events: none; background-image: var(--y-brand-image); background-position: center; background-size: cover; background-repeat: no-repeat; mask-image: linear-gradient(to right,transparent 12%,#000 33%); border-radius: 0; }
+.heroContent { grid-column: 1; min-width: 0; padding: clamp(14px,2.3vw,30px) 8px clamp(24px,3vw,38px) 10px; }
+.intro { max-width: 440px; }
+.eyebrow { margin: 0; color: var(--y-green); display: inline-flex; gap: 7px; align-items: center; font-size: 11px; font-weight: 750; letter-spacing: .10em; text-transform: uppercase; }
+.intro h1 { font: 700 clamp(30px,3.55vw,52px)/1.03 Georgia,"Times New Roman",serif; letter-spacing: -.035em; margin: 9px 0 10px; overflow-wrap: anywhere; }
+.intro p { margin: 0; max-width: 400px; font-size: clamp(13px,1.25vw,16px); line-height: 1.5; color: var(--y-ink); }
+.recommendation { margin-top: clamp(14px,2vw,22px); max-width: 465px; }
+.heroTag { display: inline-flex; gap: 7px; align-items: center; padding: 6px 12px; background: var(--y-green); border-radius: 999px; color: var(--y-action-ink); font-size: 12px; font-weight: 700; }
+.hero h2 { font: 700 clamp(20px,2vw,29px)/1.15 Georgia,"Times New Roman",serif; letter-spacing: -.025em; overflow-wrap: anywhere; margin: 8px 0 1px; }
+.recommendationMeta { display: flex; align-items: center; flex-wrap: wrap; column-gap: 13px; row-gap: 0; }
+.heroDuration { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 13px; }
+.primaryAction, .cardLink { display: inline-flex; min-height: 44px; align-items: center; gap: 6px; color: var(--y-green); text-decoration: none; font-size: 13px; font-weight: 700; }
+.primaryAction:hover, .cardLink:hover { text-decoration: underline; text-underline-offset: 4px; color: var(--y-green-hover); }
+.previewAction { color: var(--y-dim); font-size: 11px; line-height: 1.4; padding: 5px 0; }
 .intro h1,
 .hero h2,
 .sectionHeading h2,
 .message h2 { color: var(--y-ink); }
 .heroDuration { color: var(--y-ink); }
+/* The three shortcuts sit at the edge of the opening. The composition is
+   independent from any future shortcut artwork. */
+.quickSelect { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(11px,1.5vw,22px); margin: -13px 0 24px; }
+.quickCard { display: flex; align-items: center; text-align: left; gap: 12px; cursor: pointer; min-width: 0; min-height: 72px; border: 1px solid var(--y-line); background: var(--y-panel); color: var(--y-ink); border-radius: 16px; padding: 10px 13px; box-shadow: var(--y-shadow); font: inherit; }
+.quickCard:hover:not(:disabled) { border-color: var(--y-green); }
+.quickCardSelected { border-color: var(--y-green); outline: 2px solid var(--y-green); outline-offset: -2px; background: var(--y-soft); }
+.quickCard:disabled { cursor: not-allowed; opacity: .53; }
+.quickCard:focus-visible { outline: 3px solid #ca7735; outline-offset: 3px; }
+.quickCard > span:nth-child(2) { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.quickCard strong { font: 700 clamp(16px,1.65vw,22px)/1.12 Georgia,serif; overflow-wrap: anywhere; }
+.quickCard small { color: var(--y-dim); font-size: 12px; line-height: 1.35; }
+.quickCard > svg { flex: 0 0 17px; color: var(--y-green); }
+.quickIcon { display: grid; place-items: center; width: 46px; height: 46px; flex: 0 0 46px; border-radius: 13px; background: var(--y-icon-short); color: var(--y-green); }
+.quickMedium .quickIcon { background: var(--y-icon-medium); }
+.quickLong .quickIcon { background: var(--y-icon-long); }
+.catalogueSection { scroll-margin-top: 18px; padding: 0 0 10px; }
+.sectionHeading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin: 0 5px 9px; }
+.sectionHeading h2 { font: 700 clamp(27px,3vw,41px)/1.08 Georgia,serif; margin: 3px 0 0; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.sectionHeading > span { color: var(--y-dim); font-size: 13px; flex-shrink: 0; }
+.controls { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.searchBox, .selectBox { min-height: 44px; display: flex; align-items: center; gap: 10px; background: color-mix(in srgb,var(--y-panel) 50%,transparent); border: 1px solid var(--y-line); color: var(--y-green); border-radius: 999px; padding: 0 15px; min-width: 0; }
+.searchBox { flex: 1 1 380px; }
+.searchBox input { width: 100%; min-width: 0; border: 0; background: none; padding: 10px 0; font: inherit; font-size: 14px; color: var(--y-ink); outline: none; }
+.searchBox input::placeholder { color: var(--y-dim); }
+.searchBox > svg, .selectBox > svg { flex: 0 0 auto; }
+.selectBox { flex: 0 1 230px; }
+.selectBox select { width: 100%; min-width: 0; color: var(--y-ink); font: inherit; font-size: 13px; font-weight: 630; cursor: pointer; border: 0; background: transparent; padding: 10px 0; outline: none; }
+.selectBox select option { background: var(--y-panel); color: var(--y-ink); }
+.searchBox:focus-within, .selectBox:focus-within { outline: 3px solid #ca7735; outline-offset: 2px; }
+.clearButton { display: inline-flex; gap: 8px; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--y-line); border-radius: 999px; padding: 8px 15px; cursor: pointer; background: transparent; color: var(--y-ink); font: inherit; font-size: 13px; }
+.clearButton:focus-visible { outline: 3px solid #ca7735; outline-offset: 3px; }
+.cards { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(13px,1.65vw,23px); }
+.cardSlot { min-width: 0; height: 100%; }
+.cardSlot > * { min-width: 0; }
+.previewCardAction { font-size: 11px; color: var(--y-dim); line-height: 1.4; }
+.noResults, .message { border: 1px solid var(--y-line); background: var(--y-panel); border-radius: 16px; padding: clamp(25px,4vw,50px); text-align: center; color: var(--y-ink); }
+.noResults p, .message p { margin: 7px auto 0; line-height: 1.6; color: var(--y-dim); max-width: 580px; }
+.message { min-height: 230px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.message h2 { font: 700 clamp(26px,3.4vw,42px)/1.15 Georgia,serif; margin: 8px 0; }
+.messageEmblem { display: block; width: 80px; height: 80px; background: url('/symbols/hanko-yasuragi.svg') center / contain no-repeat; }
+.inlineLink { min-height: 44px; margin-top: 13px; display: inline-flex; align-items: center; gap: 8px; color: var(--y-green); text-underline-offset: 4px; }
+.visuallyHidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+@media (max-width: 1000px) {
+  .hero { grid-template-columns: minmax(0,46%) minmax(0,54%); }
+  .heroScene { width: 67%; mask-image: linear-gradient(to right,transparent 20%,#000 40%); }
+  .quickCard { gap: 8px; padding: 10px; }
+  .quickIcon { width: 40px; height: 40px; flex-basis: 40px; }
+}
+@media (max-width: 740px) {
+  .hero { display: flex; flex-direction: column; align-items: stretch; min-height: 0; margin-top: 6px; margin-right: 0; }
+  .heroScene { position: relative; z-index: auto; order: 0; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 12px; mask-image: none; }
+  .heroContent { padding: 14px 4px 17px; order: 1; }
+  .intro h1 { font-size: clamp(29px,6.2vw,39px); }
+  .intro p { font-size: 14px; }
+  .recommendation { margin-top: 13px; }
+  .hero h2 { font-size: 24px; }
+  .quickSelect { grid-template-columns: 1fr; gap: 8px; margin: 0 0 22px; }
+  .quickCard { min-height: 68px; padding: 9px 12px; gap: 12px; }
+  .quickCard strong { font-size: 19px; }
+  .cards { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 420px) {
+  .previewNotice { font-size: 11px; }
+  .previewSwitch { gap: 5px; padding-bottom: 2px; }
+  .previewSwitch span { font-size: 11px; margin-right: 1px; }
+  .previewSwitch button { padding: 6px 10px; }
+  .sectionHeading { align-items: baseline; flex-wrap: wrap; gap: 4px; margin-inline: 3px; }
+  .sectionHeading h2 { font-size: 27px; }
+  .sectionHeading > span { font-size: 11px; }
+  .controls { gap: 8px; }
+  .searchBox, .selectBox { flex: 1 1 100%; }
+  .searchBox input, .selectBox select { font-size: 16px; }
+  .cards { gap: 10px; }
+}
+@media (max-width: 350px) { .cards { grid-template-columns: 1fr; } }
+@media(prefers-reduced-motion: reduce) { .quickCard, .cardLink { scroll-behavior: auto; } }

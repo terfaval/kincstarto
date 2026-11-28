@@ -16,20 +16,22 @@ test("UI-02b: day/night reusable original garden artwork is present, self-contai
     assert.match(svg, /<\/svg>$/);
     assert.doesNotMatch(svg, /<script|<image|href=|url\(https?:|<foreignObject|onload=/i);
   }
-  assert.match(shellStyle, /--y-garden-image: url\('\/yasuragi\/terrace-day\.svg'\)/);
-  assert.match(shellStyle, /--y-garden-image: url\('\/yasuragi\/terrace-night\.svg'\)/);
-  assert.match(style, /\.heroScene \{[^}]*--y-garden-image/);
+  // Legacy vector assets remain intact, but the live scene now uses the approved paintings.
+  assert.match(shellStyle, /--y-brand-image: url\('\/yasuragi\/brand\/atmosphere-day\.webp'\)/);
+  assert.match(shellStyle, /--y-brand-image: url\('\/yasuragi\/brand\/atmosphere-night\.webp'\)/);
+  assert.match(style, /\.heroScene \{[^}]*var\(--y-brand-image\)/);
+  assert.doesNotMatch(style, /terrace-(day|night)\.svg/);
 });
 
 test("UI-02b: private preview controls compare two phases without affecting public phase input", () => {
   assert.match(selector, /const activePhase = preview \? previewPhase : phase;/);
   assert.match(selector, /preview \? orderPublicPractices\(practices, activePhase\) : practices/);
-  assert.match(selector, /\{preview && <div className=\{styles\.previewSwitch\}/);
+  assert.match(selector, /\{preview && <div className=\{styles\.previewToolbar\}[\s\S]*?className=\{styles\.previewSwitch\}/);
   assert.match(selector, /aria-pressed=\{previewPhase === "morning"\}/);
   assert.match(selector, /aria-pressed=\{previewPhase === "evening"\}/);
   assert.match(selector, /previewTheme=\{preview \? previewPhase : undefined\}/);
   assert.match(shell, /data-yasuragi-preview-theme=\{preview \?/);
-  assert.match(shellStyle, /:global\(:root\[data-time-theme="night"\]\) \.root\[data-yasuragi-preview-theme="day"\]/);
+  assert.match(shellStyle, /:global\(:root\[data-time-theme="night"\]\) \.root:not\(\[data-yasuragi-preview-theme="day"\]\)/);
 });
 
 test("UI-02b: no public example route, fake practice description or unpublished v2 API introduced", () => {

@@ -40,8 +40,9 @@ test('UI-02a: shortcut state and zero-result disabled behaviour visible, search 
 });
 test('UI-02a: day and night styling preserve contrast and do not load unapproved character',()=>{
  const ui=source('src/features/yasuragi/styles/YasuragiCatalogue.module.css');
- assert.match(ui,/:global\(:root\[data-time-theme="night"\]\) \.heroScene/);
- assert.match(ui,/:global\(:root\[data-time-theme="night"\]\) \.primaryAction/);
+ assert.match(ui,/\.heroScene \{[^}]*background-image: var\(--y-brand-image\)/);
+ assert.match(ui,/\.primaryAction, \.cardLink \{[^}]*color: var\(--y-green\)/);
+ assert.doesNotMatch(ui,/data-time-theme|data-yasuragi-preview-theme/);
  assert.match(ui,/\.quickCard:focus-visible/);
  assert.doesNotMatch(ui,/url\([^)]*(?:preview|mockup|screenshot)/i);
 });

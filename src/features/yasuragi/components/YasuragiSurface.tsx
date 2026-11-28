@@ -20,9 +20,8 @@ export default function YasuragiSurface({ children, isAdmin, preview = false, pr
           <Link href="/kaori" className={styles.navlink}><Flower2 size={17} aria-hidden="true"/> Kaori</Link>
           <Link href="/tamayura" className={styles.navlink}><Sparkles size={17} aria-hidden="true"/> Tamayura</Link>
         </nav>
-        {isAdmin && <><Link className={styles.adminLink} href="/admin/yasuragi/ui-preview"><BookOpen size={15} aria-hidden="true"/> UI-próba</Link><Link className={styles.adminLink} href="/admin/yasuragi/workshop"><Pencil size={15} aria-hidden="true"/> Műhely</Link></>}
+        {isAdmin && <div className={styles.adminNav} role="group" aria-label="Adminisztráció"><Link className={styles.adminLink} href="/admin/yasuragi/ui-preview"><BookOpen size={15} aria-hidden="true"/> UI-próba</Link><Link className={styles.adminLink} href="/admin/yasuragi/workshop"><Pencil size={15} aria-hidden="true"/> Műhely</Link></div>}
       </header>
-      {preview && <p className={styles.previewNotice} role="status"><BookOpen size={16} aria-hidden="true"/> Privát UI-próba: a mintagyakorlások nem publikált tartalmak, és innen nem indíthatók.</p>}
       {children}
       <footer className={styles.footer}>
         <p>Ha a mozgás után maradnál még egy kicsit…</p>

@@ -13,3 +13,25 @@
 
 /* UI-02f/1: shared public/private card title follows the immediate palette. */
 .card .title { color: var(--y-ink, var(--text, #20352c)); }
+
+
+/* UI-02f/2: intentional catalogue hierarchy shared with protected drafts. */
+.card { border-radius:18px; transition:box-shadow .2s ease, transform .2s ease; }
+.card:hover { box-shadow:0 17px 34px rgba(61,62,40,.14); }
+.publicCard .body { padding:15px 17px 16px; }
+.publicCard .title { font-size:clamp(18px,1.6vw,22px); line-height:1.14; }
+.publicCard .actions { padding-top:14px; }
+@media (max-width:420px) { .publicCard .body { padding:14px; } }
+@media (prefers-reduced-motion:reduce) { .card { transition:none; } }
+
+/* UI-02f/3: the public gallery is compact; protected draft layout is unchanged. */
+.publicCard { --y-cover-ratio: 3.5 / 1; --y-cover-min: 100px; border-radius: 15px; box-shadow: var(--y-shadow); }
+.publicCard:hover { box-shadow: var(--y-shadow); border-color: var(--y-green); }
+.publicCard .body { padding: 12px 15px 11px; }
+.publicCard .title { margin-bottom: 4px; font-size: clamp(18px,1.7vw,23px); line-height: 1.12; }
+.publicCard .actions { padding-top: 6px; }
+@media (max-width: 740px) {
+  .publicCard { --y-cover-ratio: 16 / 9; --y-cover-min: 90px; }
+  .publicCard .body { padding: 10px; }
+  .publicCard .title { font-size: 18px; }
+}

@@ -1,75 +1,122 @@
+/* UI-02f/3: one local palette for the shell, hero and catalogue. Ambient art
+   remains separate from authored practice media. Preview is authoritative. */
 .root {
-  --y-ink: #20352c;
-  --y-dim: #526457;
-  --y-green: #315d32;
-  --y-green-hover: #254c27;
-  --y-paper: rgba(255, 249, 235, .94);
-  --y-panel: rgba(255, 249, 239, .93);
-  --y-line: rgba(80, 95, 60, .18);
-  --y-soft: #f7ebd8;
-  --y-peach: #f2c5a5;
-  --y-shadow: 0 16px 38px rgba(111, 73, 35, .10);
-  --y-garden-image: url('/yasuragi/terrace-day.svg');
+  --y-ink: #153f43;
+  --y-dim: #48605c;
+  --y-green: #17684f;
+  --y-green-hover: #11513f;
+  --y-action-ink: #fff9ec;
+  --y-paper: #faeddb;
+  --y-panel: #fff5e7;
+  --y-soft: #efe3ca;
+  --y-line: rgba(57,78,64,.18);
+  --y-shadow: 0 3px 12px rgba(89,64,37,.07);
+  --y-icon-short: #e0e8ca;
+  --y-icon-medium: #f0e2b3;
+  --y-icon-long: #dce7d4;
+  --y-brand-image: url('/yasuragi/brand/atmosphere-day.webp');
+  --y-page-background: linear-gradient(155deg,#fcf0df 0,#f8e9d5 65%,#f5e4d1 100%);
   isolation: isolate;
-  min-height: 100dvh;
-  padding: clamp(12px, 2.8vw, 35px) clamp(12px, 3vw, 40px) 55px;
-  color: var(--y-ink);
-  background:
-    radial-gradient(ellipse at 98% 20%, rgba(245, 137, 113, .46), transparent 28%),
-    radial-gradient(ellipse at 0% 50%, rgba(123, 164, 90, .13), transparent 25%),
-    linear-gradient(180deg, #a5dbed 0, #e1efdc 15%, #fae7cd 40%, #f8ead8 100%);
-  font-family: var(--font-body), "Segoe UI", sans-serif;
   position: relative;
+  min-height: 100dvh;
+  padding: clamp(12px,1.4vw,24px) clamp(14px,3vw,44px) 42px;
+  color: var(--y-ink);
+  background: var(--y-page-background);
+  color-scheme: light;
+  font-family: var(--font-body), "Segoe UI", sans-serif;
 }
-.root::before, .root::after { content: ""; position: absolute; pointer-events: none; z-index: -1; }
-.root::before { width: min(230px, 25vw); height: min(440px, 48vw); top: 0; left: 0;
-  background: radial-gradient(ellipse at 3% 6%, #376a43 0 7%, transparent 8%),
-    radial-gradient(ellipse at 13% 17%, #739e55 0 8%, transparent 9%),
-    radial-gradient(ellipse at 4% 29%, #416f4b 0 7%, transparent 8%); opacity: .43; }
-.root::after { width: min(350px, 35vw); height: 210px; right: 0; bottom: 0;
-  background: radial-gradient(circle at 90% 80%, #ee9baf 0 11%, transparent 12%),
-    radial-gradient(circle at 79% 60%, #faafbe 0 8%, transparent 9%),
-    radial-gradient(circle at 100% 44%, #bd7d91 0 10%, transparent 11%); opacity: .35; }
-.wrap { max-width: 1420px; margin: 0 auto; }
-.topbar { min-height: 83px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; padding: 11px clamp(14px, 2vw, 25px);
-  background: var(--y-paper); border: 1px solid rgba(255,255,255,.78); border-radius: 22px; box-shadow: 0 12px 35px rgba(70, 56, 49, .11); }
-.brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--y-ink); min-width: 0; }
-.brandIcon { display: block; flex: 0 0 53px; width: 53px; height: 53px; border-radius: 50%; background: #eab28c url('/symbols/mon-yasuragi-accent.svg') center / 90% no-repeat; border: 1px solid var(--y-line); box-shadow: inset 0 0 0 3px #fdf2d9; }
-.brandText { display: grid; gap: 1px; min-width: 0; }
-.brandText strong { font: 700 clamp(23px, 2.2vw, 30px) / 1.05 Georgia, "Times New Roman", serif; letter-spacing: -.025em; }
-.brandText small { font-size: 9px; font-weight: 720; letter-spacing: .22em; text-transform: uppercase; }
-.mainnav { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; margin-left: auto; }
-.navlink, .adminLink { min-height: 44px; padding: 9px 13px; border-radius: 14px; color: var(--y-ink); text-decoration: none; display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 680; white-space: nowrap; }
-.navlink:hover, .adminLink:hover { background: rgba(110, 151, 84, .13); }
-.active { background: rgba(122, 161, 88, .22); }
-.adminLink { border: 1px solid var(--y-line); background: rgba(255, 250, 240, .7); }
-.previewNotice { background: #3e4b32; color: #fff9eb; border-radius: 14px; padding: 12px 17px; margin: 18px 0 0; display: flex; align-items: center; gap: 10px; font-size: 13px; }
-.footer { padding: clamp(22px, 3vw, 35px) 0 0; }
-.footer > p { text-align: center; margin: 0 0 16px; color: var(--y-dim); font: italic 17px Georgia, serif; }
-.otherSpaces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; max-width: 1000px; margin: 0 auto; }
-.space { min-height: 92px; background: var(--y-panel); border: 1px solid rgba(255,255,255,.8); box-shadow: var(--y-shadow); border-radius: 19px; color: var(--y-ink); text-decoration: none; padding: 17px 21px; display: flex; align-items: center; gap: 15px; }
+.root[data-yasuragi-preview-theme="day"] { color-scheme: light; }
+:global(:root[data-time-theme="night"]) .root:not([data-yasuragi-preview-theme="day"]),
+.root[data-yasuragi-preview-theme="night"] {
+  --y-ink: #fff0dc;
+  --y-dim: #d0d5cd;
+  --y-green: #c4dfa5;
+  --y-green-hover: #dcebbc;
+  --y-action-ink: #173a32;
+  --y-paper: #253739;
+  --y-panel: #304345;
+  --y-soft: #384b45;
+  --y-line: rgba(222,232,210,.23);
+  --y-shadow: 0 4px 14px rgba(5,14,22,.20);
+  --y-icon-short: #40584b;
+  --y-icon-medium: #565341;
+  --y-icon-long: #405451;
+  --y-brand-image: url('/yasuragi/brand/atmosphere-night.webp');
+  --y-page-background: linear-gradient(155deg,#21383f 0,#23383b 65%,#1d3035 100%);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-time-theme])) .root:not([data-yasuragi-preview-theme]) {
+    --y-ink: #fff0dc;
+    --y-dim: #d0d5cd;
+    --y-green: #c4dfa5;
+    --y-green-hover: #dcebbc;
+    --y-action-ink: #173a32;
+    --y-paper: #253739;
+    --y-panel: #304345;
+    --y-soft: #384b45;
+    --y-line: rgba(222,232,210,.23);
+    --y-shadow: 0 4px 14px rgba(5,14,22,.20);
+    --y-icon-short: #40584b;
+    --y-icon-medium: #565341;
+    --y-icon-long: #405451;
+    --y-brand-image: url('/yasuragi/brand/atmosphere-night.webp');
+    --y-page-background: linear-gradient(155deg,#21383f 0,#23383b 65%,#1d3035 100%);
+    color-scheme: dark;
+  }
+}
+.wrap { max-width: 1520px; margin: 0 auto; min-width: 0; }
+.topbar {
+  min-height: 58px; display: flex; flex-wrap: wrap; align-items: center;
+  justify-content: space-between; gap: 8px 16px; padding: 8px 14px;
+  background: color-mix(in srgb,var(--y-panel) 65%,transparent);
+  border: 1px solid var(--y-line); border-radius: 22px; box-shadow: var(--y-shadow);
+}
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--y-ink); min-width: 0; }
+.brandIcon { display: block; flex: 0 0 46px; width: 46px; height: 46px; border-radius: 50%; background: #eab28c url('/symbols/mon-yasuragi-accent.svg') center / 90% no-repeat; border: 1px solid var(--y-line); box-shadow: inset 0 0 0 2px #fdf2d9; }
+.brandText { display: grid; gap: 3px; min-width: 0; }
+.brandText strong { font: 700 clamp(24px,2.4vw,32px)/1 Georgia,"Times New Roman",serif; letter-spacing: -.025em; color: var(--y-ink); }
+.brandText small { font-size: 9px; font-weight: 720; letter-spacing: .14em; text-transform: uppercase; color: var(--y-dim); }
+.mainnav, .adminNav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.mainnav { margin-left: auto; }
+.adminNav { gap: 7px; }
+.navlink, .adminLink { min-height: 44px; padding: 7px 12px; border-radius: 999px; color: var(--y-ink); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: 13px; font-weight: 680; white-space: nowrap; }
+.navlink:hover, .adminLink:hover { background: var(--y-soft); }
+.active, .active:hover { background: var(--y-green); color: var(--y-action-ink); }
+.adminLink { background: var(--y-soft); }
+.footer { padding: clamp(25px,3vw,38px) 0 0; }
+.footer > p { text-align: center; margin: 0 0 16px; color: var(--y-dim); font: italic 17px Georgia,serif; }
+.otherSpaces { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; max-width: 980px; margin: 0 auto; }
+.space { min-height: 76px; background: var(--y-panel); border: 1px solid var(--y-line); border-radius: 16px; color: var(--y-ink); text-decoration: none; padding: 14px 18px; display: flex; align-items: center; gap: 14px; }
 .space > svg { color: var(--y-green); flex-shrink: 0; }
-.space span:nth-child(2) { flex: 1; display: grid; gap: 4px; }
-.space strong { font: 700 clamp(16px, 1.6vw, 22px) / 1.13 Georgia, serif; }
-.space small { color: var(--y-dim); line-height: 1.45; }
-.space:hover { border-color: #93aa6c; transform: translateY(-2px); }
+.space span:nth-child(2) { flex: 1; display: grid; gap: 3px; min-width: 0; }
+.space strong { font: 700 clamp(16px,1.6vw,21px)/1.13 Georgia,serif; }
+.space small { color: var(--y-dim); line-height: 1.4; }
+.space:hover { border-color: var(--y-green); }
 .root a:focus-visible { outline: 3px solid #ca7735; outline-offset: 3px; }
-:global(:root[data-time-theme="night"]) .root { --y-ink: #f2ede1; --y-dim: #c5cbbe; --y-green: #b7d19c; --y-green-hover: #d3e7ae; --y-paper: rgba(28, 43, 45, .96); --y-panel: rgba(28, 43, 45, .96); --y-line: rgba(208, 221, 193, .22); --y-soft: #273934; --y-peach: #784b4c; --y-shadow: 0 18px 40px rgba(1, 8, 11, .33); --y-garden-image: url('/yasuragi/terrace-night.svg'); background: radial-gradient(ellipse at 100% 5%, rgba(145, 78, 82, .25), transparent 37%), linear-gradient(180deg, #182f43, #142d32 30%, #1b2c2d 100%); }
-:global(:root[data-time-theme="night"]) .brandIcon { background-color: #e9b698; }
-:global(:root[data-time-theme="night"]) .previewNotice { background: #111f1c; }
-@media (prefers-color-scheme: dark) { :global(:root:not([data-time-theme])) .root { --y-ink: #f2ede1; --y-dim: #c5cbbe; --y-green: #b7d19c; --y-green-hover: #d3e7ae; --y-paper: rgba(28, 43, 45, .96); --y-panel: rgba(28, 43, 45, .96); --y-line: rgba(208, 221, 193, .22); --y-soft: #273934; --y-peach: #784b4c; --y-shadow: 0 18px 40px rgba(1, 8, 11, .33); --y-garden-image: url('/yasuragi/terrace-night.svg'); background: linear-gradient(180deg, #182f43, #142d32 30%, #1b2c2d 100%); } }
-@media (max-width: 970px) { .topbar { gap: 10px; } .mainnav { width: 100%; margin-left: 0; order: 3; } .adminLink { margin-left: auto; } }
-@media (max-width: 600px) { .root { padding: 9px 10px 38px; } .topbar { border-radius: 17px; padding: 11px 12px; } .brandIcon { flex-basis: 43px; width: 43px; height: 43px; } .brandText strong { font-size: 24px; } .brandText small { font-size: 8px; letter-spacing: .14em; } .mainnav { gap: 2px; justify-content: space-between; } .navlink { min-width: 44px; font-size: 12px; padding: 9px; } .otherSpaces { grid-template-columns: 1fr; } .space { min-height: 80px; } }
-@media (max-width: 420px) { .navlink { font-size: 11px; gap: 4px; padding: 8px 6px; } .navlink svg { width: 14px; } .adminLink { font-size: 12px; } .brandText small { max-width: 240px; line-height: 1.3; } }
-@media (prefers-reduced-motion: reduce) { .space:hover { transform: none; } }
-
-/* UI-02b: the private preview can compare both palettes regardless of local clock. */
-.root[data-yasuragi-preview-theme="day"],
-:global(:root[data-time-theme="night"]) .root[data-yasuragi-preview-theme="day"] { --y-ink:#20352c; --y-dim:#526457; --y-green:#315d32; --y-green-hover:#254c27; --y-paper:rgba(255,249,235,.96); --y-panel:rgba(255,249,239,.95); --y-line:rgba(80,95,60,.18); --y-soft:#f7ebd8; --y-shadow:0 16px 38px rgba(111,73,35,.10); --y-garden-image:url('/yasuragi/terrace-day.svg'); background:linear-gradient(180deg,#9bd9e9 0%,#e0efe0 22%,#fae7cd 52%,#f8ead8 100%); }
-.root[data-yasuragi-preview-theme="night"],
-:global(:root[data-time-theme="night"]) .root[data-yasuragi-preview-theme="night"] { --y-ink:#f2ede1; --y-dim:#c5cbbe; --y-green:#b7d19c; --y-green-hover:#d3e7ae; --y-paper:rgba(28,43,45,.96); --y-panel:rgba(28,43,45,.96); --y-line:rgba(208,221,193,.22); --y-soft:#273934; --y-shadow:0 18px 40px rgba(1,8,11,.33); --y-garden-image:url('/yasuragi/terrace-night.svg'); background:linear-gradient(180deg,#182f43,#142d32 30%,#1b2c2d 100%); }
-:global(:root[data-time-theme="night"]) .root[data-yasuragi-preview-theme="day"] .brandIcon { background-color:#eab28c; }
-@media (prefers-color-scheme: dark) { :global(:root:not([data-time-theme])) .root[data-yasuragi-preview-theme="day"] { --y-ink:#20352c; --y-dim:#526457; --y-green:#315d32; --y-green-hover:#254c27; --y-paper:rgba(255,249,235,.96); --y-panel:rgba(255,249,239,.95); --y-line:rgba(80,95,60,.18); --y-soft:#f7ebd8; --y-garden-image:url('/yasuragi/terrace-day.svg'); background:linear-gradient(180deg,#9bd9e9,#fae7cd); } }
-
-/* UI-02f/1: block global SVG theming from leaking into the Yasuragi preview. */
+/* globals.css colors SVGs independently of their parent. */
 .root :where(svg, svg *) { color: inherit; }
+@media (max-width: 1100px) {
+  .topbar { gap: 7px 12px; }
+  .mainnav { width: 100%; margin-left: 0; order: 3; justify-content: center; }
+  .adminNav { margin-left: auto; }
+}
+@media (max-width: 600px) {
+  .root { padding: 10px 12px 30px; }
+  .topbar { padding: 7px 9px; border-radius: 16px; gap: 4px 7px; }
+  .brand { gap: 7px; }
+  .brandIcon { flex-basis: 34px; width: 34px; height: 34px; }
+  .brandText strong { font-size: 24px; }
+  .brandText small { display: none; }
+  .mainnav { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 2px; }
+  .navlink { min-width: 0; padding: 4px 2px; flex-direction: column; font-size: 11px; gap: 3px; border-radius: 10px; white-space: normal; text-align: center; line-height: 1.2; }
+  .navlink svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .adminNav { gap: 4px; }
+  .adminLink { padding: 5px 7px; font-size: 11px; gap: 4px; }
+  .adminLink svg { width: 13px; height: 13px; flex-shrink: 0; }
+  .otherSpaces { grid-template-columns: 1fr; }
+}
+@media (max-width: 350px) {
+  .mainnav { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .navlink { flex-direction: row; }
+}
