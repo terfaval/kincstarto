@@ -50,4 +50,9 @@ next-env.d.ts
 # generated assistant source/patch ZIP archives
 /kincstarto-*.zip
 
-.vercel
+
+# Local Yasuragi draft imports (private, excluded from assistant ZIPs)
+/private/
+
+# Local Next.js backups
+/.next-backup-*/
