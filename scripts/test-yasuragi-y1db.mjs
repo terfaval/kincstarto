@@ -65,7 +65,7 @@ test('Y1d-b route is private, exact draft version, and has no release/publicatio
 
 test('Y1d-b UI uses real clock, live background callbacks, suspension guard, no local session persistence',async()=>{
   const c=await read('src/features/yasuragi/components/YasuragiV2Player.tsx');
-  assert.match(c,/window\.setInterval\(/);
+  assert.match(c,/clockWindow\.setInterval\(/);
   assert.match(c,/performance\.now\(\)/);
   assert.match(c,/advanceBrowserClock\(script, state, delta\)/);
   assert.doesNotMatch(c,/visibilitychange|if \(document.hidden\) \{ send/);

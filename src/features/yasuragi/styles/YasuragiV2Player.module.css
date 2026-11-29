@@ -359,3 +359,122 @@
   .decisionChoiceStage .option img { height: clamp(48px,24dvh,120px); }
   .flankedArrival .option img { height: clamp(54px,30dvh,150px); }
 }
+
+/* UI-05a: a separate presentation host, sharing the existing player and controls. */
+.miniToggle { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 22px; background: transparent; color: var(--ink); font-size: 13px; }
+.miniToggle:hover:not(:disabled) { background: var(--soft); }
+.miniNotice { position: absolute; z-index: 8; top: var(--chrome); right: 12px; max-width: min(440px,calc(100% - 24px)); margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--warning); font-size: 12px; }
+.miniStandby { grid-template-rows: minmax(0,1fr); }
+.compactPlayer { --chrome: 48px; }
+.compactPlayer .topBar { padding: 2px 6px; flex-wrap: nowrap; gap: 4px; }
+.compactPlayer .exitButton, .compactPlayer .miniToggle { padding: 4px 7px; font-size: 12px; white-space: nowrap; }
+.compactPlayer .rehearsal { font-size: 9px; letter-spacing: .05em; max-width: 90px; }
+.compactPlayer .playerScene { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1.35fr) minmax(0,.65fr); gap: 4px; padding: 0 7px; }
+.compactPlayer .visualStage, .compactPlayer .imageStrip { min-height: 0; }
+.compactPlayer .imageStrip { gap: 4px; }
+.compactPlayer .poseFigure { max-width: none; }
+.compactPlayer .picture { padding-top: 44px; max-height: none; }
+.compactPlayer .poseTools { gap: 1px; }
+.compactPlayer .poseOrder { min-width: 20px; flex-basis: 20px; height: 20px; font-size: 10px; }
+.compactPlayer .poseInfo, .compactPlayer .equipmentButton { min-width: 44px; min-height: 44px; width: 44px; height: 44px; }
+.compactPlayer .equipmentButton { bottom: 1px; left: 1px; }
+.compactPlayer .textStage { padding: 0 6px 4px; text-align: center; align-items: center; justify-content: safe center; }
+.compactPlayer .textStage h2 { font-size: clamp(16px,4.7vw,22px); line-height: 1.15; margin: 2px 0 4px; }
+.compactPlayer .eyebrow { font-size: 9px; letter-spacing: .1em; }
+.compactPlayer .primaryText { font-size: clamp(13px,3.8vw,16px); line-height: 1.35; margin: 0; }
+.compactPlayer .infoPanel { text-align: left; width: 100%; }
+.compactPlayer .infoPanel p, .compactPlayer .infoPanel li { font-size: 13px; line-height: 1.45; }
+.compactPlayer .variationLabel { margin-top: 0; }
+.compactPlayer .variationLabel select { width: 100%; min-width: 0; }
+.compactPlayer .decisionScene { grid-template-rows: minmax(0,.65fr) minmax(0,1.35fr); }
+.compactPlayer .decisionDefault { font-size: 11px; margin: 3px 0 0; padding-top: 3px; }
+.compactPlayer .decisionChoiceStage .optionGrid { gap: 5px; }
+.compactPlayer .decisionChoiceStage .option { padding: 4px; gap: 4px; font-size: 12px; }
+.compactPlayer .decisionChoiceStage .option img { height: clamp(40px,22dvh,180px); }
+.compactPlayer .footer { margin: 0 6px; min-height: 52px; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); grid-template-areas: "time controls right"; gap: 3px 5px; }
+.compactPlayer .footerRight { display: flex; justify-content: flex-end; flex-wrap: nowrap; }
+.compactPlayer .footer .phase { display: none; }
+.compactPlayer .footerControls { flex-wrap: nowrap; justify-content: center; }
+.compactPlayer .footerControls button { min-width: 44px; padding: 6px 8px; font-size: 12px; gap: 4px; }
+.compactPlayer .footer .finishButton { min-width: 74px; padding: 6px 9px; font-size: 12px; }
+.compactPlayer .finishButton span { margin-left: 0; }
+.compactPlayer .backgroundNotice { font-size: 11px; }
+.compactPlayer .equipmentPopover { max-width: 100%; width: 100%; left: 0; padding: 8px; }
+.compactPlayer .tipBody { grid-template-columns: minmax(0,62px) minmax(0,1fr); gap: 7px; }
+.compactPlayer .tipCopy p { font-size: 12px; line-height: 1.4; }
+.compactPlayer .equipmentEyebrow { font-size: 10px; }
+.compactPlayer .endScreen { padding: 4px 10px; }
+.compactPlayer .endEyebrow { margin-top: 6px; }
+.compactPlayer .endScreen .primaryButton { margin-top: 6px; padding-block: 8px; }
+.compactPlayer .endScreen p { font-size: 13px; line-height: 1.4; }
+.compactPlayer .enso { width: clamp(32px,10dvh,55px); }
+.compactPlayer .endScreen h1 { font-size: clamp(21px,6vw,30px); }
+.compactPlayer .afterPractice { margin-top: 8px; }
+.compactPlayer .afterPractice h2 { font-size: 15px; margin-bottom: 4px; }
+.compactPlayer .afterLinks { gap: 4px; grid-template-columns: 1fr; }
+.compactPlayer .afterLink { min-height: 44px; padding: 5px 8px; gap: 6px; }
+.compactPlayer .afterLink strong { font-size: 14px; }
+.compactPlayer .afterLink small { font-size: 11px; }
+.compactPlayer .dialog { padding: 14px; }
+.compactPlayer .dialogActions { gap: 6px; margin-top: 10px; }
+@media (max-width: 340px) {
+  .compactPlayer .rehearsal { font-size: 8px; }
+  .compactPlayer .miniToggle { gap: 4px; }
+  .compactPlayer .footerControls button { gap: 3px; padding-inline: 5px; }
+  .compactPlayer .footer .finishButton { min-width: 68px; padding-inline: 6px; }
+}
+@media (orientation: landscape) and (min-width: 500px) {
+  .compactPlayer .playerScene:not(.transition):not(.decisionScene):not(.compactInfoScene) { grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
+  .compactPlayer .playerScene:not(.transition):not(.decisionScene):not(.compactInfoScene) .textStage { align-items: flex-start; text-align: left; }
+  .compactPlayer .afterLinks { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
+/* UI-05b: native chrome is browser-owned. Keep only the integrated app actions. */
+.compactPlayer .topBar { padding: 2px 10px; background: transparent; gap: 5px; }
+.compactPlayer .topBar .miniToggle { order: 2; border: 0; border-radius: 6px; min-width: 44px; padding: 4px 5px; }
+.compactPlayer .topBar .exitButton { min-width: 44px; padding-inline: 5px; }
+.compactPlayer .rehearsal { order: 1; margin: 0 auto; text-align: center; max-width: none; }
+.compactPlayer[data-player-phase="completed"] .rehearsal,
+.compactPlayer[data-player-phase="aborted"] .rehearsal { margin-left: 0; }
+
+/* The entire practice stage becomes a text-only reader in mini info mode.
+   The original pose controls stay mounted, so closing the reader restores focus. */
+.compactPlayer .playerScene.compactInfoScene { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
+.compactPlayer .compactInfoScene .visualStage { display: none; }
+.compactPlayer .compactInfoScene .textStage { grid-area: 1 / 1; display: flex; align-items: stretch; justify-content: flex-start; text-align: left; padding: 4px 9px 8px; overflow: hidden; }
+.compactPlayer .compactInfoScene .infoPanel { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow: hidden; }
+.compactPlayer .compactInfoScene .infoPauseNotice { margin: 0 66px 2px 0; min-height: 44px; display: flex; align-items: center; }
+.compactPlayer .compactInfoScene .closeInfo { min-width: 60px; padding: 4px; font-size: 13px; }
+.compactPlayer .compactInfoScene .closeInfo:hover { text-decoration: underline; }
+.compactPlayer .compactInfoScene .tabRow { flex-shrink: 0; padding-right: 0; }
+.compactPlayer .compactInfoScene [role="tabpanel"] { min-height: 0; flex: 1 1 auto; overflow-y: auto; overflow-wrap: anywhere; overscroll-behavior: contain; padding: 8px 4px 8px 0; }
+.compactPlayer .compactInfoScene .infoPanel h2 { margin: 2px 0 9px; }
+.compactPlayer .compactInfoScene .infoPanel p, .compactPlayer .compactInfoScene .infoPanel li { font-size: 14px; line-height: 1.5; }
+.compactPlayer .compactInfoScene [role="tabpanel"]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+@media (max-height: 260px) {
+  .compactPlayer .compactInfoScene .textStage { overflow-y: auto; }
+  .compactPlayer .compactInfoScene .infoPanel { flex: 0 0 auto; overflow: visible; }
+  .compactPlayer .compactInfoScene [role="tabpanel"] { overflow: visible; }
+}
+
+/* The full player opens PiP from the right footer, without displacing Tovább. */
+.footer .miniOpen { min-width: 44px; min-height: 44px; padding: 6px 10px; flex-shrink: 0; }
+.miniOpenLabel { display: none; }
+@media (min-width: 1100px) {
+  .miniOpenLabel { display: inline; }
+}
+@media (max-width: 1099px) {
+  .footer:has(.miniOpen) .phase { display: none; }
+}
+.miniNotice { top: auto; bottom: 88px; }
+@media (max-width: 600px) {
+  .footer:has(.miniOpen) { grid-template-areas: "time right" "controls right"; }
+  .footer:has(.miniOpen) .footerRight { display: flex; grid-area: right; align-self: stretch; align-content: center; gap: 4px; max-width: 144px; }
+  .footer:has(.miniOpen) .footerControls { min-width: 0; }
+  .miniNotice { bottom: 110px; }
+}
+@media (max-width: 340px) {
+  .compactPlayer .topBar { padding-inline: 5px; gap: 2px; }
+  .compactPlayer .topBar .miniToggle, .compactPlayer .topBar .exitButton { font-size: 11px; }
+  .compactPlayer .topBar .miniToggle svg { width: 14px; }
+}

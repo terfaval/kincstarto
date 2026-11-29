@@ -63,7 +63,7 @@ test("UI-04: right-footer finish is stable, disabled while paused, and uses the 
 
 test("UI-04: Kaori and Tamayura are optional links only after natural completion", () => {
   const end = player.slice(player.indexOf('{isEnd ? <section'), player.indexOf(' : view.phase === "prestart"'));
-  assert.match(end, /view\.phase === "completed" && <section className=\{styles\.afterPractice\}/);
+  assert.match(end, /view\.phase === "completed" && !miniWindow && <section className=\{styles\.afterPractice\}/);
   assert.equal((player.match(/href="\/kaori"/g) || []).length, 1);
   assert.equal((player.match(/href="\/tamayura"/g) || []).length, 1);
   assert.match(end, /href="\/kaori" prefetch=\{false\}/);
