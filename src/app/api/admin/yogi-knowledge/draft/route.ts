@@ -8,7 +8,7 @@ import { validatePoseQuality, validateAnatomyQuality, validateKnowledgeCardQuali
 import { requireAdmin } from "@/lib/adminAuth";
 import { buildAnatomyImageSlot, buildPoseImageSlots, buildPoseImageSlotsWithSpec, validateAnatomyImageSlot, validatePoseImageSlots } from "@/lib/yogiImagePrompts";
 import { generatePoseImageSpecAI } from "@/lib/yogiImageSpecAI";
-import { ALLOWED_PROPS } from "@/lib/yogiPropCatalog";
+import { AUTHORING_PROPS, EQUIPMENT_AUTHORING_RULES } from "@/lib/yogiPropCatalog";
 
 export const runtime = "nodejs";
 
@@ -212,7 +212,7 @@ function buildResponseFormat(entityType: Payload["entity_type"]) {
               contraindications: { type: "array", items: { type: "string" } },
               caution_areas: { type: "array", items: { type: "string" } },
               modifications: { type: "array", items: { type: "string" } },
-              props: { type: "array", items: { type: "string" } },
+              props: { type: "array", items: { type: "string", enum: AUTHORING_PROPS } },
               pain_notes: { type: "string" },
               anatomy_refs: { type: "array", items: { type: "string" } },
               related_pose_ids: { type: "array", items: { type: "string" } },
@@ -415,7 +415,8 @@ ${poseList}
   - attention_points = what the practitioner feels/observes.
   - alignment_cues = what is physically adjusted.
   - Avoid Latin muscle names; prefer common Hungarian terms.
-  - Props must be chosen ONLY from this list (or empty): ${ALLOWED_PROPS.join(", ")}.
+  - Props must be chosen ONLY from this list (or empty): ${AUTHORING_PROPS.join(", ")}.
+  - Equipment authoring rules: ${EQUIPMENT_AUTHORING_RULES.join(" ")}
 
   Required non-empty lists (min 1 item):
   - tags, purpose, attention_points, alignment_cues, self_check_statements, common_mistakes

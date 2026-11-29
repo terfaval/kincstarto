@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/adminAuth";
 import { getYogiKnowledgeStore, normalizeSlug } from "@/lib/yogiKnowledgeStore";
 import { PoseSchema } from "@/lib/yogiKnowledgeSchema";
 import { validatePoseQuality } from "@/lib/yogiKnowledgeValidation";
-import { ALLOWED_PROPS } from "@/lib/yogiPropCatalog";
+import { ALLOWED_PROPS, AUTHORING_PROPS } from "@/lib/yogiPropCatalog";
 import { buildYasuragiPosePreviews } from "@/features/yasuragi/lib/practice-library";
 import { inspectPracticeV2, type V2Issue } from "@/features/yasuragi/lib/practice-v2-validator";
 import { parseV2AuthoringSource, buildV2PoseDependencies, compareV2PracticeVersions, type V2AuthoringPreflight } from "@/features/yasuragi/lib/practice-v2-authoring-bridge";
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     const library = await getYogiKnowledgeStore().listPoses();
     const previews = buildYasuragiPosePreviews(library);
     const parsed = parseV2AuthoringSource(payload.source);
-    const { script, report } = inspectPracticeV2(parsed.practice, { poses: previews, equipmentKeys: ALLOWED_PROPS });
+    const { script, report } = inspectPracticeV2(parsed.practice, { poses: previews, equipmentKeys: ALLOWED_PROPS, authoringEquipmentKeys: AUTHORING_PROPS });
     const errors: V2Issue[] = [...parsed.errors];
     const warnings: V2Issue[] = [];
     const proposals: { poseId: string; nameHu: string }[] = [];
@@ -55,6 +55,7 @@ export async function POST(request: Request) {
         continue;
       }
       const record = validated.data;
+      for (const key of record.props) if (!AUTHORING_PROPS.includes(key)) warnings.push({ path: `${path}.record.props`, code: ALLOWED_PROPS.includes(key) ? "LEGACY_EQUIPMENT" : "UNKNOWN_EQUIPMENT", message: `Új pózjavaslatban felülvizsgálandó eszközkulcs: ${key}. Használd az aktuális authoringKeys listát.` });
       if (record.id !== proposal.poseId || record.status !== "draft" || record.content_status !== "draft" ||
           record.validated !== false || record.mannequin_angled.status !== "missing" || record.mannequin_angled.asset_ref !== null) {
         errors.push({ path, code: "PROPOSAL_STATE", message: "Csak azonos ID-jú, jóváhagyatlan, képnélküli draft pózjavaslat fogadható el." });

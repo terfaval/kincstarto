@@ -1,4 +1,5 @@
 import type { Pose } from "@/lib/yogiKnowledgeSchema";
+import { buildEquipmentAuthoringPolicy } from "../../../lib/yogiPropCatalog.ts";
 import { ASANA_LIST_KEYS, ASANA_TEXT_KEYS } from "./asana-studio.ts";
 
 /** U07b is deliberately a read-only contract. No pose, image or publication writes. */
@@ -35,9 +36,10 @@ export function createAsanaStartup(poses: readonly Pose[], revision: string, gen
   return {
     format: ASANA_STARTUP_FORMAT, generatedAt, baseRevision: revision,
     purpose: "Meglévő ászanák szerkesztői javítása és új, jóváhagyatlan ászanajavaslatok előkészítése.",
-    instruction: "A Result JSON kizárólag javaslat. Képeket, validálást, státuszt és publikációt soha ne módosíts.",
+    instruction: "A Result JSON kizárólag javaslat. Képeket, validálást, státuszt és publikációt soha ne módosíts. A props mező szerkesztésekor kövesd az equipmentPolicy szabályait; a lehetséges használatot a modifications szövegében konkretizáld. A meglévő régi kulcsokat ne cseréld felülvizsgálat nélkül.",
     maxUpdates: MAX_ASANA_UPDATES, maxPoseProposals: MAX_ASANA_PROPOSALS,
     editableFields: [...ASANA_AUTHORABLE_KEYS],
+    equipmentPolicy: buildEquipmentAuthoringPolicy(),
     resultTemplate: { format: ASANA_AUTHORING_FORMAT, baseRevision: revision, updates: [], poseProposals: [] },
     proposalContract: "A poseProposals minden eleme {poseId,record,illustration:{brief}}; a teljes recordnak érvényes, képnélküli és nem validált draft PoseSchema-adatlapnak kell lennie. Azonosítók és slugok nem ütközhetnek.",
     catalogue,

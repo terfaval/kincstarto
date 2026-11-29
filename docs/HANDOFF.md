@@ -143,3 +143,71 @@ Prepared against `kincstarto-main(4).zip`, which already contains Patch 05 and p
 - Remove the `YASURAGI_BACKUP_MANIFEST_SHA256` gating condition: a 64-hex string was a configuration marker, not a verification that a backup is present or recoverable.
 - Require only `NODE_ENV=production` plus `YASURAGI_AUTO_DELETE_OLD_BLOB=true`; retain all existing URL ownership, JSON freshness, reference and conditional-delete checks.
 - The operator should preserve relocated backups externally; new uploads remain unbacked until a separate backup is created. This patch does not enable the production flag or change existing Blob data.
+
+## Proposed checkpoint: Yasuragi player prototype P01 (pending local verification)
+
+Prepared from the user-supplied 2026-11-21 `kincstarto-main.zip` plus `yasuragi_concept_v2.zip`. This is an **admin-only code patch**, not a claim of deployment or runtime acceptance.
+
+- Adds `/admin/yasuragi` using the existing admin layout/auth. The public Yasuragi home bead stays deliberately unopened.
+- Bundles the complete v8 *Földön dolgozás* design fixture for preview only; the engine computes 60-minute paths using a shared active-time clock, script-controlled pose pools, T/M mini priority, silence and branch selections.
+- Reads existing images and short pose-help data from the current Yogi store without mutation. When a pose is missing from the newer source, optional pool items are hidden. Specifically `pose_seated_side_stretch` is not present in the current 72-pose ZIP. The planned `P4B-S` remains blocked.
+- Provides a responsive full view, equipment tooltips, preview timeline controls and experimental Document PiP with same-tab fallback. No persistence, admin import, sound or publication is introduced.
+- Focused pure-motor tests (10) passed in the assistant's Node 22 environment; TypeScript syntax transpilation passed. Dependencies are absent from the source ZIP, so TypeScript semantic validation, Next.js build, desktop/phone CSS review and true PiP behavior remain **user-side checks**.
+
+Ticket-scope file list and runbook: `docs/YASURAGI_PLAYER_PROTOTYPE.md`. After browser acceptance, design the Yasuragi Admin practice import/preview/approval contract and Authoring Kit prior to building the practice-authoring skill.
+
+## SHIORI-05C/3 — final split-reader readiness (prepared, not deployed)
+
+Prepared from the 2026-11-21 uploaded `kincstarto-main.zip` after the user reported successful 05C/2 local tests. The live 94-book / 8-path snapshot was audited under SHA-256 `18ee5992ed904606c203afad635ea13f5967476a932be98aec1f85fe799911e3`. The first *private* phase has already been completed and independently verified; **the public phase and Production activation have NOT been performed or authorized by this ZIP**.
+
+- Added an admin-authenticated GET-only endpoint `/api/admin/spirit/private-activation-check`: before public redaction it returns the deterministic target public SHA and independently checks the existing private state; after redaction it verifies complete public projection and private roundtrip (94 books, 8 paths, 22 statuses, 10 internal notes, 8 path progress). No migration writes from this endpoint.
+- Added `/admin/shiori-state`, a private, read-only admin page showing the restored internal state without putting notes or progress on the shared public book-detail component. The book/detail display and the single admin JSON import trigger remain in place.
+- See `docs/SHIORI_05C3_FINAL_ACTIVATION.md` for ordered Preview audit, separately approved public POST, independent hash comparison, Production flag/deployment, checks and Preview cleanup. `SHIORI_PRIVATE_STATE_READY` stays disabled until independent redaction postcheck and deployment with split-reader code. Never enable `SHIORI_05C2_WRITE_ENABLED` in Production.
+- The dependency-free assistant-source checks passed 92/92 Shiori tests; Windows TypeScript and Next production build require the user's repository with installed packages.
+
+
+## SHIORI-05D — integrált privát könyv- és útvonalállapot (2026-11-22; pending local verification)
+
+A felhasználó megerősítette, hogy a 05C/3 publikustisztítás és Production-aktiváció sikeres (`POST_REDACTION`, `postcheckPassed=true`, `privateStateReady=true`, 94 könyv / 8 út). A friss Shiori UI-t nem szabad régebbi nézetre visszacserélni. A 05D patch a `/admin` közös olvasószobába teszi vissza a kizárólag adminnak látható státuszt, belső jegyzetet és útvonalhaladást. A publikus `/library` változatlan, szűrt adatot kap. A meglévő admin API-k privát Blobba írnak, a patch nem tartalmaz migrációt. Részletes határok és QA: `docs/SHIORI_05D_INTEGRATED_ADMIN_STATE.md`. A célzott Node-tesztek az asszisztensi forráspéldányon futnak; TypeScript / Next build és böngészős mobil QA a felhasználó gépén ellenőrizendő. A kód használata nem jelent automatikus deployt vagy jóváhagyott Blob-írást.
+
+## Yasuragi P03 — unified project workflow patch (2026-11-22)
+
+Prepared from the newest user-provided source ZIP, subject to local TypeScript/build/browser verification. Adds a read-only consolidated pose dependency/review board to saved authoring projects; a guarded create-only draft pose operation sourced from an immutable P02 authoring revision; and a confirmed image-upload action reusing the existing Yogi illustration endpoint. No new dependencies, public routes, automatic activation, publication, deletion, or overwrite of existing poses. See `docs/YASURAGI_UNIFIED_AUTHORING_P03.md` for the API, checks, limitations, and manual acceptance. The existing pose store is snapshot-based and lacks transactional CAS for simultaneous independent admin edits; do not represent P03 as race-free across admins.
+
+## Yasuragi P04 — Authoring Kit és gyakorlás-jóváhagyási kapu (2026-11-22)
+
+A P03 böngészős munkafolyamatát a felhasználó működőnek jelezte; a friss ZIP-re épülő P04 célzott Yasuragi-admin kiegészítés.
+
+- A szerveroldali Authoring Kit az aktuális póz- és equipment-katalógust, a teljes PoseSchema JSON-sémát, a scriptmezők útmutatóját és a minimális unified példát exportálja.
+- A publikálás-előkészítettség valódi, elérhető scriptágakon és aktuálisan jóváhagyott library-állapoton múlik; a tervben maradó, blokkolt ágak nem aktiválódnak.
+- A kézi szerkesztői ellenőrzés append-only privát naplóba kerül és script+könyvtár ellenőrzőösszeghez kötött. A két hash bármelyikének változása érvénytelenné teszi a korábbi elismerést.
+- **Nyilvános publikálást vagy aktív release pointert a P04 nem tartalmaz.** A következő fejlesztési kör külön explicit publikálási folyamata és a Unified Authoring Asszisztens skill marad.
+- A kódbázis csak ZIP-ként áll rendelkezésre; a helyi buildet/böngészőt a felhasználó ellenőrzi. Részletek: `docs/YASURAGI_UNIFIED_AUTHORING_P04.md`.
+
+## Yasuragi P05b - revision-safe shared pose writes (prepared, local verification pending)
+
+Built from the user-supplied post-P05a source ZIP. Introduces local atomic-lock writes and a Vercel Blob immutable-revision head with ETag CAS; `savePoses` now requires `expectedRevision` and returns a new revision token. All four pose mutation APIs were migrated. The generic Yogi editor now retains/sends pose catalogue revisions; missing/stale saves are HTTP 409, not silent overwrites. No live data, images, public publication, schema migration or unrelated Shiori files are included.
+
+Note: the Blob `head-v1.json` is a new authoritative pointer after the first P05b write. Its public CDN cache may delay read availability; stale pointer reads deliberately fail closed. The legacy canonical Blob `yogi/poses.json` is not updated by new writes. Before deployment, exercise concurrent writes and recovery using a disposable Blob store, verify the installed `@vercel/blob` package and handle any cache lag. See `docs/YASURAGI_P05B_REVISION_SAFE_WRITES.md`. Source-only targeted checks completed; local TypeScript/build and real Blob smoke tests remain pending.
+
+## Yasuragi P05c — Blob bootstrap/read-only preflight + isolated CAS smoke (2026-11-22, local verification pending)
+
+After the user's successful P05b local tests/build, a fresh user ZIP was used for a scoped P05c patch. A missing Vercel head now correctly handles `BlobNotFoundError`; all other errors fail closed. First-write migration now reads only remote Blob legacy sources and stops on mismatched canonical/immutable revisions instead of silently seeding from local checkout files. Pointer reads check a second HEAD ETag. A 409 in the Yogi editor retains the current draft JSON and warns against blind overwrite. Added offline tests, a read-only live-storage diagnostic and an explicitly guarded disposable-store CAS smoke script. No production Blob calls or live updates were performed from the source ZIP. Full checks, real isolated store CAS/cache observations and production read-only preflight are **pending operator-side execution**. See `docs/YASURAGI_P05C_STORAGE_INTEGRATION.md`. P05 default-branch / history / auth checks and P06 publication remain separate.
+
+## Yasuragi P05d — privát előzménylapozás, defaultág-gate, admin határ és P06 publikus útvonalterv (2026-11-22)
+
+P05c helyi tesztjei és buildje az operátori napló szerint sikeresek; a csak olvasó éles Blob-preflight PASS, az elkülönített teszttároló-versenyteszt PASS eredményét a felhasználó jelezte (részletes versenynapló nélkül). A következő patch a P05d: nem választ automatikusan másik elágazást blokkolt default helyett, a privát tervezetek és jóváhagyások 30-as oldalakra lapozhatók, a legfrissebb jóváhagyás 100 fölötti előzményben sem vész el, a Yasuragi adminoldalak szerveroldali auth-gatet is kapnak. A meglévő privát tároló és publikációs kapu nem változik. A P06 követelmény: publikus `/yasuragi` katalógus -> kiválasztott gyakorlat részletei -> felhasználói indítással lejátszó; csak aktív, kiadott immutable gyakorlatokkal. **P05d nem publikál semmit, és a home Yasuragi-hivatkozása egyelőre inaktív.** Részletek: `docs/YASURAGI_P05D_INTEGRATION.md`. Source-only tesztek sikeresek; helyi typecheck/build és mobil QA még szükséges.
+
+## Yasuragi P06 — publikus katalógus és jóváhagyott kiadások (2026-11-22)
+
+A P05d helyi tesztjei a felhasználónál 61/61 PASS eredménnyel zárultak. A P06 forráskód-patch a 2026-11-22-i új `kincstarto-main.zip` exportból készült; helyi `npm run build` és éles deployment ellenőrzése még szükséges.
+
+- Publikus `/yasuragi` katalógus → `/yasuragi/[practiceId]` részletek → explicit Indítás → `/yasuragi/[practiceId]/play`, 0:00-nál megállított motorral. A főoldal Yasuragi-kapcsolata a katalógusra mutat.
+- A privát admin jóváhagyási kapuja és a kiadási művelet külön marad. Immutable release, privát CAS fejlécek, explicit visszavonás, jelenlegi élő könyvtári lenyomat-ellenőrzés.
+- Production a külön privát `YASURAGI_PUBLICATION_BLOB_TOKEN` változó nélkül nem aktiválható; a P05c eldobható teszttárolója erre nem használható.
+- Helyi P06 funkcionális tesztek: `node --experimental-strip-types --test scripts/test-yasuragi-p06.mjs`; részletek: `docs/YASURAGI_P06_PUBLIC_RELEASES.md`.
+- A korábbi Yasuragi-tervezetek és pózok változatlanok; a P06 patch nem publikál semmit automatikusan. A következő kör a felhasználói regressziós/build-ellenőrzés és a külön tároló tesztje.
+
+## Yasuragi EQ01 — közös eszköz-authoring (2026-11-29, helyi ellenőrzésre)
+
+A felhasználó szűkítette az új authoring eszköztárát: hat alapeszköz (szőnyeg, tégla, takaró, párna, heveder, szék) és két célzott (hengerpárna, habhenger). A fal szöveges környezeti segítség, az ék és a többi speciális eszköz nem új ajánlás. A régi elfogadott kulcsok olvashatók maradnak. Közös policy az ászana Startupban és a v2 kitben, pózonkénti eszköztámpontok, szűkített E-választó, új authoring figyelmeztetések és önálló hengerpárna-kulcs. Nincs adat-, schema-, Blob-, publikáció- vagy kép-migráció. A régi formátumok szándékosan nem kapnak új hard rejectet. Részletek, elfogadási tesztek és skill-szinkronizálási határ: `docs/YASURAGI_EQ01_EQUIPMENT_AUTHORING_20261129.md`. Forrásalapú Node-regressziós ellenőrzések sikeresek; helyi TypeScript/build, admin export és böngészős QA függőben. Az aktuális ászanák szemantikai javítása külön, felülvizsgált Result-kör.

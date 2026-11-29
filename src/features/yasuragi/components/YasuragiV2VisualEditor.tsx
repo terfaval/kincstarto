@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type ChangeEvent } from "react";
+import { AUTHORING_PROPS, EQUIPMENT_CATALOGUE } from "@/lib/yogiPropCatalog";
 import type { V2Practice, V2Node, V2Cue, V2Text, V2ChoiceOption } from "../lib/practice-v2-types";
 import { getV2EditorRoute, cloneV2EditorScript, canSaveV2EditorScript } from "../lib/practice-v2-editor";
 import { getV2EditorNavigation } from "../lib/practice-v2-editor-navigation";
@@ -812,12 +813,17 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
               <summary>E · Eszköztippek ({(node.guidance.equipment ?? []).length})</summary>
             <fieldset className={styles.fieldset}><legend className={styles.srOnly}>E · Eszköztippek</legend>
               {(node.guidance.equipment ?? []).map((tip, index) => <div className={styles.cueEditor} key={`${tip.catalogKey}-${index}`}>
-                <label>Eszközkulcs<input value={tip.catalogKey} maxLength={120} onChange={event => changeNode(item => { if (item.type !== "choice") item.guidance.equipment![index].catalogKey = event.target.value; })} /></label>
+                <label>Eszköz<select value={tip.catalogKey} onChange={event => changeNode(item => { if (item.type !== "choice") item.guidance.equipment![index].catalogKey = event.target.value; })}>
+                  <option value="">Válassz eszközt</option>
+                  {tip.catalogKey && !AUTHORING_PROPS.includes(tip.catalogKey) && <option value={tip.catalogKey}>{tip.catalogKey} (korábbi kulcs – felülvizsgálandó)</option>}
+                  <optgroup label="Alapeszközök">{EQUIPMENT_CATALOGUE.filter(item => item.tier === "basic").map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</optgroup>
+                  <optgroup label="Célzott eszközök">{EQUIPMENT_CATALOGUE.filter(item => item.tier === "targeted").map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</optgroup>
+                </select></label>
                 <label>Rövid eszköztipp<textarea rows={2} maxLength={600} value={tip.tip} onChange={event => changeNode(item => { if (item.type !== "choice") item.guidance.equipment![index].tip = event.target.value; })} /></label>
                 <button type="button" onClick={() => changeNode(item => { if (item.type !== "choice") item.guidance.equipment!.splice(index, 1); })}>Eszköztipp eltávolítása</button>
               </div>)}
               <button type="button" onClick={() => changeNode(item => { if (item.type !== "choice") { item.guidance.equipment ??= []; item.guidance.equipment.push({ catalogKey: "", tip: "" }); } })}>+ Eszköztipp hozzáadása</button>
-              <p className={styles.hint}>Az új eszközkulcsot a szerver az ászanatár ismert eszközeihez ellenőrzi.</p>
+              <p className={styles.hint}>Új tipphez az alapeszközökből válassz, célzott eszközt csak indokolt esetben. A falat a T/M szövegben említsd. Régi kulcsot megőrizhetsz felülvizsgálatig.</p>
             </fieldset>
             </details>
           </>}

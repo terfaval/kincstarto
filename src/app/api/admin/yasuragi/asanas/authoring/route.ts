@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/adminAuth";
 import { getYogiKnowledgeStore, normalizeSlug } from "@/lib/yogiKnowledgeStore";
 import { PoseSchema } from "@/lib/yogiKnowledgeSchema";
+import { getEquipmentAuthoringWarnings } from "@/lib/yogiPropCatalog";
 import { validatePoseQuality } from "@/lib/yogiKnowledgeValidation";
 import { assessV2PoseProposal } from "@/features/yasuragi/lib/practice-v2-pose-intake";
 import { AsanaAuthoringError, createAsanaStartup, planAsanaResult } from "@/features/yasuragi/lib/asana-authoring";
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
       const errors = parsed.success ? (quality?.hardErrors ?? []) : ["A módosított adatlap nem felel meg a jelenlegi ászanasémának."];
       return { poseId: item.poseId, nameHu: item.nameHu, fields: item.fields,
         comparison: item.fields.map((key) => ({ key, before: item.before[key as keyof typeof item.before], after: item.after[key as keyof typeof item.after] })),
-        state: errors.length ? "invalid" : "ready", reasons: errors.slice(0, 8), warnings: quality?.warnings.slice(0, 8) ?? [] };
+        state: errors.length ? "invalid" : "ready", reasons: errors.slice(0, 8), warnings: [...getEquipmentAuthoringWarnings(item.after.props, item.before.props), ...(quality?.warnings ?? [])].slice(0, 8) };
     });
     const proposedSlugs = new Set<string>();
     const proposals = plan.proposals.map((item) => {
@@ -57,7 +58,7 @@ export async function POST(request: Request) {
           reasons: ["Több új javaslat azonos slugot használ. Egyedivé kell tenni őket."] };
       }
       if (slug) proposedSlugs.add(slug);
-      return assessment.item;
+      return assessment.record ? { ...assessment.item, reasons: [...getEquipmentAuthoringWarnings(assessment.record.props), ...assessment.item.reasons].slice(0, 8) } : assessment.item;
     });
     return reply({ ok: true, baseRevision: revision, updates, proposals, unchanged: plan.unchanged,
       ready: updates.every((item) => item.state === "ready") && proposals.every((item) => item.state === "ready"),

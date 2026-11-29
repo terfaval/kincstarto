@@ -1,8 +1,10 @@
 import type { Pose } from "@/lib/yogiKnowledgeSchema";
+import { buildEquipmentAuthoringPolicy, EQUIPMENT_AUTHORING_RULES, normalizePoseProps } from "../../../lib/yogiPropCatalog.ts";
 import { YASURAGI_V2_AUTHORING_FORMAT } from "./practice-v2-authoring-bridge.ts";
 
 /** Portable, admin-only contract kit for v2 GPT authoring. No secrets or private draft data. */
 export function buildV2AuthoringKit(poses: readonly Pose[], equipment: readonly string[], generatedAt: string) {
+  const equipmentPolicy = buildEquipmentAuthoringPolicy(equipment);
   const active = poses.find(pose => pose.status === "active" && Boolean(pose.mannequin_angled?.asset_ref)) ?? poses.find(pose => pose.status === "active");
   const examplePoseId = active?.id ?? "REPLACE_WITH_EXISTING_POSE_ID";
   const examplePractice = {
@@ -49,11 +51,20 @@ export function buildV2AuthoringKit(poses: readonly Pose[], equipment: readonly 
       "Az időzített M útmutatások ne induljanak az aktív szakasz időablakán túl.",
       "A blokkolt opció nem lehet alapértelmezett, és az elágazások nem hozhatnak létre ciklust.",
       "Sem a draft, sem a validated jelző nem egyenlő szakmai jóváhagyással vagy publikálással.",
+      ...EQUIPMENT_AUTHORING_RULES,
+      "A catalogue.equipmentKeys csak a konkrét gyakorlásban használt eszközök összesítője (a választott útvonalakat is figyelembe véve); nem az ászana props listájának másolata és nem automatikus kötelező lista.",
+      "A guidance.equipment elemeiben a létező catalogKey mellett a tip nevezze meg a szükséges vagy opcionális használatot, a konkrét elhelyezést, darabszámot és szükség szerint a változatot. A kötelező előkészítés kerüljön a belépési/T szövegbe is. Eszköz nélküli alternatívát csak akkor ígérj, ha a teljes útvonal megtervezett és biztonságosan használható.",
+      "Új E-tippekhez és catalogue.equipmentKeys mezőhöz az equipmentPolicy.authoringKeys listából válassz. Az equipmentKeys gyökérszintű lista a visszafelé kompatibilis technikai kulcskészlet, nem ajánlási lista.",
+      "A pózok equipmentHints.catalogKeys adatai szerkesztői kiindulópontok, nem ellenőrzött eszközkövetelmények; a legacyKeys csak ellenőrzendő régi adat. A modifications teljes lista, nem kizárólag eszköztippek.",
     ],
     equipmentKeys: [...equipment],
+    equipmentPolicy,
     poses: poses.map(pose => ({ id: pose.id, slug: pose.slug, nameHu: pose.name_hu, nameEn: pose.name_en,
       status: pose.status, contentStatus: pose.content_status, validated: pose.validated,
-      imageStatus: pose.mannequin_angled?.status ?? "missing", hasIllustration: Boolean(pose.mannequin_angled?.asset_ref) }))
+      imageStatus: pose.mannequin_angled?.status ?? "missing", hasIllustration: Boolean(pose.mannequin_angled?.asset_ref),
+      equipmentHints: { catalogKeys: normalizePoseProps(pose.props).filter(key => equipmentPolicy.authoringKeys.includes(key)),
+        legacyKeys: normalizePoseProps(pose.props).filter(key => equipmentPolicy.legacyKeys.includes(key)),
+        modifications: [...(pose.modifications ?? [])], reviewStatus: "editorial_reference_only" as const } }))
       .sort((a, b) => a.id.localeCompare(b.id)),
   };
 }

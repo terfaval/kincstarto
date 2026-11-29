@@ -7,6 +7,8 @@ export type V2ValidationOptions = {
   poses?: Readonly<Record<string, { imageUrl?: string }>>;
   /** Optional catalog keys, from a subsequently exported live Authoring Kit. */
   equipmentKeys?: readonly string[];
+  /** Optional editorial subset. Legacy keys remain structurally valid. */
+  authoringEquipmentKeys?: readonly string[];
 };
 export type V2ValidationReport = {
   ok: boolean;
@@ -97,6 +99,11 @@ export function inspectPracticeV2(source: unknown, options: V2ValidationOptions 
     return valid;
   };
   const equipmentKeys = options.equipmentKeys ? new Set(options.equipmentKeys) : null;
+  const authoringEquipmentKeys = options.authoringEquipmentKeys ? new Set(options.authoringEquipmentKeys) : null;
+  const checkEquipmentKey = (key: string, path: string) => {
+    if (equipmentKeys && !equipmentKeys.has(key)) warn(path, "UNKNOWN_EQUIPMENT", `Ismeretlen eszközkulcs: ${key}`);
+    else if (equipmentKeys && authoringEquipmentKeys && !authoringEquipmentKeys.has(key)) warn(path, "LEGACY_EQUIPMENT", `Korábbi eszközkulcs, új authoringhoz ne válaszd: ${key}. Felülvizsgálat szükséges; a régi mentés megőrizhető.`);
+  };
   const equipment = (v: unknown, path: string) => {
     if (!Array.isArray(v) || v.length > 12) { fail(path, "EQUIPMENT", "Legfeljebb 12 eszköztipp használható."); return; }
     const seen = new Set<string>();
@@ -108,7 +115,7 @@ export function inspectPracticeV2(source: unknown, options: V2ValidationOptions 
       if (str(item.catalogKey)) {
         if (seen.has(item.catalogKey)) fail(p, "EQUIPMENT_DUPLICATE", "Egy eszköz csak egyszer szerepelhet.");
         seen.add(item.catalogKey);
-        if (equipmentKeys && !equipmentKeys.has(item.catalogKey)) warn(p, "UNKNOWN_EQUIPMENT", "Az eszközkulcs nem található a megadott katalógusban.");
+        checkEquipmentKey(item.catalogKey, p);
       }
     });
   };
@@ -235,7 +242,7 @@ export function inspectPracticeV2(source: unknown, options: V2ValidationOptions 
     if (c.coverAssetId !== undefined) id(c.coverAssetId, "catalogue.coverAssetId");
     if (c.equipmentKeys !== undefined) {
       const keys = keyArray(c.equipmentKeys, "catalogue.equipmentKeys", 12);
-      if (equipmentKeys) for (const key of keys) if (!equipmentKeys.has(key)) warn("catalogue.equipmentKeys", "UNKNOWN_EQUIPMENT", `Ismeretlen kulcs: ${key}`);
+      for (const key of keys) checkEquipmentKey(key, "catalogue.equipmentKeys");
     }
     if (c.featuredPoseIds !== undefined) idArray(c.featuredPoseIds, "catalogue.featuredPoseIds", 6, 8);
   }
