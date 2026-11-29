@@ -306,6 +306,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
           detail={<><small>{item.practiceId} · {item.version}</small><small>{new Date(item.createdAt).toLocaleString("hu-HU")} · SHA {item.sha256.slice(0, 12)}</small></>}
           actions={<div className={styles.practiceActions}>
             <button type="button" disabled={busy} onClick={() => { void openDraft(item.draftId); }}>Megnyitás</button>
+            <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/detail/${encodeURIComponent(item.draftId)}`}>Adatlap</Link>
             <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/edit/${encodeURIComponent(item.draftId)}`}>Szerkesztés</Link>
           </div>}
         />)}</div>

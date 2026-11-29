@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PUBLICATION_ID } from "@/features/yasuragi/lib/practice-release-core";
 import { readCurrentPublicPractice } from "@/features/yasuragi/lib/practice-public-read";
-import styles from "@/features/yasuragi/styles/YasuragiPublic.module.css";
+import { isAdminRequest } from "@/lib/adminAuth";
+import { visualVariant } from "@/features/yasuragi/lib/catalogue-ui";
+import { formatPracticeDuration } from "@/features/yasuragi/lib/practice-detail";
+import YasuragiPracticeDetail from "@/features/yasuragi/components/YasuragiPracticeDetail";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -14,19 +16,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const release = await readCurrentPublicPractice(practiceId).catch(() => null);
   return { title: release ? `${release.title} | Yasuragi` : "Gyakorlás nem található | Yasuragi" };
 }
-export default async function YasuragiPracticeDetail({ params }: Props) {
+export default async function YasuragiPracticeDetailPage({ params }: Props) {
   const { practiceId } = await params;
   if (!PUBLICATION_ID.test(practiceId)) notFound();
   const release = await readCurrentPublicPractice(practiceId);
   if (!release) notFound();
-  return <main className={styles.page}><div className={styles.shell}>
-    <nav className={styles.back}><Link href="/yasuragi">← Vissza a gyakorlásokhoz</Link></nav>
-    <section className={styles.detail}>
-      <p className={styles.kicker}>YASURAGI · GYAKORLÁS</p>
-      <h1>{release.title}</h1>
-      <p className={styles.duration}>{Math.round(release.durationSec / 60)} perc · {release.version}</p>
-      <p>A gyakorlás lejátszása a következő oldalon indulhat el. A kezdésről és a szüneteltetésről te döntesz.</p>
-      <Link className={styles.start} href={`/yasuragi/${encodeURIComponent(practiceId)}/play`}>Indítás →</Link>
-    </section>
-  </div></main>;
+  // The frozen v1 release has no authored cover, focus tags or featured selection.
+  return <YasuragiPracticeDetail mode="public" isAdmin={await isAdminRequest()}
+    title={release.title} duration={{ label: formatPracticeDuration(release.durationSec) }}
+    accent={visualVariant(release.practiceId)}
+    summary="A gyakorlás lejátszása a következő oldalon indulhat el. A kezdésről és a szüneteltetésről te döntesz."
+    backHref="/yasuragi" backLabel="Vissza a gyakorlásokhoz"
+    startHref={`/yasuragi/${encodeURIComponent(practiceId)}/play`} startLabel="Indítás" />;
 }

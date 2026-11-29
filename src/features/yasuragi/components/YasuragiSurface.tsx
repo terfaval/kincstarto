@@ -3,10 +3,10 @@ import { ArrowLeft, BookOpen, Flower2, Leaf, Pencil, Sparkles } from "lucide-rea
 import type { ReactNode } from "react";
 import styles from "../styles/YasuragiSurface.module.css";
 
-type Props = { children: ReactNode; isAdmin: boolean; preview?: boolean; previewTheme?: "morning" | "evening" };
+type Props = { children: ReactNode; isAdmin: boolean; showOtherSpaces?: boolean; preview?: boolean; previewTheme?: "morning" | "evening" };
 
 /** Shared public/admin presentation shell. Admin rights change the controls, never the public dataset. */
-export default function YasuragiSurface({ children, isAdmin, preview = false, previewTheme }: Props) {
+export default function YasuragiSurface({ children, isAdmin, showOtherSpaces = true, preview = false, previewTheme }: Props) {
   return <main className={styles.root} data-yasuragi-preview-theme={preview ? (previewTheme === "evening" ? "night" : "day") : undefined}>
     <div className={styles.wrap}>
       <header className={styles.topbar}>
@@ -23,13 +23,13 @@ export default function YasuragiSurface({ children, isAdmin, preview = false, pr
         {isAdmin && <div className={styles.adminNav} role="group" aria-label="Adminisztráció"><Link className={styles.adminLink} href="/admin/yasuragi/ui-preview"><BookOpen size={15} aria-hidden="true"/> UI-próba</Link><Link className={styles.adminLink} href="/admin/yasuragi/workshop"><Pencil size={15} aria-hidden="true"/> Műhely</Link></div>}
       </header>
       {children}
-      <footer className={styles.footer}>
+      {showOtherSpaces && <footer className={styles.footer}>
         <p>Ha a mozgás után maradnál még egy kicsit…</p>
         <div className={styles.otherSpaces}>
           <Link href="/kaori" className={styles.space}><Flower2 size={22} aria-hidden="true"/><span><strong>Egy csésze Kaori</strong><small>Válassz egy teát a napodhoz.</small></span><span aria-hidden="true">↗</span></Link>
           <Link href="/tamayura" className={styles.space}><Sparkles size={22} aria-hidden="true"/><span><strong>Csendesedés Tamayurával</strong><small>Folytasd egy rövid meditációval.</small></span><span aria-hidden="true">↗</span></Link>
         </div>
-      </footer>
+      </footer>}
     </div>
   </main>;
 }

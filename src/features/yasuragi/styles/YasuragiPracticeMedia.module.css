@@ -1,7 +1,7 @@
 /* Shared, presentation-only media. Data and permissions come from the caller. */
 .cover { position:relative; isolation:isolate; overflow:hidden; width:100%; aspect-ratio:var(--y-cover-ratio, 16 / 7); min-height:var(--y-cover-min, 115px); background:var(--y-soft, var(--surface-2, #f8ebd9)); border-bottom:1px solid var(--y-line, var(--line, #ded3c3)); }
 .coverPlaceholder { position:absolute; inset:0; background:linear-gradient(128deg, color-mix(in srgb, var(--y-panel, var(--panel, #fff6e9)) 70%, #e8ad96), color-mix(in srgb, var(--y-soft, var(--surface-2, #f7e9d8)) 85%, #a9be90) 56%, color-mix(in srgb, var(--y-panel, var(--panel, #fff6e9)) 65%, #9abfd7)); }
-.coverImage { position:absolute; inset:0; height:100%; width:100%; object-fit:cover; }
+.coverImage { position:absolute; inset:0; height:100%; width:100%; object-fit:var(--y-cover-fit,cover); }
 .coverFallback { position:absolute; inset:0; display:grid; place-items:center; padding:16px; font-size:12px; font-weight:600; color:var(--text); text-align:center; }
 .coverStatus { position:absolute; top:10px; left:10px; z-index:1; border-radius:999px; padding:5px 10px; color:var(--text); background:var(--panel); border:1px solid var(--line); font-size:11px; font-weight:600; }
 .featured { min-width:0; margin-top:12px; padding-top:10px; border-top:1px solid var(--line); }
@@ -35,3 +35,18 @@
 /* UI-02f/2: illustrative paper placeholder is NOT an authored practice cover. */
 .decorative .coverPlaceholder { filter:saturate(.83); }
 .decorativeEmblem { width:34px; height:34px; opacity:.4; }
+
+/* UI-03a: full names, generous images and a wrapping grid on the detail page only. */
+.featuredDetail { border-top: 0; margin: 0; padding-top: 0; }
+.featuredDetail .note { font-size: 13px; }
+.poseGrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,125px),1fr)); gap: 12px; overflow: visible; margin: 0; padding: 0; }
+.poseGrid .poseTile { box-sizing: border-box; width: 100%; max-width: 210px; padding: 9px; background: color-mix(in srgb,var(--y-panel, var(--panel)) 66%,transparent); border-radius: 12px; }
+.poseGrid .poseName { font-size: 12px; max-height: none; overflow: visible; text-align: center; line-height: 1.35; color: var(--y-ink, var(--text)); }
+@media (max-width: 740px) { .poseGrid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; } .poseGrid .poseTile { padding: 6px; max-width: none; } }
+@media (max-width: 350px) { .poseGrid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+
+/* Detail only: larger, unboxed illustration gallery. */
+.poseGrid { grid-template-columns: repeat(auto-fill,minmax(min(100%,165px),1fr)); gap: 14px; }
+.poseGrid .poseTile { background: transparent; border: 0; padding: 4px; max-width: none; }
+@media (max-width: 740px) { .poseGrid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; } }
+@media (max-width: 350px) { .poseGrid { grid-template-columns: repeat(2,minmax(0,1fr)); } }

@@ -22,22 +22,24 @@ export function YasuragiCoverMedia({ coverUrl, title, statusLabel, decorative = 
 }
 
 /** Selection is owned by Yasuragi Authoring. This strip is strictly read-only. */
-export function YasuragiFeaturedPoses({ ids, poses, unavailable = false }: {
+export function YasuragiFeaturedPoses({ ids, poses, unavailable = false, layout = "strip" }: {
   ids: readonly string[];
   poses: Readonly<Record<string, PoseVisual>>;
   unavailable?: boolean;
+  layout?: "strip" | "detail";
 }) {
-  if (!ids.length) return <p className={styles.note}>Az Authoring még nem jelölt ki kiemelt ászanákat.</p>;
-  return <div className={styles.featured} aria-label={`${ids.length} kiemelt ászana az Authoringból`}>
-    <div className={styles.featuredHeading}>Kiemelt ászanák <span>{ids.length} póz</span></div>
+  const [failedImages, setFailedImages] = useState<ReadonlySet<string>>(() => new Set());
+  if (!ids.length) return <p className={styles.note}>{layout === "detail" ? "Az ászanakészlet még nem ellenőrizhető." : "Az Authoring még nem jelölt ki kiemelt ászanákat."}</p>;
+  return <div className={`${styles.featured} ${layout === "detail" ? styles.featuredDetail : ""}`} aria-label={layout === "detail" ? `${ids.length} ászana` : `${ids.length} kiemelt ászana az Authoringból`}>
+    {layout === "strip" && <div className={styles.featuredHeading}>Kiemelt ászanák <span>{ids.length} póz</span></div>}
     {unavailable && <p className={styles.note} role="status">Az ászanaképek most nem ellenőrizhetők.</p>}
-    <div className={styles.poseList} role="list">
+    <div className={`${styles.poseList} ${layout === "detail" ? styles.poseGrid : ""}`} role="list">
       {ids.map(id => {
         const pose = Object.hasOwn(poses, id) ? poses[id] : undefined;
         const image = pose?.imageUrl;
         const safeImage = typeof image === "string" && image.startsWith("/") && !image.startsWith("//") ? image : null;
         return <div className={styles.poseTile} role="listitem" key={id} title={pose?.name || id}>
-          {safeImage ? <img src={safeImage} alt={pose?.name || id} loading="lazy" /> : <span aria-label={unavailable ? "Kép nem ellenőrizhető" : "Kép hiányzik"} className={styles.poseMissing}>—</span>}
+          {safeImage && !failedImages.has(safeImage) ? <img src={safeImage} alt={pose?.name || id} loading="lazy" onError={() => setFailedImages(previous => new Set([...previous, safeImage]))} /> : <span aria-label={unavailable ? "Kép nem ellenőrizhető" : "Kép hiányzik"} className={styles.poseMissing}>—</span>}
           <span className={styles.poseName}>{pose?.name || id}</span>
         </div>;
       })}
