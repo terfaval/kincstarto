@@ -33,5 +33,5 @@ export default async function YasuragiV2DemoPage() {
   }
   const ids = new Set([...report.requiredPoseIds, ...report.optionalPoseIds]);
   const poses = toClientPosePreviews(Object.fromEntries(Object.entries(all).filter(([id]) => ids.has(id))));
-  return <YasuragiV2Player key="yasuragi-ui-demo" script={script} poses={poses} mode="private-preview" layoutStudy />;
+  return <YasuragiV2Player key="yasuragi-ui-demo" script={script} poses={poses} mode="private-preview" />;
 }

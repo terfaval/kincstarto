@@ -2,12 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { ArrowRight, Flower2, Info as InfoIcon, Pause, Play, Sparkles, X } from "lucide-react";
 import type { PosePreview } from "../lib/practice-types";
 import type { V2Practice, V2Node, V2EquipmentTip } from "../lib/practice-v2-types";
 import {
   cancelV2Exit, createV2Session, reduceV2Session, viewV2Session,
   type V2Event, type V2Session,
 } from "../lib/practice-v2-runtime";
+import YasuragiEquipmentImage from "./YasuragiEquipmentImage";
+import { advanceBrowserClock } from "../lib/practice-v2-browser-clock";
 import styles from "../styles/YasuragiV2Player.module.css";
 
 const ADMIN_RETURN = "/admin/yasuragi/practices/v2";
@@ -23,19 +27,16 @@ type Props = {
   poses: Record<string, PosePreview>;
   /** This version is ADMIN-ONLY. A future public route requires frozen releases and a new gate. */
   mode: "private-preview";
-  /** Development-only comparison; real draft previews keep the original footer Kész control. */
-  layoutStudy?: boolean;
 };
 
 /** Player-shaped private browser rehearsal; no saved state, telemetry, or release reads. */
-export default function YasuragiV2Player({ script, poses, mode, layoutStudy = false }: Props) {
+export default function YasuragiV2Player({ script, poses, mode }: Props) {
   const router = useRouter();
   const [session, setSession] = useState<V2Session>(() => createV2Session(script));
   const [info, setInfo] = useState<Info | null>(null);
   const [equipment, setEquipment] = useState<V2EquipmentTip | null>(null);
   const [mini, setMini] = useState(false);
   const [exitDialog, setExitDialog] = useState(false);
-  const [finishPlacement, setFinishPlacement] = useState<"footer" | "center">("footer");
   const exitTriggerRef = useRef<HTMLButtonElement>(null);
   const stayButtonRef = useRef<HTMLButtonElement>(null);
   const exitDialogRef = useRef<HTMLElement>(null);
@@ -51,7 +52,11 @@ export default function YasuragiV2Player({ script, poses, mode, layoutStudy = fa
   const manuallyPaused = session.pauseReasons.includes("manual");
   const backgroundPaused = session.pauseReasons.includes("background");
   const infoPaused = session.pauseReasons.includes("pose_info");
-  const showCenterFinish = layoutStudy && finishPlacement === "center" && view.canFinish && !info && !exitDialog;
+  // Keep the footer action visible through pauses and the mandatory exit.
+  // Only the runtime authorizes Finish; fixed-duration nodes cannot be skipped.
+  const finishSlot = (view.phase === "active" || view.phase === "exit") && node !== null && node.type !== "choice" && node.timing.mode === "self_paced";
+  const canFinishNow = view.canFinish && !info && !exitDialog;
+  const isEnd = view.phase === "completed" || view.phase === "aborted";
   const visibleEquipment = node && node.type !== "choice" && view.phase === "active" ? (node.guidance.equipment ?? []) : [];
   const defaultChoice = node?.type === "choice" && view.phase === "decision"
     ? view.options.find(option => option.id === node.defaultOptionId) : null;
@@ -68,33 +73,22 @@ export default function YasuragiV2Player({ script, poses, mode, layoutStudy = fa
 
   // Completion is a separate, calm screen. Focus its heading, not an old/removed decision button.
   useEffect(() => {
-    if (session.phase === "completed" || session.phase === "aborted") endHeadingRef.current?.focus();
+    if (session.phase === "completed" || session.phase === "aborted") endHeadingRef.current?.focus({ preventScroll: true });
   }, [session.phase]);
 
-  // A hidden tab is a deliberate pause. Visible again never silently resumes or catches up.
-  useEffect(() => {
-    const visibility = () => {
-      // Prestart has no clock: do not strand an unstarted practice in a hidden-tab pause.
-      if (document.hidden && session.phase !== "prestart") send({ type: "pause", reason: "background" });
-    };
-    document.addEventListener("visibilitychange", visibility);
-    if (document.hidden) visibility();
-    return () => document.removeEventListener("visibilitychange", visibility);
-  }, [send, session.phase]);
-
+  // Ordinary tab switches do not pause a running session. A genuinely suspended
+  // browser must not replay missed instructions or skip an authored safe exit.
   useEffect(() => {
     if (!active || view.paused) return;
     let previous = performance.now();
     const interval = window.setInterval(() => {
-      if (document.hidden) { send({ type: "pause", reason: "background" }); return; }
       const now = performance.now();
       const delta = Math.round(now - previous);
       previous = now;
-      if (delta > 1200) { send({ type: "pause", reason: "background" }); return; }
-      if (delta > 0) send({ type: "tick", deltaMs: Math.min(delta, 1000) });
+      setSession(state => advanceBrowserClock(script, state, delta));
     }, 250);
     return () => window.clearInterval(interval);
-  }, [active, view.paused, send]);
+  }, [active, view.paused, script]);
 
   function openInfo(poseId: string, trigger: HTMLButtonElement) {
     if (!active || view.phase !== "active" || info) return;
@@ -129,7 +123,7 @@ export default function YasuragiV2Player({ script, poses, mode, layoutStudy = fa
     router.replace(ADMIN_RETURN);
   }
   function togglePause() {
-    if (info || exitDialog || document.hidden) return;
+    if (info || exitDialog) return;
     if (manuallyPaused || backgroundPaused) {
       setSession(previous => {
         let next = previous;
@@ -198,41 +192,49 @@ export default function YasuragiV2Player({ script, poses, mode, layoutStudy = fa
       disabled={exitDialog || (view.phase === "decision" && view.paused)}>
       {pose?.imageUrl ? <img src={pose.imageUrl} alt="" /> : <span className={styles.noImage}>Kép nem érhető el</span>}
       <span>{mini ? option.miniLabel : option.label}</span>
-      {selected && <span className={styles.srOnly}>Kiválasztva</span>}
+      {selected && <span className={styles.optionSelected}>✓ Kiválasztva</span>}
     </button>;
   };
 
-  return <main className={styles.page} data-player-version="v2" data-private-preview={mode === "private-preview"}>
+  return <main className={styles.page} data-player-version="v2" data-private-preview={mode === "private-preview"} data-player-phase={view.phase} data-background-paused={backgroundPaused}>
     <header className={styles.topBar} inert={exitDialog}>
-      <button type="button" ref={exitTriggerRef} className={styles.exitButton} onClick={requestExit} disabled={exitDialog || view.phase === "completed" || view.phase === "aborted"}>✕ <span>Kilépés</span></button>
+      {!isEnd && <button type="button" ref={exitTriggerRef} className={styles.exitButton} onClick={requestExit} disabled={exitDialog}><X size={18} aria-hidden="true"/> <span>Kilépés</span></button>}
       <span className={styles.rehearsal}>PRIVÁT LEJÁTSZÓPRÓBA · NEM PUBLIKÁLT</span>
     </header>
 
-    {view.phase === "completed" || view.phase === "aborted" ? <section className={styles.endScreen} aria-labelledby="yasuragi-end-title">
-      <span className={styles.enso} aria-hidden="true">◯</span>
+    {isEnd ? <section className={styles.endScreen} aria-labelledby="yasuragi-end-title">
+      <span className={styles.enso} aria-hidden="true" />
       <span className={styles.endEyebrow}>{view.phase === "completed" ? "A GYAKORLÁS LEZÁRULT" : "PRIVÁT PRÓBA"}</span>
       <h1 ref={endHeadingRef} id="yasuragi-end-title" tabIndex={-1}>{view.phase === "completed" ? "Megérkeztél." : "A próba véget ért."}</h1>
       <p>{view.phase === "completed" ? "A gyakorlás véget ért. Maradhatsz még egy pillanatra, mielőtt visszatérsz." : "A munkamenet véget ért, és nem tároltuk el."}</p>
-      <button type="button" className={styles.primaryButton} onClick={() => router.replace(ADMIN_RETURN)}>Vissza a Műhelybe</button>
-    </section> : view.phase === "prestart" ? <section className={styles.prestart} inert={exitDialog}>
+      <button type="button" className={styles.primaryButton} onClick={() => router.replace(ADMIN_RETURN)}>Vissza a Műhelybe <ArrowRight size={18} aria-hidden="true"/></button>
+      {view.phase === "completed" && <section className={styles.afterPractice} aria-labelledby="yasuragi-after-title">
+        <h2 id="yasuragi-after-title">Ha maradnál még egy kicsit…</h2>
+        <div className={styles.afterLinks}>
+          <Link href="/kaori" prefetch={false} className={styles.afterLink}><Flower2 size={26} aria-hidden="true"/><span><strong>Egy csésze Kaori</strong><small>Válassz egy teát a napodhoz.</small></span><ArrowRight size={16} aria-hidden="true"/></Link>
+          <Link href="/tamayura" prefetch={false} className={styles.afterLink}><Sparkles size={26} aria-hidden="true"/><span><strong>Csendesedés Tamayurával</strong><small>Folytasd egy rövid meditációval.</small></span><ArrowRight size={16} aria-hidden="true"/></Link>
+        </div>
+      </section>}
+    </section> : view.phase === "prestart" ? <section className={`${styles.prestart} ${script.entry.type === "prestart_choice" && view.options.length === 2 ? styles.flankedArrival : ""}`} inert={exitDialog}>
       <div className={styles.intro}>
-        <span className={styles.eyebrow}>YASURAGI · GYAKORLÁS</span>
+        <span className={styles.arrivalEmblem} aria-hidden="true" />
+        <span className={styles.eyebrow}>YASURAGI · MEGÉRKEZÉS</span>
         <h1>{script.title}</h1>
         <p>{script.catalogue.summaryShort}</p>
+        {script.entry.type === "prestart_choice" && <h2 id="yasuragi-arrival-question" className={styles.arrivalQuestion}>{mini ? script.entry.question.mini : script.entry.question.full}</h2>}
       </div>
-      {script.entry.type === "prestart_choice" && <section className={styles.prestartChoices}>
-        <h2>{mini ? script.entry.question.mini : script.entry.question.full}</h2>
-        <div className={styles.optionGrid}>{view.options.map(option => optionCard(option, view.entryOptionId === option.id,
+      {script.entry.type === "prestart_choice" && <section className={styles.prestartChoices} aria-labelledby="yasuragi-arrival-question">
+        <div className={styles.optionGrid} data-option-count={view.options.length}>{view.options.map(option => optionCard(option, view.entryOptionId === option.id,
           () => send({ type: "pick_entry", optionId: option.id })))}</div>
       </section>}
-      <button type="button" className={styles.primaryButton} disabled={!view.canStart || exitDialog} onClick={() => send({ type: "start" })}>Gyakorlás indítása</button>
-      <p className={styles.hint}>Az óra csak az indítás után kezdődik.</p>
+      <div className={styles.arrivalActions}><button type="button" className={styles.primaryButton} disabled={!view.canStart || exitDialog} onClick={() => send({ type: "start" })}>Gyakorlás indítása <ArrowRight size={18} aria-hidden="true"/></button>
+      <p className={styles.hint}>Az óra csak az indítás után kezdődik.</p></div>
     </section> : <>
-      <section className={`${styles.playerScene} ${isTransition ? styles.transition : ""} ${view.phase === "decision" ? styles.decisionScene : ""} ${showCenterFinish ? styles.sceneCenterFinish : ""}`} aria-label="V2 gyakorlás lejátszása" inert={exitDialog}>
+      <section className={`${styles.playerScene} ${isTransition ? styles.transition : ""} ${view.phase === "decision" ? styles.decisionScene : ""}`} aria-label="V2 gyakorlás lejátszása" inert={exitDialog}>
         <div className={styles.visualStage} aria-label="Gyakorlás képei">
           {view.phase === "decision" ? <div className={styles.decisionChoiceStage} aria-describedby="yasuragi-decision-question">
             <span className={styles.eyebrow}>LEHETSÉGES FOLYTATÁSOK</span>
-            <div className={styles.optionGrid}>{view.options.map(option => optionCard(option, false, () => send({ type: "choose_option", optionId: option.id })))}</div>
+            <div className={styles.optionGrid} data-option-count={view.options.length}>{view.options.map(option => optionCard(option, false, () => send({ type: "choose_option", optionId: option.id })))}</div>
           </div> :
             <div className={`${styles.imageStrip} ${view.visiblePoseIds.length >= 2 ? styles.multiPose : ""}`} data-pose-count={view.visiblePoseIds.length}>{view.visiblePoseIds.map((poseId, index) => {
               const pose = poses[poseId];
@@ -240,12 +242,13 @@ export default function YasuragiV2Player({ script, poses, mode, layoutStudy = fa
                 : node?.type === "sequence" ? [node.poseIds[index], ...(node.substitutions?.find(s => s.atIndex === index)?.poseIds ?? [])] : [];
               return <figure key={`${index}-${poseId}`} className={styles.poseFigure}>
                 <div className={styles.picture}>
+                  <div className={styles.poseTools}>
                   {node?.type === "sequence" && <span className={styles.poseOrder} aria-hidden="true">{index + 1}</span>}
+                  <button className={styles.poseInfo} type="button" aria-label={`${pose?.name ?? poseId}: póztudnivalók`} onClick={event => openInfo(poseId, event.currentTarget)} disabled={view.phase !== "active" || exitDialog}><InfoIcon size={20} aria-hidden="true"/></button></div>
                   {pose?.imageUrl ? <img src={pose.imageUrl} alt={pose.name} /> : <span className={styles.missing}>Kép nem érhető el: {poseId}</span>}
-                  <button className={styles.poseInfo} type="button" aria-label={`${pose?.name ?? poseId}: póztudnivalók`} onClick={event => openInfo(poseId, event.currentTarget)} disabled={view.phase !== "active" || exitDialog}>i</button>
-                  {index === 0 && visibleEquipment.length > 0 && !info && <button type="button" ref={equipmentTriggerRef} className={styles.equipmentButton} aria-controls="yasuragi-equipment-tip" aria-expanded={equipment !== null} aria-label="Eszköztipp" onClick={() => setEquipment(current => current ? null : visibleEquipment[0])}>E</button>}
+                  {index === 0 && visibleEquipment.length > 0 && !info && <button type="button" ref={equipmentTriggerRef} className={styles.equipmentButton} aria-controls="yasuragi-equipment-tip" aria-expanded={equipment !== null} aria-label="Eszköztipp" onClick={() => setEquipment(current => current ? null : visibleEquipment[0])}><YasuragiEquipmentImage label={visibleEquipment[0].catalogKey}/></button>}
                 </div>
-                <figcaption>{node?.type === "sequence" && <span className={styles.srOnly}>{index + 1}. kép: </span>}{pose?.name ?? poseId}</figcaption>
+                <figcaption className={styles.srOnly}>{node?.type === "sequence" && <span className={styles.srOnly}>{index + 1}. kép: </span>}{pose?.name ?? poseId}</figcaption>
                 {alternatives.length > 1 && view.phase === "active" && !info && <label className={styles.variationLabel}>
                   <span>Változat</span>
                   <select value={poseId} disabled={view.paused} onChange={e => send({ type: "select_pose", poseId: e.target.value, atIndex: index })}>
@@ -257,11 +260,13 @@ export default function YasuragiV2Player({ script, poses, mode, layoutStudy = fa
           {equipment && !info && view.phase === "active" && <aside id="yasuragi-equipment-tip" className={styles.equipmentPopover} role="note" aria-label="Eszközhasználati javaslat">
             <button type="button" aria-label="Eszköztipp bezárása" onClick={closeEquipment}>✕</button>
             <span className={styles.equipmentEyebrow}>ESZKÖZTIPP · NEM ÁLLÍTJA MEG AZ ÓRÁT</span>
-            <strong>{equipment.catalogKey}</strong><p>{equipment.tip}</p>
+            <div className={styles.tipBody}>
+              <div className={styles.tipArtwork}><YasuragiEquipmentImage label={equipment.catalogKey}/></div>
+              <div className={styles.tipCopy}><strong>{equipment.catalogKey}</strong><p>{equipment.tip}</p></div>
+            </div>
             {visibleEquipment.length > 1 && <div className={styles.tipChoices}>{visibleEquipment.map(item => <button type="button" key={item.catalogKey} onClick={() => setEquipment(item)} aria-pressed={equipment.catalogKey === item.catalogKey}>{item.catalogKey}</button>)}</div>}
           </aside>}
         </div>
-        {showCenterFinish && <button type="button" className={styles.centerFinishButton} onClick={() => send({ type: "finish" })} aria-label="Saját ritmusú egység kész, biztonságos átvezetés">Kész</button>}
         <section className={styles.textStage} aria-label="Gyakorlási útmutatás">
           {info && infoPaused ? <div className={styles.infoPanel}>
             <p className={styles.infoPauseNotice}>Pózinformáció · a gyakorlás ideje szünetel</p>
@@ -287,21 +292,19 @@ export default function YasuragiV2Player({ script, poses, mode, layoutStudy = fa
           </>}
         </section>
       </section>
-      <footer className={styles.footer}>
+      <footer className={styles.footer} inert={exitDialog}>
         <span className={styles.time} aria-label={`Eltelt gyakorlási idő ${formatTime(view.elapsedSec)}`}>{formatTime(view.elapsedSec)}</span>
         <div className={styles.footerControls}>
-          {view.canFinish && !info && !exitDialog && !showCenterFinish && <button type="button" className={styles.finishButton} onClick={() => send({ type: "finish" })} aria-label="Saját ritmusú egység kész, biztonságos átvezetés">Kész <span aria-hidden="true">→</span></button>}
           <label className={styles.miniControl}><input type="checkbox" checked={mini} onChange={e => setMini(e.target.checked)} /> Rövid útmutatás</label>
-          <button type="button" disabled={Boolean(info) || exitDialog || documentHiddenSafe()} onClick={togglePause}>{view.paused ? "Folytatás" : "Szünet"}</button>
+          <button type="button" disabled={Boolean(info) || exitDialog} onClick={togglePause}>{view.paused ? <Play size={16} aria-hidden="true"/> : <Pause size={16} aria-hidden="true"/>}{view.paused ? "Folytatás" : "Szünet"}</button>
         </div>
-        <span className={styles.phase}>{view.phase === "exit" ? "Átvezetés" : view.phase === "decision" ? "Választás" : "Gyakorlás"}</span>
-        {layoutStudy && <div className={styles.layoutStudy} role="group" aria-label="Fejlesztői Kész elrendezés összehasonlítás">
-          <span>UI-próba · Kész helye:</span>
-          <button type="button" aria-pressed={finishPlacement === "footer"} onClick={() => setFinishPlacement("footer")}>Alsó sáv</button>
-          <button type="button" aria-pressed={finishPlacement === "center"} onClick={() => setFinishPlacement("center")}>Középen</button>
-        </div>}
+        <div className={styles.footerRight}>
+          <span className={styles.phase}>{view.phase === "exit" ? "Átvezetés" : view.phase === "decision" ? "Választás" : "Gyakorlás"}</span>
+          {finishSlot && <button type="button" className={styles.finishButton} disabled={!canFinishNow} onClick={() => send({ type: "finish" })} aria-label="Tovább a saját ritmusú egységből, biztonságos átvezetés">Tovább <span aria-hidden="true">→</span></button>}
+        </div>
+
+      {backgroundPaused && !exitDialog && <p className={styles.backgroundNotice} role="status">A böngésző felfüggesztette az időzítést. A gyakorlás szünetel; a Folytatás gombbal indulhat tovább.</p>}
       </footer>
-      {backgroundPaused && !exitDialog && <p className={styles.backgroundNotice} role="status">A lap háttérbe került vagy megszakadt az időzítés. A gyakorlás szünetel; a Folytatás gombbal indulhat tovább.</p>}
     </>}
 
     {exitDialog && <div className={styles.backdrop} role="presentation"><section ref={exitDialogRef} role="dialog" aria-modal="true" aria-labelledby="yasuragi-exit-title" aria-describedby="yasuragi-exit-desc" className={styles.dialog}>
@@ -311,5 +314,3 @@ export default function YasuragiV2Player({ script, poses, mode, layoutStudy = fa
     </section></div>}
   </main>;
 }
-
-function documentHiddenSafe(): boolean { return typeof document !== "undefined" && document.hidden; }

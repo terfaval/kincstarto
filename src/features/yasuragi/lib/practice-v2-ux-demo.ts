@@ -41,7 +41,7 @@ export const YASURAGI_V2_UX_DEMO: V2Practice = {
       poseIds: ["pose_cat_pose", "pose_cow_pose"],
       timing: { mode: "self_paced", maxActiveSec: 70, typicalActiveSec: 40,
         exit: { durationSec: 12, text: { full: "Átvezetési szakasz. A lejátszó csak az idő letelte után lép tovább.", mini: "Átvezetés folyamatban." } } },
-      guidance: { t: { full: "Két kép egyszerre, a megadott sorrendben. Próbáld ki az információgombokat és a Kész vezérlőt; itt semmilyen személyes gyakorlási adat nem tárolódik.", mini: "Két kép, egy szöveg, Kész gomb." },
+      guidance: { t: { full: "Két kép egyszerre, a megadott sorrendben. Próbáld ki az információgombokat és a Tovább vezérlőt; itt semmilyen személyes gyakorlási adat nem tárolódik.", mini: "Két kép, egy szöveg, Tovább gomb." },
         cues: [ { id: "movement_cue", atLocalSec: 8, latestStartLocalSec: 20, minVisibleSec: 8, maxVisibleSec: 14,
           text: { full: "Időzített szövegpróba: figyeld meg, hogyan vált az útmutatás, miközben a képek változatlanul maradnak.", mini: "Időzített szövegpróba." } } ] },
       nextNodeId: "transition_sample",

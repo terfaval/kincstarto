@@ -16,16 +16,17 @@ test('UX01: common Yasuragi Műhely navigation across versions', async () => {
   assert.doesNotMatch(nav, /V1 projektek|Authoring Kit \(v1\)|href="\/admin\/yogis-choice"/);
 });
 
-test('UX01: Kész is an explicit bottom control, never layered over the figures', async () => {
+test('UX01 / UI-04c: Tovább has one stable right-footer slot', async () => {
   const player = await read('src/features/yasuragi/components/YasuragiV2Player.tsx');
   const css = await read('src/features/yasuragi/styles/YasuragiV2Player.module.css');
-  const footer = player.indexOf('<footer className={styles.footer}>');
+  const footer = player.indexOf('<footer className={styles.footer}');
   const finish = player.indexOf('className={styles.finishButton}');
   assert.ok(footer !== -1 && finish > footer);
-  assert.doesNotMatch(player, /styles\.finishLayer/);
-  assert.doesNotMatch(css, /\.finishLayer/);
-  assert.match(player, /type: "finish"/);
-  assert.match(css, /\.footerControls \.finishButton/);
+  assert.match(player, /finishSlot && <button type="button" className=\{styles\.finishButton\} disabled=\{!canFinishNow\}/);
+  assert.match(css, /\.footerRight \{[^}]*justify-content: flex-end/);
+  assert.doesNotMatch(player, /styles\.(?:finishLayer|centerFinishButton|sceneCenterFinish)/);
+  assert.doesNotMatch(css, /\.(?:finishLayer|centerFinishButton|sceneCenterFinish)/);
+  assert.equal((player.match(/type: "finish"/g) ?? []).length, 1);
 });
 
 test('UX01: 44-pixel touch targets and private player boundary', async () => {

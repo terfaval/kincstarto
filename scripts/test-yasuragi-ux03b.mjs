@@ -80,20 +80,20 @@ test('UX03b: guidance, info and equipment remain distinct without altering timin
   assert.match(css, /\.equipmentEyebrow \{/);
 });
 
-test('UX03b: neutral end screen and small-screen ordered pose layout preserve the UX03a layout study', async () => {
+test('UX03b: neutral end screen and small-screen ordered pose layout preserve the final shared layout', async () => {
   const player = await read('src/features/yasuragi/components/YasuragiV2Player.tsx');
   const css = await read('src/features/yasuragi/styles/YasuragiV2Player.module.css');
   const route = await read('src/app/admin/yasuragi/practices/v2/demo/page.tsx');
   const preview = await read('src/app/admin/yasuragi/practices/v2/preview/[draftId]/page.tsx');
   assert.match(player, /A gyakorlás véget ért\. Maradhatsz még egy pillanatra/);
   assert.match(player, /Vissza a Műhelybe/);
-  assert.match(player, /endHeadingRef\.current\?\.focus\(\)/);
+  assert.match(player, /endHeadingRef\.current\?\.focus\(\{ preventScroll: true \}\)/);
   assert.match(player, /node\?\.type === "sequence" && <span className=\{styles\.poseOrder\}/);
   assert.match(player, /view\.visiblePoseIds\.length >= 2 \? styles\.multiPose/);
   assert.match(css, /\.multiPose \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(css, /@media \(max-width: 420px\)/);
   assert.match(css, /orientation: landscape/);
-  assert.match(player, /showCenterFinish = layoutStudy && finishPlacement === "center"/);
-  assert.match(route, /layoutStudy/);
+  assert.match(player, /const finishSlot = /);
+  assert.doesNotMatch(route, /layoutStudy/);
   assert.doesNotMatch(preview, /layoutStudy/);
 });

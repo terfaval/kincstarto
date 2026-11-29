@@ -3,27 +3,25 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('UX03: the comparison controls exist only on the admin development demo', async () => {
+test('UX03 / UI-04c: demo and saved drafts share the final layout, with original private gates', async () => {
   const demo = await read('src/app/admin/yasuragi/practices/v2/demo/page.tsx');
   const draft = await read('src/app/admin/yasuragi/practices/v2/preview/[draftId]/page.tsx');
   const player = await read('src/features/yasuragi/components/YasuragiV2Player.tsx');
   assert.match(demo, /await isAdminRequest\(\)/);
   assert.match(demo, /process\.env\.NODE_ENV === "production"\) notFound\(\)/);
-  assert.match(demo, /mode="private-preview" layoutStudy/);
-  assert.doesNotMatch(draft, /layoutStudy/);
-  assert.match(player, /layoutStudy = false/);
-  assert.match(player, /showCenterFinish = layoutStudy && finishPlacement === "center"/);
-  assert.match(player, /aria-pressed=\{finishPlacement === "center"\}/);
+  assert.match(demo, /mode="private-preview"/);
+  assert.match(draft, /await isAdminRequest\(\)/);
+  assert.match(draft, /mode="private-preview"/);
+  for (const source of [demo,draft,player]) assert.doesNotMatch(source, /layoutStudy|finishPlacement/);
 });
 
-test('UX03: both placements use one finish event, with a reserved central layout track', async () => {
+test('UX03 / UI-04c: one finish event, no centre track, accessible disabled state', async () => {
   const player = await read('src/features/yasuragi/components/YasuragiV2Player.tsx');
   const css = await read('src/features/yasuragi/styles/YasuragiV2Player.module.css');
-  assert.match(player, /showCenterFinish && <button type="button" className=\{styles\.centerFinishButton\} onClick=\{\(\) => send\(\{ type: "finish" \}\)\}/);
-  assert.match(player, /!showCenterFinish && <button type="button" className=\{styles\.finishButton\} onClick=\{\(\) => send\(\{ type: "finish" \}\)\}/);
-  assert.match(css, /\.sceneCenterFinish:not\(\.transition\) \{ grid-template-columns:/);
-  assert.match(css, /\.centerFinishButton \{ grid-column: 2; grid-row: 1;/);
-  assert.match(css, /\.transition\.sceneCenterFinish/);
+  assert.match(player, /finishSlot && <button type="button" className=\{styles\.finishButton\} disabled=\{!canFinishNow\} onClick=\{\(\) => send\(\{ type: "finish" \}\)\}/);
+  assert.equal((player.match(/type: "finish"/g) ?? []).length, 1);
+  assert.doesNotMatch(css, /\.sceneCenterFinish|\.centerFinishButton/);
+  assert.match(css, /\.footer \.finishButton:disabled/);
 });
 
 test('UX03: exit confirmation is keyboard-modal and returns focus without resuming saved state', async () => {
