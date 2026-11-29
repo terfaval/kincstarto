@@ -1,0 +1,1882 @@
+{
+  "format": "yasuragi.practice.v1",
+  "version": "1.0-p02-sample",
+  "status": "draft",
+  "practiceId": "foldon_dolgozas",
+  "locale": "hu-HU",
+  "durationSec": 3600,
+  "startNodeId": "P0",
+  "endNodeId": "END",
+  "sourceMaterials": [
+    "foldon_dolgozas_kiserojoga_TME_v3.md",
+    "kiserojoga_P3_D2_minta_v7.json",
+    "kiserojoga_script_motor_v7.md",
+    "kiserojoga_lejatszo_elfogadott_koncepcio_v6.md",
+    "poses (1).json",
+    "kincstarto-main.zip:src/lib/yogiPropCatalog.ts"
+  ],
+  "rules": {
+    "oneSharedSessionClock": true,
+    "pauseStopsAllWindowsIncludingDecisions": true,
+    "noCatchUpCueQueue": true,
+    "miniOneTextSlot": true,
+    "fullTAndMCanCoexist": true,
+    "miniPriority": [
+      "edited_essential_safety",
+      "decision",
+      "pose_t_intro",
+      "eligible_m",
+      "explicit_t_return_or_quiet"
+    ],
+    "cueWindowTimesAreProposals": true,
+    "miniTIntroSecProposal": 8,
+    "decisionsCommitAtEndOfWindow": true,
+    "poseSwitchDoesNotRestartSegment": true,
+    "poseSwitchDoesNotConfirmPosePerformed": true,
+    "returnFromBackgroundUsesActiveSessionClock": true,
+    "currentLibraryD2BFallback": "auto_default_without_split_selector",
+    "recommendedCueDecisionBoundary": "a cue may start only if it can finish its minimum visible time before node end",
+    "note": "A szerkesztett csend alatt a mini szöveghely üres marad; M nincs visszajátszási sorban."
+  },
+  "proposedLibraryPoseIds": [
+    {
+      "poseId": "pose_supported_floor_sit",
+      "nameHu": "Megtámasztott földön ülés",
+      "status": "missing",
+      "requires": "definíció + illusztráció + szakmai kontroll"
+    },
+    {
+      "poseId": "pose_asymmetric_floor_sit",
+      "nameHu": "Váltott lábú ülés",
+      "status": "missing",
+      "requires": "definíció + illusztráció + szakmai kontroll"
+    },
+    {
+      "poseId": "pose_supported_side_sit",
+      "nameHu": "Oldalra rendezett megtámasztott ülés",
+      "status": "missing",
+      "requires": "definíció + illusztráció + szakmai kontroll; P4B-S ág blokkolva"
+    }
+  ],
+  "proposedEquipmentKeys": [
+    {
+      "key": "stabil háttámla",
+      "status": "missing_in_older_catalog"
+    },
+    {
+      "key": "laptopállvány",
+      "status": "missing_in_older_catalog"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "P0",
+      "type": "segment",
+      "name": "00:00–05:00 — Megérkezés",
+      "startGlobalSec": 0,
+      "durationSec": 300,
+      "role": "work_position",
+      "defaultPoseId": "pose_easy_pose",
+      "posePool": [
+        "pose_easy_pose",
+        "pose_staff_pose"
+      ],
+      "pendingPosePool": [
+        "pose_supported_floor_sit"
+      ],
+      "poseVariants": {
+        "pose_easy_pose": {
+          "poseId": "pose_easy_pose",
+          "role": "work_position",
+          "requiresLaptopSetAside": false,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "Találj egy ülést, amelyben otthonosan tudsz megérkezni a munkádhoz. A párnák és a támaszok ugyanúgy részei a gyakorlásnak, mint a mozdulat.",
+            "mini": "Találj egy kényelmes keresztülést és biztos támaszt.",
+            "origin": "v3 főszöveg változatlanul; mini új v8 szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "párna",
+              "tip": "A medencéd alá teheted a kényelmesebb ülésért."
+            },
+            {
+              "catalogKey": "takaró",
+              "tip": "Összehajtva az ülés vagy a térd alá kerülhet."
+            }
+          ],
+          "libraryStatus": "present_unvalidated"
+        },
+        "pose_staff_pose": {
+          "poseId": "pose_staff_pose",
+          "role": "work_position",
+          "requiresLaptopSetAside": false,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "Nyújtsd előre a lábaidat kényelmesen, és támaszd meg a medencédet, ha jólesik. A munkához nem kell a klasszikus botpózt kitartanod.",
+            "mini": "Nyújtsd előre a lábaidat kényelmesen; a térd hajolhat.",
+            "origin": "v3 főszöveg; pózhoz igazított szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "párna",
+              "tip": "A medencéd alá teheted a kényelmesebb ülésért."
+            },
+            {
+              "catalogKey": "takaró",
+              "tip": "Összehajtva az ülés vagy a térd alá kerülhet."
+            }
+          ],
+          "libraryStatus": "present_unvalidated"
+        }
+      },
+      "cues": [
+        {
+          "id": "P0_M_01",
+          "kind": "setup",
+          "atLocalSec": 0,
+          "latestStartLocalSec": 25,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Helyezkedj el kényelmesen. Ha a medencéd alá teszel egy párnát, hagyj időt, hogy a lábaid is megtalálják a helyüket.",
+          "mini": "Helyezkedj el kényelmesen. A párna segíthet megtalálni az ülésed.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P0_M_02",
+          "kind": "movement",
+          "atLocalSec": 75,
+          "latestStartLocalSec": 100,
+          "minVisibleSec": 15,
+          "maxVisibleSec": 20,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Billentsd a medencéd egészen finoman előre, majd hátra. Két-három lassú mozdulat után pihenj meg ott, ahol könnyű ülni.",
+          "mini": "Billentsd finoman a medencéd előre és hátra, majd pihenj meg.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P0_M_03",
+          "kind": "refinement",
+          "atLocalSec": 195,
+          "latestStartLocalSec": 220,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Húzd magadhoz annyira a laptopot, hogy a válladnak ne kelljen előrenyúlnia. Lazíts egy pillanatra az ujjaidon, majd folytasd a munkát.",
+          "mini": "Húzd kicsit közelebb a laptopot, hogy a vállad könnyebb legyen.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        }
+      ],
+      "equipmentCatalogStatus": "older_repo_keys_verified",
+      "pendingEquipmentKeys": [
+        "stabil háttámla"
+      ],
+      "miniRules": {
+        "onSegmentEnter": {
+          "show": "current_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "onPoseChange": {
+          "show": "new_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "quiet": "empty_unless_explicit_t_return",
+        "fallbackT": "only_if_explicitly_scheduled"
+      },
+      "poolPolicy": {
+        "oneVisibleAtATime": true,
+        "poseChoiceDoesNotResetClock": true,
+        "poseChoiceDoesNotAssertPerformance": true
+      },
+      "nextNodeId": "P1",
+      "origin": "v3 szakasz, időpontok és teljes M-szövegek; v8 cue-id, mini, megjelenítési ablakok",
+      "quietWindows": [
+        {
+          "fromLocalSec": 30,
+          "toLocalSec": 75
+        },
+        {
+          "fromLocalSec": 100,
+          "toLocalSec": 195
+        },
+        {
+          "fromLocalSec": 225,
+          "toLocalSec": 300
+        }
+      ],
+      "availability": "draft_available_with_existing_pose_pool"
+    },
+    {
+      "id": "P1",
+      "type": "segment",
+      "name": "05:00–17:00 — Keresztülés, szabad helyezkedéssel",
+      "startGlobalSec": 300,
+      "durationSec": 720,
+      "role": "work_position",
+      "defaultPoseId": "pose_easy_pose",
+      "posePool": [
+        "pose_easy_pose"
+      ],
+      "pendingPosePool": [],
+      "poseVariants": {
+        "pose_easy_pose": {
+          "poseId": "pose_easy_pose",
+          "role": "work_position",
+          "requiresLaptopSetAside": false,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "Maradj a keresztülés könnyed formájában. Nem kell mozdulatlanná válnod: a lábaid, a párnák és a hátad támaszai bármikor változhatnak.",
+            "mini": "A keresztülés szabadon változhat, nem kell kitartanod.",
+            "origin": "v3 főszöveg változatlanul; mini új v8 szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "párna",
+              "tip": "A medence megemelésével enyhítheti a keresztülés terhelését."
+            },
+            {
+              "catalogKey": "takaró",
+              "tip": "A térd vagy a medence alátámasztásához használhatod."
+            }
+          ],
+          "libraryStatus": "present_unvalidated"
+        }
+      },
+      "cues": [
+        {
+          "id": "P1_M_01",
+          "kind": "setup",
+          "atLocalSec": 0,
+          "latestStartLocalSec": 25,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Keresztezd lazán a lábaidat. Ha magasabban kényelmesebb, emeld meg a medencédet; aztán engedd megpihenni a vállad.",
+          "mini": "Keresztezd lazán a lábaidat. Ha jobb, ülj kissé magasabbra.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P1_M_02",
+          "kind": "movement",
+          "atLocalSec": 170,
+          "latestStartLocalSec": 195,
+          "minVisibleSec": 15,
+          "maxVisibleSec": 20,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Egy természetes gépelési szünetben tedd le a kezed. Körözz lassan a válladdal előre, majd hátra, aztán térj vissza a billentyűzethez.",
+          "mini": "Egy gépelési szünetben körözz lassan a válladdal.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P1_M_03",
+          "kind": "refinement",
+          "atLocalSec": 390,
+          "latestStartLocalSec": 415,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Cseréld meg, melyik lábad van elöl, ha jólesik. Ha valamelyik térd húzódik, inkább nyújtsd előre azt a lábat.",
+          "mini": "Ha jólesik, cseréld meg a lábaidat, vagy nyújtsd előre az egyiket.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P1_M_04",
+          "kind": "refinement",
+          "atLocalSec": 590,
+          "latestStartLocalSec": 615,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Engedd puhán mozogni a mellkasodat a légzéssel. Ha előre kell görnyedned a képernyőért, inkább a laptop helyzetén igazíts.",
+          "mini": "Engedd puhán mozogni a mellkasod. A laptop helyzetén is igazíthatsz.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P1_M_05",
+          "kind": "transition",
+          "atLocalSec": 685,
+          "latestStartLocalSec": 708,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Hamarosan két irány közül választhatsz: maradhatsz ülve, vagy felállhatsz egy kis átmozgatásra.",
+          "mini": "Hamarosan választhatsz: ülve maradsz, vagy felállsz átmozgatni.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        }
+      ],
+      "equipmentCatalogStatus": "older_repo_keys_verified",
+      "pendingEquipmentKeys": [],
+      "miniRules": {
+        "onSegmentEnter": {
+          "show": "current_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "onPoseChange": {
+          "show": "new_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "quiet": "empty_unless_explicit_t_return",
+        "fallbackT": "only_if_explicitly_scheduled"
+      },
+      "poolPolicy": {
+        "oneVisibleAtATime": true,
+        "poseChoiceDoesNotResetClock": true,
+        "poseChoiceDoesNotAssertPerformance": true
+      },
+      "nextNodeId": "D1",
+      "origin": "v3 szakasz, időpontok és teljes M-szövegek; v8 cue-id, mini, megjelenítési ablakok",
+      "availability": "draft_available_with_existing_pose_pool"
+    },
+    {
+      "id": "D1",
+      "type": "decision",
+      "name": "17:00–17:30 — Első elágazás",
+      "startGlobalSec": 1020,
+      "durationSec": 30,
+      "defaultOptionId": "stay_seated",
+      "questionMini": "Hogyan szeretnéd most folytatni?",
+      "fullIntro": "Maradhatsz a földön egy nyújtottabb üléshez, vagy felállhatsz néhány könnyű mozdulatra. Ha nem választasz, ülve folytatjuk.",
+      "showPreviousPoseInFullView": true,
+      "miniDisplay": "split_two_pose_images_no_equipment_no_regular_cue",
+      "choicePolicy": {
+        "selectionEditableUntilEnd": true,
+        "commitAtBoundary": true,
+        "noResponseUsesDefault": true,
+        "pauseStopsDecisionClock": true
+      },
+      "options": [
+        {
+          "id": "stay_seated",
+          "label": "Maradok ülve",
+          "miniLabel": "Maradok ülve",
+          "imagePoseId": "pose_staff_pose",
+          "nextNodeId": "P2A",
+          "default": true
+        },
+        {
+          "id": "stand_move",
+          "label": "Felállok átmozgatni",
+          "miniLabel": "Átmozgatom magam",
+          "imagePoseId": "pose_mountain_pose",
+          "nextNodeId": "P2B1",
+          "default": false
+        }
+      ],
+      "origin": "v3 route labels, durations, defaults; v7 decision contract"
+    },
+    {
+      "id": "P2A",
+      "type": "segment",
+      "name": "17:30–29:30 — Nyújtottabb lábú ülés (alapág)",
+      "startGlobalSec": 1050,
+      "durationSec": 720,
+      "role": "work_position",
+      "defaultPoseId": "pose_staff_pose",
+      "posePool": [
+        "pose_staff_pose"
+      ],
+      "pendingPosePool": [],
+      "poseVariants": {
+        "pose_staff_pose": {
+          "poseId": "pose_staff_pose",
+          "role": "work_position",
+          "requiresLaptopSetAside": false,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "Nyújtsd előre a lábaidat, de ne keresd a teljesen kifeszített formát. A térd lazán hajolhat, a hát pedig kapjon olyan támaszt, amely mellett könnyű dolgozni.",
+            "mini": "Nyújtsd előre a lábad, és engedd puhán hajolni a térdet.",
+            "origin": "v3 főszöveg változatlanul; mini új v8 szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "takaró",
+              "tip": "A térdhajlat vagy a medence alá hajtogathatod."
+            },
+            {
+              "catalogKey": "párna",
+              "tip": "Segíthet a térdek vagy a hát kényelmes megtámasztásában."
+            }
+          ],
+          "libraryStatus": "present_unvalidated"
+        }
+      },
+      "cues": [
+        {
+          "id": "P2A_M_01",
+          "kind": "setup",
+          "atLocalSec": 0,
+          "latestStartLocalSec": 25,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Csúsztasd előre a lábaidat, és hagyd egy kicsit behajlítva a térded, ha így könnyebb. A lábfejed most nyugodtan pihenhet.",
+          "mini": "Nyújtsd előre a lábaidat. A térded maradhat kissé hajlítva.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P2A_M_02",
+          "kind": "refinement",
+          "atLocalSec": 200,
+          "latestStartLocalSec": 225,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Ha van stabil támlád, dőlj neki finoman. Úgy rendezd a gépet, hogy közben a könyököd és a vállad se kényszerüljön előrenyúlni.",
+          "mini": "Ha van kényelmes támlád, támaszkodj meg rajta finoman.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P2A_M_03",
+          "kind": "movement",
+          "atLocalSec": 435,
+          "latestStartLocalSec": 460,
+          "minVisibleSec": 15,
+          "maxVisibleSec": 20,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Hajlítsd be az egyik térdedet, a másik lábad maradhat hosszabb. Később cserélhetsz oldalt, különösebb nyújtás nélkül.",
+          "mini": "Hajlítsd be az egyik térded, majd később cserélhetsz oldalt.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P2A_M_04",
+          "kind": "release",
+          "atLocalSec": 635,
+          "latestStartLocalSec": 660,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Engedd el a lábaid előző formáját. Ha jobb másként ülni, nyugodtan helyezkedj át; innen közös, szabadabb ülés következik.",
+          "mini": "Szabadon változtathatsz az üléseden. Nemsokára közös szakasz jön.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        }
+      ],
+      "equipmentCatalogStatus": "older_repo_keys_verified",
+      "pendingEquipmentKeys": [
+        "stabil háttámla"
+      ],
+      "miniRules": {
+        "onSegmentEnter": {
+          "show": "current_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "onPoseChange": {
+          "show": "new_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "quiet": "empty_unless_explicit_t_return",
+        "fallbackT": "only_if_explicitly_scheduled"
+      },
+      "poolPolicy": {
+        "oneVisibleAtATime": true,
+        "poseChoiceDoesNotResetClock": true,
+        "poseChoiceDoesNotAssertPerformance": true
+      },
+      "nextNodeId": "P3",
+      "origin": "v3 szakasz, időpontok és teljes M-szövegek; v8 cue-id, mini, megjelenítési ablakok",
+      "availability": "draft_available_with_existing_pose_pool"
+    },
+    {
+      "id": "P2B1",
+      "type": "segment",
+      "name": "17:30–24:30 — Felállás és átmozgatás (alternatív ág, 1. rész)",
+      "startGlobalSec": 1050,
+      "durationSec": 420,
+      "role": "movement_option",
+      "defaultPoseId": "pose_mountain_pose",
+      "posePool": [
+        "pose_mountain_pose"
+      ],
+      "pendingPosePool": [],
+      "poseVariants": {
+        "pose_mountain_pose": {
+          "poseId": "pose_mountain_pose",
+          "role": "movement_option",
+          "requiresLaptopSetAside": false,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "Állj meg egy pillanatra a talpaidon. A mozdulatok lehetnek egészen kicsik; ez a szakasz azért van, hogy a munkából kilépve újra szabadabbá válhasson a mozgás.",
+            "mini": "Állj meg két talpon, és engedd, hogy a mozdulatok kicsik maradjanak.",
+            "origin": "v3 főszöveg változatlanul; mini új v8 szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "fal",
+              "tip": "Megfogható, stabil támasz lehet az álló mozgásokhoz."
+            },
+            {
+              "catalogKey": "szék",
+              "tip": "Csak stabil, nem elguruló széket válassz, ha szükséges a támasz."
+            }
+          ],
+          "libraryStatus": "present_unvalidated"
+        }
+      },
+      "cues": [
+        {
+          "id": "P2B1_M_01",
+          "kind": "setup",
+          "atLocalSec": 0,
+          "latestStartLocalSec": 25,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Előbb tedd biztos helyre a laptopot. Emelkedj fel kényelmesen, majd állj meg két talpon, puha térdekkel.",
+          "mini": "Előbb tedd biztos helyre a laptopot, aztán állj fel kényelmesen.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P2B1_M_02",
+          "kind": "movement",
+          "atLocalSec": 90,
+          "latestStartLocalSec": 115,
+          "minVisibleSec": 15,
+          "maxVisibleSec": 20,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Vidd át lassan a súlyod egyik talpadra, aztán a másikra. Hagyd, hogy a karod szabadon kövesse a mozdulatot.",
+          "mini": "Vidd át lassan a súlyodat egyik talpadról a másikra.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P2B1_M_03",
+          "kind": "movement",
+          "atLocalSec": 200,
+          "latestStartLocalSec": 225,
+          "minVisibleSec": 15,
+          "maxVisibleSec": 20,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Támaszd a kezed a combodra, és finoman mozdítsd a hátad előre, majd kerekíts rajta egy keveset. Ha ez nem esik jól, maradj a vállkörzésnél.",
+          "mini": "A combodra támaszkodva mozdítsd át finoman a hátad.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P2B1_M_04",
+          "kind": "release",
+          "atLocalSec": 340,
+          "latestStartLocalSec": 365,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Lassíts el, engedd le a karodat. Néhány természetes lélegzet után készülhetsz visszaülni.",
+          "mini": "Lassíts el, engedd le a karod, és készülj visszaülni.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        }
+      ],
+      "equipmentCatalogStatus": "older_repo_keys_verified",
+      "pendingEquipmentKeys": [],
+      "miniRules": {
+        "onSegmentEnter": {
+          "show": "current_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "onPoseChange": {
+          "show": "new_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "quiet": "empty_unless_explicit_t_return",
+        "fallbackT": "only_if_explicitly_scheduled"
+      },
+      "poolPolicy": {
+        "oneVisibleAtATime": true,
+        "poseChoiceDoesNotResetClock": true,
+        "poseChoiceDoesNotAssertPerformance": true
+      },
+      "nextNodeId": "P2B2",
+      "origin": "v3 szakasz, időpontok és teljes M-szövegek; v8 cue-id, mini, megjelenítési ablakok",
+      "editorialOptionalPoseNote": "A v3 pose_cat_cow négykézlábas változata opcionális javaslat. Az álló, combon megtámaszkodó gerincmozgást nem nevezzük macska–tehén póznak. A pose_cat_cow csak külön, pózspecifikus M és T jóváhagyásával kerülhet aktív poolba.",
+      "availability": "draft_available_with_existing_pose_pool"
+    },
+    {
+      "id": "P2B2",
+      "type": "segment",
+      "name": "24:30–29:30 — Visszaérkezés a földre (alternatív ág, 2. rész)",
+      "startGlobalSec": 1470,
+      "durationSec": 300,
+      "role": "work_position",
+      "defaultPoseId": "pose_easy_pose",
+      "posePool": [
+        "pose_easy_pose",
+        "pose_staff_pose"
+      ],
+      "pendingPosePool": [
+        "pose_supported_floor_sit"
+      ],
+      "poseVariants": {
+        "pose_easy_pose": {
+          "poseId": "pose_easy_pose",
+          "role": "work_position",
+          "requiresLaptopSetAside": false,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "Újra megérkezhetsz egy kényelmes ülésbe. Nem kell ugyanott folytatnod, ahol felállás előtt tartottál.",
+            "mini": "Ülj vissza kényelmesen; nem kell ugyanoda érkezned.",
+            "origin": "v3 főszöveg változatlanul; mini új v8 szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "párna",
+              "tip": "Megemelheted vele a medencédet visszaüléskor."
+            },
+            {
+              "catalogKey": "takaró",
+              "tip": "Puha alátámasztást adhat a térdeknek."
+            }
+          ],
+          "libraryStatus": "present_unvalidated"
+        },
+        "pose_staff_pose": {
+          "poseId": "pose_staff_pose",
+          "role": "work_position",
+          "requiresLaptopSetAside": false,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "Visszaérkezhetsz nyújtottabb lábú ülésbe is. A térdek hajolhatnak, a hát és a medence pedig kaphat kényelmes támaszt.",
+            "mini": "Rendezd el előre a lábaidat, és találj kényelmes támaszt.",
+            "origin": "v3 főszöveg; pózhoz igazított szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "párna",
+              "tip": "Megemelheted vele a medencédet visszaüléskor."
+            },
+            {
+              "catalogKey": "takaró",
+              "tip": "Puha alátámasztást adhat a térdeknek."
+            }
+          ],
+          "libraryStatus": "present_unvalidated"
+        }
+      },
+      "cues": [
+        {
+          "id": "P2B2_M_01",
+          "kind": "setup",
+          "atLocalSec": 0,
+          "latestStartLocalSec": 25,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Ülj le a saját tempódban. Ha kell, emeld meg a medencéd vagy támaszd meg a hátad; választhatsz más lábhelyzetet is.",
+          "mini": "Ülj le a saját tempódban, és rendezd el újra a támaszaidat.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P2B2_M_02",
+          "kind": "refinement",
+          "atLocalSec": 125,
+          "latestStartLocalSec": 150,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Rendezd újra magadhoz a laptopot. Engedd a válladat pihenni, mielőtt a kezed visszatér a billentyűzethez.",
+          "mini": "Húzd kényelmesen magadhoz a laptopot. Pihenjen a vállad.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P2B2_M_03",
+          "kind": "release",
+          "atLocalSec": 250,
+          "latestStartLocalSec": 275,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Maradj az új, kényelmes támaszaidnál. Nemsokára ugyanarra a szabad ülőszakaszra kapcsolódunk, mint az ülve maradó út.",
+          "mini": "Maradj az új támaszaidnál. Nemsokára közös szabad ülés jön.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        }
+      ],
+      "equipmentCatalogStatus": "older_repo_keys_verified",
+      "pendingEquipmentKeys": [
+        "stabil háttámla"
+      ],
+      "miniRules": {
+        "onSegmentEnter": {
+          "show": "current_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "onPoseChange": {
+          "show": "new_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "quiet": "empty_unless_explicit_t_return",
+        "fallbackT": "only_if_explicitly_scheduled"
+      },
+      "poolPolicy": {
+        "oneVisibleAtATime": true,
+        "poseChoiceDoesNotResetClock": true,
+        "poseChoiceDoesNotAssertPerformance": true
+      },
+      "nextNodeId": "P3",
+      "origin": "v3 szakasz, időpontok és teljes M-szövegek; v8 cue-id, mini, megjelenítési ablakok",
+      "availability": "draft_available_with_existing_pose_pool"
+    },
+    {
+      "id": "P3",
+      "type": "segment",
+      "name": "29:30–35:30 — Szabad ülés (közös szakasz)",
+      "startGlobalSec": 1770,
+      "durationSec": 360,
+      "role": "work_position",
+      "defaultPoseId": "pose_easy_pose",
+      "posePool": [
+        "pose_easy_pose",
+        "pose_staff_pose"
+      ],
+      "pendingPosePool": [
+        "pose_supported_floor_sit",
+        "pose_asymmetric_floor_sit"
+      ],
+      "poseVariants": {
+        "pose_easy_pose": {
+          "poseId": "pose_easy_pose",
+          "role": "work_position",
+          "requiresLaptopSetAside": false,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "Maradj egy kényelmes keresztülésben, vagy rendezd át szabadon a lábaidat. A támaszok és a lábak helyzete bármikor változhat.",
+            "mini": "Keress kényelmes keresztülést. A támaszokon bármikor változtathatsz.",
+            "origin": "v3 főszöveg; pózhoz igazított szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "párna",
+              "tip": "A medence alá helyezve segíthet kényelmesebben ülni."
+            },
+            {
+              "catalogKey": "takaró",
+              "tip": "Összehajtva a medence vagy a térd alá kerülhet."
+            }
+          ],
+          "libraryStatus": "present_unvalidated"
+        },
+        "pose_staff_pose": {
+          "poseId": "pose_staff_pose",
+          "role": "work_position",
+          "requiresLaptopSetAside": false,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "Nyújtsd előre kényelmesen a lábaidat. A térdeidet behajlíthatod, és a hátad is kaphat támaszt; nem kell a klasszikus botpózt kitartanod.",
+            "mini": "Nyújtsd előre a lábaidat; a térdeid puhán hajolhatnak.",
+            "origin": "v3 főszöveg; pózhoz igazított szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "párna",
+              "tip": "Tedd a térdhajlatok alá, ha így kényelmesebb."
+            },
+            {
+              "catalogKey": "takaró",
+              "tip": "Összehajtva az ülésed alá kerülhet."
+            }
+          ],
+          "libraryStatus": "present_unvalidated"
+        }
+      },
+      "cues": [
+        {
+          "id": "P3_M_SETUP",
+          "kind": "setup",
+          "atLocalSec": 0,
+          "latestStartLocalSec": 35,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Keress kényelmes ülést. Most a lábaid lehetnek keresztben, nyújtva vagy különböző helyzetben; nem kell egyik formához ragaszkodnod.",
+          "mini": "Rendezd el kényelmesen a lábaidat. Nem kell egyetlen ülésformához ragaszkodnod.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          },
+          "poseTextVariants": {
+            "pose_easy_pose": {
+              "full": "Engedd, hogy a térded kényelmesen megpihenjen. Ha magasabb ülés segít, nyugodtan igazíts a párnán.",
+              "mini": "Ha jólesik, emeld kissé magasabbra az ülésed. A térd megpihenhet."
+            },
+            "pose_staff_pose": {
+              "full": "A térded maradhat puhán behajlítva; most nem kell aktívan visszafeszítened a lábfejedet.",
+              "mini": "A térded maradhat puhán hajlítva. A lábfejed lazán pihenhet."
+            }
+          }
+        },
+        {
+          "id": "P3_M_MOVEMENT",
+          "kind": "movement",
+          "atLocalSec": 145,
+          "latestStartLocalSec": 170,
+          "minVisibleSec": 15,
+          "maxVisibleSec": 20,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Egy rövid szünetben fordítsd a mellkasodat finoman jobbra, majd balra. A nyakad maradhat puha, és a mozdulat után visszatérhetsz a munkádhoz.",
+          "mini": "Egy rövid szünetben fordítsd finoman a mellkasod jobbra, majd balra.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P3_M_TRANSITION",
+          "kind": "transition",
+          "atLocalSec": 310,
+          "latestStartLocalSec": 335,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Hamarosan fókuszt választhatsz: a hátad és a vállad kapjon több mozgást, vagy inkább a csípőd és a lábaid.",
+          "mini": "Hamarosan választhatsz: hát–váll vagy csípő–láb fókusz következzen?",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        }
+      ],
+      "equipmentCatalogStatus": "older_repo_keys_verified",
+      "pendingEquipmentKeys": [
+        "stabil háttámla"
+      ],
+      "miniRules": {
+        "onSegmentEnter": {
+          "show": "current_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "onPoseChange": {
+          "show": "new_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "quiet": "empty_unless_explicit_t_return",
+        "fallbackT": "only_if_explicitly_scheduled"
+      },
+      "poolPolicy": {
+        "oneVisibleAtATime": true,
+        "poseChoiceDoesNotResetClock": true,
+        "poseChoiceDoesNotAssertPerformance": true
+      },
+      "nextNodeId": "D2",
+      "origin": "v3 szakasz, időpontok és teljes M-szövegek; v8 cue-id, mini, megjelenítési ablakok",
+      "quietWindows": [
+        {
+          "fromLocalSec": 54,
+          "toLocalSec": 145
+        },
+        {
+          "fromLocalSec": 190,
+          "toLocalSec": 310
+        },
+        {
+          "fromLocalSec": 354,
+          "toLocalSec": 360
+        }
+      ],
+      "editorialNote": "A v3 három pózfüggő M-mondata közül a már létező két póz mondata a P3 setup cue változata lett. A harmadik (megtámasztott ülés) a hiányzó pózlapig pending. Ez v8 szerkesztői hozzárendelés, nem v3-ban adott időpont.",
+      "availability": "draft_available_with_existing_pose_pool"
+    },
+    {
+      "id": "D2",
+      "type": "decision",
+      "name": "Második elágazás",
+      "startGlobalSec": 2130,
+      "durationSec": 30,
+      "defaultOptionId": "back_shoulders",
+      "questionMini": "Hogyan szeretnéd most folytatni?",
+      "fullIntro": "A következő szakaszban a hát és vállak könnyű mozgásával folytathatunk, vagy több figyelmet adhatunk a csípőnek és a lábaknak. Választás nélkül a felsőtest következik.",
+      "showPreviousPoseInFullView": true,
+      "miniDisplay": "split_two_pose_images_no_equipment_no_regular_cue",
+      "choicePolicy": {
+        "selectionEditableUntilEnd": true,
+        "commitAtBoundary": true,
+        "noResponseUsesDefault": true
+      },
+      "options": [
+        {
+          "id": "back_shoulders",
+          "label": "Hát és vállak",
+          "miniLabel": "Hát és vállak",
+          "imagePoseId": "pose_easy_pose",
+          "nextNodeId": "P4A",
+          "default": true
+        },
+        {
+          "id": "hips_legs",
+          "label": "Csípő és lábak",
+          "miniLabel": "Csípő és lábak",
+          "imagePoseId": "pose_staff_pose",
+          "nextNodeId": "P4B",
+          "default": false
+        }
+      ],
+      "origin": "v7 P3–D2 mintából átvéve, a v3 útvonalhoz igazítva"
+    },
+    {
+      "id": "P4A",
+      "type": "segment",
+      "name": "36:00–48:00 — Hát és vállak (alapág)",
+      "startGlobalSec": 2160,
+      "durationSec": 720,
+      "role": "work_position",
+      "defaultPoseId": "pose_easy_pose",
+      "posePool": [
+        "pose_easy_pose",
+        "pose_seated_side_stretch"
+      ],
+      "pendingPosePool": [
+        "pose_supported_floor_sit"
+      ],
+      "poseVariants": {
+        "pose_easy_pose": {
+          "poseId": "pose_easy_pose",
+          "role": "work_position",
+          "requiresLaptopSetAside": false,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "Találj egy ülőhelyzetet, amelyben a felsőtested szabadon mozoghat. A következő néhány finom mozdulat között a hátad ismét pihenhet, a munkád pedig folytatódhat.",
+            "mini": "Keress nyugodt ülőhelyzetet, amelyben a vállad szabadon mozog.",
+            "origin": "v3 főszöveg változatlanul; mini új v8 szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "párna",
+              "tip": "Stabilabbá teheti a medencét a finom felsőtest-mozgás közben."
+            },
+            {
+              "catalogKey": "takaró",
+              "tip": "A térdek vagy a medence alátámasztására használhatod."
+            }
+          ],
+          "libraryStatus": "present_unvalidated"
+        },
+        "pose_seated_side_stretch": {
+          "poseId": "pose_seated_side_stretch",
+          "role": "movement_option",
+          "requiresLaptopSetAside": true,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "Nyújtózz oldalra csak röviden és könnyedén, miközben a laptop biztonságos helyen pihen. Ez mozgáslehetőség, nem tizenkét perces tartás.",
+            "mini": "Próbálhatsz rövid oldalsó nyújtózást; utána térj vissza ülni.",
+            "origin": "v3 főszöveg; pózhoz igazított szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "párna",
+              "tip": "Stabilabbá teheti a medencét a finom felsőtest-mozgás közben."
+            },
+            {
+              "catalogKey": "takaró",
+              "tip": "A térdek vagy a medence alátámasztására használhatod."
+            }
+          ],
+          "libraryStatus": "present_unvalidated"
+        }
+      },
+      "cues": [
+        {
+          "id": "P4A_M_01",
+          "kind": "setup",
+          "atLocalSec": 0,
+          "latestStartLocalSec": 25,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Engedd le a válladat. Emeld meg egyszer nagyon finoman, majd hagyd visszaérkezni, anélkül hogy rögzítenéd a tartást.",
+          "mini": "Emeld meg finoman a válladat, majd hagyd visszaérkezni.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P4A_M_02",
+          "kind": "movement",
+          "atLocalSec": 140,
+          "latestStartLocalSec": 165,
+          "minVisibleSec": 15,
+          "maxVisibleSec": 20,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Közelítsd könnyedén a lapockáidat, mintha a mellkasod szélesedne. Aztán engedd őket visszamozdulni, és térj vissza a billentyűzethez.",
+          "mini": "Közelítsd kissé a lapockáidat, majd engedd vissza őket.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P4A_M_03",
+          "kind": "movement",
+          "atLocalSec": 335,
+          "latestStartLocalSec": 360,
+          "minVisibleSec": 15,
+          "maxVisibleSec": 20,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Nyújtózz egy keveset oldalra az egyik karoddal, majd a másikkal. Maradj csak addig, amíg a vállad és a derekad könnyű.",
+          "mini": "Nyújtózz enyhén oldalra az egyik, majd a másik karoddal.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P4A_M_04",
+          "kind": "refinement",
+          "atLocalSec": 500,
+          "latestStartLocalSec": 525,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Finoman hosszítsd meg a tarkódat, és engedd a fejed újra kényelmesen a törzsed fölé érkezni. Nem kell mereven kihúznod magad.",
+          "mini": "Hosszítsd meg finoman a tarkódat, erőlködés nélkül.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P4A_M_05",
+          "kind": "release",
+          "atLocalSec": 645,
+          "latestStartLocalSec": 670,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Most pihentesd meg a hátad és a karod, ha jól esik, akár a támlának dőlve. Innen egy szabadabb szakasz következik.",
+          "mini": "Pihentesd meg a hátad és a karod. Szabadabb szakasz jön.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        }
+      ],
+      "equipmentCatalogStatus": "older_repo_keys_verified",
+      "pendingEquipmentKeys": [
+        "stabil háttámla"
+      ],
+      "miniRules": {
+        "onSegmentEnter": {
+          "show": "current_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "onPoseChange": {
+          "show": "new_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "quiet": "empty_unless_explicit_t_return",
+        "fallbackT": "only_if_explicitly_scheduled"
+      },
+      "poolPolicy": {
+        "oneVisibleAtATime": true,
+        "poseChoiceDoesNotResetClock": true,
+        "poseChoiceDoesNotAssertPerformance": true
+      },
+      "nextNodeId": "P5",
+      "origin": "v3 szakasz, időpontok és teljes M-szövegek; v8 cue-id, mini, megjelenítési ablakok",
+      "movementOptionPolicy": "A pose_seated_side_stretch röviden kipróbálható választás; NEM jelenti a mozdulat 12 perces kitartását. Laptop letéve; visszatérés az üléshez szabadon.",
+      "availability": "draft_available_with_existing_pose_pool"
+    },
+    {
+      "id": "P4B",
+      "type": "segment",
+      "name": "36:00–42:00 — Csípő és lábak (alternatív ág, közös első fele)",
+      "startGlobalSec": 2160,
+      "durationSec": 360,
+      "role": "work_position",
+      "defaultPoseId": "pose_easy_pose",
+      "posePool": [
+        "pose_easy_pose",
+        "pose_staff_pose"
+      ],
+      "pendingPosePool": [
+        "pose_asymmetric_floor_sit"
+      ],
+      "poseVariants": {
+        "pose_easy_pose": {
+          "poseId": "pose_easy_pose",
+          "role": "work_position",
+          "requiresLaptopSetAside": false,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "A csípőd és a lábaid most többféle kényelmes helyzetet találhatnak. Nem mély nyújtásra, hanem szabad átrendeződésre hív ez a szakasz.",
+            "mini": "A lábaid szabadon változtathatják a helyüket.",
+            "origin": "v3 főszöveg változatlanul; mini új v8 szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "párna",
+              "tip": "Tegyél támaszt a térd vagy a medence alá, ha jólesik."
+            },
+            {
+              "catalogKey": "takaró",
+              "tip": "Kis magasságkülönbséget is finoman kiegyenlíthet."
+            }
+          ],
+          "libraryStatus": "present_unvalidated"
+        },
+        "pose_staff_pose": {
+          "poseId": "pose_staff_pose",
+          "role": "work_position",
+          "requiresLaptopSetAside": false,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "Nyújtsd előre a lábaidat úgy, ahogy most kényelmes. Válthatsz a nyújtottabb és a puhán hajlított térdű ülés között.",
+            "mini": "Lazán nyújtsd előre a lábad; közben változtathatsz az ülésen.",
+            "origin": "v3 főszöveg; pózhoz igazított szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "párna",
+              "tip": "Tegyél támaszt a térd vagy a medence alá, ha jólesik."
+            },
+            {
+              "catalogKey": "takaró",
+              "tip": "Kis magasságkülönbséget is finoman kiegyenlíthet."
+            }
+          ],
+          "libraryStatus": "present_unvalidated"
+        }
+      },
+      "cues": [
+        {
+          "id": "P4B_M_01",
+          "kind": "setup",
+          "atLocalSec": 0,
+          "latestStartLocalSec": 25,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Ha keresztbe ülnek a lábaid, bontsd ki őket egy pillanatra; ha nyújtva vannak, hajlítsd be az egyiket. Helyezkedj vissza kényelmesen.",
+          "mini": "Rendezd át a lábaidat egy kényelmesebb helyzetbe.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P4B_M_02",
+          "kind": "movement",
+          "atLocalSec": 145,
+          "latestStartLocalSec": 170,
+          "minVisibleSec": 15,
+          "maxVisibleSec": 20,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Mozdítsd az egyik térded egészen finoman befelé, aztán engedd vissza. Ne nyomd kézzel, és csak fájdalommentes tartományban mozogj.",
+          "mini": "Mozdítsd finoman az egyik térded befelé, majd engedd vissza.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P4B_M_03",
+          "kind": "refinement",
+          "atLocalSec": 295,
+          "latestStartLocalSec": 320,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Igazíts a párnán, ha a medencéd vagy valamelyik térded több támaszt kér. Hamarosan kétféle ülés közül választhatsz.",
+          "mini": "Igazíts a párnádon. Hamarosan két ülési irány közül választhatsz.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        }
+      ],
+      "equipmentCatalogStatus": "older_repo_keys_verified",
+      "pendingEquipmentKeys": [],
+      "miniRules": {
+        "onSegmentEnter": {
+          "show": "current_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "onPoseChange": {
+          "show": "new_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "quiet": "empty_unless_explicit_t_return",
+        "fallbackT": "only_if_explicitly_scheduled"
+      },
+      "poolPolicy": {
+        "oneVisibleAtATime": true,
+        "poseChoiceDoesNotResetClock": true,
+        "poseChoiceDoesNotAssertPerformance": true
+      },
+      "nextNodeId": "D2B",
+      "origin": "v3 szakasz, időpontok és teljes M-szövegek; v8 cue-id, mini, megjelenítési ablakok",
+      "availability": "draft_available_with_existing_pose_pool"
+    },
+    {
+      "id": "D2B",
+      "type": "decision",
+      "name": "42:00–42:20 — Beágyazott választás (csak P4B)",
+      "startGlobalSec": 2520,
+      "durationSec": 20,
+      "defaultOptionId": "soft_sit",
+      "questionMini": "Hogyan szeretnéd most folytatni?",
+      "fullIntro": "Maradhatsz a puha, megszokott ülésben, vagy kipróbálhatod az oldalra rendezett lábakat. Az utóbbihoz előbb tedd félre a gépet; ha most dolgoznál tovább, maradj az első iránynál.",
+      "showPreviousPoseInFullView": true,
+      "miniDisplay": "split_two_pose_images_no_equipment_no_regular_cue",
+      "choicePolicy": {
+        "selectionEditableUntilEnd": true,
+        "commitAtBoundary": true,
+        "noResponseUsesDefault": true,
+        "pauseStopsDecisionClock": true
+      },
+      "options": [
+        {
+          "id": "soft_sit",
+          "label": "Puha ülésben maradok",
+          "miniLabel": "Puha ülés",
+          "imagePoseId": "pose_easy_pose",
+          "nextNodeId": "P4B-L",
+          "default": true
+        },
+        {
+          "id": "side_sit",
+          "label": "Oldalra rendezem a lábam",
+          "miniLabel": "Oldalra ülök",
+          "imagePoseId": "pose_supported_side_sit",
+          "nextNodeId": "P4B-S",
+          "default": false,
+          "availability": "blocked_until_library_pose_and_image_approved",
+          "requiresPoseIds": [
+            "pose_supported_side_sit"
+          ]
+        }
+      ],
+      "origin": "v3 route labels, durations, defaults; v7 decision contract",
+      "currentLibraryFallback": "Ha csak egy engedélyezett opció marad, a 20 másodperces szakasz választás helyett csendes átvezetésként fut le; P4B-L indul 42:20-kor. Nincs félrevezető, egyetlen opciós képes választó."
+    },
+    {
+      "id": "P4B-L",
+      "type": "segment",
+      "name": "42:20–48:00 — Puha, váltott ülés (alapág)",
+      "startGlobalSec": 2540,
+      "durationSec": 340,
+      "role": "work_position",
+      "defaultPoseId": "pose_easy_pose",
+      "posePool": [
+        "pose_easy_pose",
+        "pose_staff_pose"
+      ],
+      "pendingPosePool": [
+        "pose_asymmetric_floor_sit"
+      ],
+      "poseVariants": {
+        "pose_easy_pose": {
+          "poseId": "pose_easy_pose",
+          "role": "work_position",
+          "requiresLaptopSetAside": false,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "Egy puha, könnyen változtatható ülésben maradunk. A lábad lehet keresztben vagy előrenyújtva; a legfontosabb, hogy a térd és a hát kényelmes helyet kapjon.",
+            "mini": "Maradj puha, könnyen változtatható ülésben.",
+            "origin": "v3 főszöveg változatlanul; mini új v8 szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "párna",
+              "tip": "Támaszd meg vele a térdet vagy a medencét."
+            },
+            {
+              "catalogKey": "takaró",
+              "tip": "Összehajtva kényelmesebb alátámasztást adhat."
+            }
+          ],
+          "libraryStatus": "present_unvalidated"
+        },
+        "pose_staff_pose": {
+          "poseId": "pose_staff_pose",
+          "role": "work_position",
+          "requiresLaptopSetAside": false,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "A lábaid lazán előrenyúlhatnak; a térded bármikor hajolhat. Nem kell nyújtásként kitartanod a pózt.",
+            "mini": "A lábaid lehetnek előrenyújtva vagy kissé hajlítva.",
+            "origin": "v3 főszöveg; pózhoz igazított szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "párna",
+              "tip": "Támaszd meg vele a térdet vagy a medencét."
+            },
+            {
+              "catalogKey": "takaró",
+              "tip": "Összehajtva kényelmesebb alátámasztást adhat."
+            }
+          ],
+          "libraryStatus": "present_unvalidated"
+        }
+      },
+      "cues": [
+        {
+          "id": "P4B-L_M_01",
+          "kind": "setup",
+          "atLocalSec": 0,
+          "latestStartLocalSec": 25,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Válassz kényelmes, egyszerű ülést. Egyik lábad maradhat előrenyújtva, a másik hajolhat; támaszd meg, aminek jólesik.",
+          "mini": "Maradj kényelmes ülésben; egyik lábad akár előre is nyúlhat.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P4B-L_M_02",
+          "kind": "movement",
+          "atLocalSec": 170,
+          "latestStartLocalSec": 195,
+          "minVisibleSec": 15,
+          "maxVisibleSec": 20,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Csúsztasd az egyik lábad egy kicsit közelebb, majd előrébb. Ha szeretnéd, válts oldalt, de ne keresd a nyújtás mélységét.",
+          "mini": "Csúsztasd egyik lábad közelebb, majd előrébb. Válthatsz oldalt.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P4B-L_M_03",
+          "kind": "release",
+          "atLocalSec": 295,
+          "latestStartLocalSec": 320,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Most már csak rendezd el a lábaidat és a párnádat. Lassan újra a közös, szabadabb részhez érkezünk.",
+          "mini": "Rendezd el a lábaidat és a párnát. Hamarosan újra együtt haladunk.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        }
+      ],
+      "equipmentCatalogStatus": "older_repo_keys_verified",
+      "pendingEquipmentKeys": [],
+      "miniRules": {
+        "onSegmentEnter": {
+          "show": "current_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "onPoseChange": {
+          "show": "new_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "quiet": "empty_unless_explicit_t_return",
+        "fallbackT": "only_if_explicitly_scheduled"
+      },
+      "poolPolicy": {
+        "oneVisibleAtATime": true,
+        "poseChoiceDoesNotResetClock": true,
+        "poseChoiceDoesNotAssertPerformance": true
+      },
+      "nextNodeId": "P5",
+      "origin": "v3 szakasz, időpontok és teljes M-szövegek; v8 cue-id, mini, megjelenítési ablakok",
+      "availability": "draft_available_with_existing_pose_pool"
+    },
+    {
+      "id": "P4B-S",
+      "type": "segment",
+      "name": "42:20–48:00 — Oldalra rendezett lábak (új library-pózt igényel)",
+      "startGlobalSec": 2540,
+      "durationSec": 340,
+      "role": "movement_option",
+      "defaultPoseId": "pose_supported_side_sit",
+      "posePool": [
+        "pose_supported_side_sit"
+      ],
+      "pendingPosePool": [],
+      "poseVariants": {
+        "pose_supported_side_sit": {
+          "poseId": "pose_supported_side_sit",
+          "role": "movement_option",
+          "requiresLaptopSetAside": true,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "Ha kényelmes, a lábaidat rövid időre magad mellé rendezheted. Itt fontosabb a könnyű csípő és a puha térd, mint a póz formája.",
+            "mini": "Rövid, megtámasztott oldalülés következhet; a gép legyen félretéve.",
+            "origin": "v3 főszöveg változatlanul; mini új v8 szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "párna",
+              "tip": "Csak stabil, kényelmes alátámasztásként használd."
+            },
+            {
+              "catalogKey": "takaró",
+              "tip": "A térd közelében puha támaszt adhat, ha nem erőlteted a pózt."
+            }
+          ],
+          "libraryStatus": "proposed_missing"
+        }
+      },
+      "cues": [
+        {
+          "id": "P4B-S_M_01",
+          "kind": "setup",
+          "atLocalSec": 0,
+          "latestStartLocalSec": 25,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Tedd félre a laptopot. Támaszkodj meg, és rendezd lassan a behajlított lábaidat az egyik oldalra; ha a térded húzódik, térj vissza középre.",
+          "mini": "Tedd félre a laptopot, és óvatosan rendezd a lábaidat oldalra.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P4B-S_M_02",
+          "kind": "movement",
+          "atLocalSec": 165,
+          "latestStartLocalSec": 190,
+          "minVisibleSec": 15,
+          "maxVisibleSec": 20,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Hozd vissza a lábaidat középre. A másik irányt csak akkor próbáld ki, ha szabad és kellemes; különben nyújtsd előre a lábad.",
+          "mini": "Térj vissza középre; a másik irány csak akkor jöjjön, ha jólesik.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P4B-S_M_03",
+          "kind": "release",
+          "atLocalSec": 290,
+          "latestStartLocalSec": 315,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Térj vissza egy kényelmes munkaülésbe, és csak ezután rendezd újra a laptopot. A következő szakasz szabadabb ritmusú lesz.",
+          "mini": "Térj vissza kényelmes ülésbe, és utána vedd elő újra a laptopot.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        }
+      ],
+      "equipmentCatalogStatus": "older_repo_keys_verified",
+      "pendingEquipmentKeys": [],
+      "miniRules": {
+        "onSegmentEnter": {
+          "show": "current_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "onPoseChange": {
+          "show": "new_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "quiet": "empty_unless_explicit_t_return",
+        "fallbackT": "only_if_explicitly_scheduled"
+      },
+      "poolPolicy": {
+        "oneVisibleAtATime": true,
+        "poseChoiceDoesNotResetClock": true,
+        "poseChoiceDoesNotAssertPerformance": true
+      },
+      "nextNodeId": "P5",
+      "origin": "v3 szakasz, időpontok és teljes M-szövegek; v8 cue-id, mini, megjelenítési ablakok",
+      "availability": "blocked_until_approved_pose_and_image",
+      "requiredLibraryAdditions": [
+        "pose_supported_side_sit"
+      ],
+      "launchBlocker": "A hiányzó új pózlap és illusztráció validálásáig nem indítható ez az ág."
+    },
+    {
+      "id": "P5",
+      "type": "segment",
+      "name": "48:00–56:00 — Munka és mozgás közös ritmusa",
+      "startGlobalSec": 2880,
+      "durationSec": 480,
+      "role": "work_position",
+      "defaultPoseId": "pose_easy_pose",
+      "posePool": [
+        "pose_easy_pose",
+        "pose_staff_pose"
+      ],
+      "pendingPosePool": [
+        "pose_supported_floor_sit",
+        "pose_asymmetric_floor_sit"
+      ],
+      "poseVariants": {
+        "pose_easy_pose": {
+          "poseId": "pose_easy_pose",
+          "role": "work_position",
+          "requiresLaptopSetAside": false,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "Most te választod meg a kényelmes alaphelyzetet. A mozgás itt csak halk lehetőség a munkád mellett, nem újabb elvégzendő feladat.",
+            "mini": "Most te választhatod meg a munka mellett kényelmes ülést.",
+            "origin": "v3 főszöveg változatlanul; mini új v8 szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "párna",
+              "tip": "A választott ülésnek megfelelően igazítsd."
+            },
+            {
+              "catalogKey": "takaró",
+              "tip": "A lábak és a medence alá is kerülhet."
+            }
+          ],
+          "libraryStatus": "present_unvalidated"
+        },
+        "pose_staff_pose": {
+          "poseId": "pose_staff_pose",
+          "role": "work_position",
+          "requiresLaptopSetAside": false,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "A lábaid előrenyúlhatnak, de bármikor rendezd át őket. A könnyű változtatások most többet érnek a merev tartásnál.",
+            "mini": "A lábak hosszabb ülésben is szabadon mozdulhatnak.",
+            "origin": "v3 főszöveg; pózhoz igazított szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "párna",
+              "tip": "A választott ülésnek megfelelően igazítsd."
+            },
+            {
+              "catalogKey": "takaró",
+              "tip": "A lábak és a medence alá is kerülhet."
+            }
+          ],
+          "libraryStatus": "present_unvalidated"
+        }
+      },
+      "cues": [
+        {
+          "id": "P5_M_01",
+          "kind": "setup",
+          "atLocalSec": 0,
+          "latestStartLocalSec": 25,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Válassz egy ülést az eddigiek közül, vagy helyezkedj el egészen másként. A lábaid és a támaszok szabadon változhatnak.",
+          "mini": "Válassz kényelmes ülést. Szabadon változhatnak a támaszaid.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P5_M_02",
+          "kind": "movement",
+          "atLocalSec": 160,
+          "latestStartLocalSec": 185,
+          "minVisibleSec": 15,
+          "maxVisibleSec": 20,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Nyújtózz meg egy kicsit a karoddal, vagy mozgasd át a bokádat. Egyetlen kellemes mozdulat is elég; utána visszatérhetsz a munkádhoz.",
+          "mini": "Mozgasd át a karod vagy a bokád. Egyetlen kellemes mozdulat elég.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P5_M_03",
+          "kind": "refinement",
+          "atLocalSec": 345,
+          "latestStartLocalSec": 370,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Ha a hátad vagy a vállad fáradt, próbálj előbb a támaszon vagy a laptop helyzetén változtatni. Nem kell erővel kihúznod magad.",
+          "mini": "Fáradt hát vagy váll esetén előbb a támaszon változtass.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P5_M_04",
+          "kind": "transition",
+          "atLocalSec": 445,
+          "latestStartLocalSec": 468,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Lassan elcsendesedik a vezetés. Maradj kényelmesen ott, ahol vagy; nincs szükség külön lezáró pózra.",
+          "mini": "A vezetés elcsendesedik. Nincs szükség külön lezáró pózra.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        }
+      ],
+      "equipmentCatalogStatus": "older_repo_keys_verified",
+      "pendingEquipmentKeys": [
+        "stabil háttámla"
+      ],
+      "miniRules": {
+        "onSegmentEnter": {
+          "show": "current_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "onPoseChange": {
+          "show": "new_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "quiet": "empty_unless_explicit_t_return",
+        "fallbackT": "only_if_explicitly_scheduled"
+      },
+      "poolPolicy": {
+        "oneVisibleAtATime": true,
+        "poseChoiceDoesNotResetClock": true,
+        "poseChoiceDoesNotAssertPerformance": true
+      },
+      "nextNodeId": "P6",
+      "origin": "v3 szakasz, időpontok és teljes M-szövegek; v8 cue-id, mini, megjelenítési ablakok",
+      "availability": "draft_available_with_existing_pose_pool"
+    },
+    {
+      "id": "P6",
+      "type": "segment",
+      "name": "56:00–60:00 — Nyitott lezárás",
+      "startGlobalSec": 3360,
+      "durationSec": 240,
+      "role": "work_position",
+      "defaultPoseId": "pose_easy_pose",
+      "posePool": [
+        "pose_easy_pose",
+        "pose_staff_pose"
+      ],
+      "pendingPosePool": [],
+      "poseVariants": {
+        "pose_easy_pose": {
+          "poseId": "pose_easy_pose",
+          "role": "work_position",
+          "requiresLaptopSetAside": false,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "A vezetés véget érhet úgy is, hogy a munka folytatódik. Vigyél magaddal egy könnyen visszatalálható mozdulatot vagy támaszt.",
+            "mini": "A gyakorlás véget érhet úgy is, hogy a munka folytatódik.",
+            "origin": "v3 főszöveg változatlanul; mini új v8 szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "párna",
+              "tip": "Maradhat ott, ahol a P5-ben bevált."
+            },
+            {
+              "catalogKey": "takaró",
+              "tip": "A korábban választott támaszt nyugodtan megtarthatod."
+            }
+          ],
+          "libraryStatus": "present_unvalidated"
+        },
+        "pose_staff_pose": {
+          "poseId": "pose_staff_pose",
+          "role": "work_position",
+          "requiresLaptopSetAside": false,
+          "notAProlongedHold": true,
+          "t": {
+            "full": "A gyakorlás véget ér, a munka folytatódhat. A lábaid és a támaszok helyzete továbbra is szabadon változhat.",
+            "mini": "A gyakorlás után is változtathatsz a lábaid helyzetén.",
+            "origin": "v3 főszöveg; pózhoz igazított szerkesztés"
+          },
+          "equipment": [
+            {
+              "catalogKey": "párna",
+              "tip": "Maradhat ott, ahol a P5-ben bevált."
+            },
+            {
+              "catalogKey": "takaró",
+              "tip": "A korábban választott támaszt nyugodtan megtarthatod."
+            }
+          ],
+          "libraryStatus": "present_unvalidated"
+        }
+      },
+      "cues": [
+        {
+          "id": "P6_M_01",
+          "kind": "closing",
+          "atLocalSec": 0,
+          "latestStartLocalSec": 25,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Rendezd el kényelmesen a kezedet, a hátadat és a lábaidat. Ami ma jól esett, később is szabadon visszahozható.",
+          "mini": "Rendezd el kényelmesen a kezed, a hátad és a lábaid.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P6_M_02",
+          "kind": "release",
+          "atLocalSec": 95,
+          "latestStartLocalSec": 120,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "Lazítsd el egy pillanatra az ujjaidat, és engedd, hogy a légzésed a saját ritmusában haladjon. Aztán térj vissza a munkádhoz.",
+          "mini": "Lazítsd el az ujjaidat. A légzésed haladhat saját ritmusában.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        },
+        {
+          "id": "P6_M_03",
+          "kind": "closing",
+          "atLocalSec": 215,
+          "latestStartLocalSec": 228,
+          "minVisibleSec": 12,
+          "maxVisibleSec": 18,
+          "priority": 3,
+          "appliesTo": "all_pool_poses",
+          "full": "A közös gyakorlás itt véget ér. Maradj abban, ami kényelmes, vagy indulj tovább a saját ritmusodban.",
+          "mini": "A gyakorlás itt véget ér, a munkád folytatódhat.",
+          "origin": {
+            "full": "v3 eredeti M-mondat",
+            "mini": "v8 önálló rövid szerkesztés"
+          }
+        }
+      ],
+      "equipmentCatalogStatus": "older_repo_keys_verified",
+      "pendingEquipmentKeys": [],
+      "miniRules": {
+        "onSegmentEnter": {
+          "show": "current_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "onPoseChange": {
+          "show": "new_pose_t_mini",
+          "minVisibleSec": 8
+        },
+        "quiet": "empty_unless_explicit_t_return",
+        "fallbackT": "only_if_explicitly_scheduled"
+      },
+      "poolPolicy": {
+        "oneVisibleAtATime": true,
+        "poseChoiceDoesNotResetClock": true,
+        "poseChoiceDoesNotAssertPerformance": true
+      },
+      "nextNodeId": "END",
+      "origin": "v3 szakasz, időpontok és teljes M-szövegek; v8 cue-id, mini, megjelenítési ablakok",
+      "defaultPosePolicy": {
+        "type": "inherit_if_allowed",
+        "fromNodeId": "P5",
+        "fallbackPoseId": "pose_easy_pose",
+        "notes": "Csak a P6 aktív pooljában is megtalálható póz örökíthető."
+      },
+      "availability": "draft_available_with_existing_pose_pool"
+    }
+  ],
+  "editorialNotes": [
+    "A v3-ban szereplő 43 időzített M-szöveg teljes változata változatlan.",
+    "A 43 mini M szöveg és a mini T szövegek önálló v8 szerkesztések.",
+    "Az M események v8 időablakai a P3 v7 mintáját követő kiinduló paraméterek, nem végleges ritmus.",
+    "A P4A oldalsó nyújtás rövid movement_option, nem 12 perces kitartás.",
+    "A P2B1 négykézlábas macska-tehén új pózspecifikus szöveg nélkül nem azonos az álló gerincmozgással.",
+    "A library-rekordok validated jelölése nem helyettesíti a mozgásszakmai jóváhagyást.",
+    "A készülő Kincstartó legfrissebb repója a végleges import/API és ikonok alapja.",
+    "P02 importminta a P01 tervből. Nem szakmailag validált, nem publikálható."
+  ],
+  "title": "Földön dolgozás"
+}

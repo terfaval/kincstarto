@@ -86,7 +86,9 @@ test('Y1c: separate admin page, v1 navigation, no public route or persistent ses
   const old = await source('src/features/yasuragi/components/YasuragiPracticeAdmin.tsx');
   assert.match(page, /isAdminRequest\(\)/);
   assert.match(page, /redirect\("\/login"\)/);
-  assert.match(old, /href="\/admin\/yasuragi\/practices\/v2"/);
+  const nav = await source('src/features/yasuragi/components/YasuragiWorkshopNav.tsx');
+  assert.match(old, /<YasuragiWorkshopNav format="v1"/);
+  assert.match(nav, /href="\/admin\/yasuragi\/practices\/v2"/);
   assert.match(panel, /createV2Session/);
   assert.match(panel, /reduceV2Session/);
   assert.match(panel, /report\.previewImagesAvailable === true/);
