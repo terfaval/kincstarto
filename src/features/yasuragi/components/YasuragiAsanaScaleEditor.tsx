@@ -9,7 +9,7 @@ import styles from "../styles/YasuragiAsanaScaleEditor.module.css";
 
 type Source = Awaited<ReturnType<typeof snapshot>>;
 type Technical = ReturnType<typeof inspectAlpha>;
-type Props = {row:ReviewRow;source:Source;url:string;hash:string;technical:Technical;referenceUrl:string;dark:boolean};
+type Props = {row:ReviewRow;source:Source;url:string;hash:string;technical:Technical;referenceUrl:string;dark:boolean;initialTransform?:ScaleTransform};
 function draw(canvas:HTMLCanvasElement,bitmap:ImageBitmap,dest:ReturnType<typeof scaleGeometry>["dest"]) {
   canvas.width=SCALE_CANVAS;canvas.height=SCALE_CANVAS;
   const ctx=canvas.getContext("2d",{willReadFrequently:true});
@@ -20,8 +20,8 @@ function draw(canvas:HTMLCanvasElement,bitmap:ImageBitmap,dest:ReturnType<typeof
 }
 function png(canvas:HTMLCanvasElement):Promise<Blob> {return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("PNG export sikertelen.")),"image/png"));}
 function unchanged(a:Source,b:Source){return a.revision===b.revision&&JSON.stringify(a.poses)===JSON.stringify(b.poses);}
-export default function YasuragiAsanaScaleEditor({row,source,url,hash,technical,referenceUrl,dark}:Props){
-  const [transform,setTransform]=useState<ScaleTransform>({...DEFAULT_TRANSFORM});
+export default function YasuragiAsanaScaleEditor({row,source,url,hash,technical,referenceUrl,dark,initialTransform}:Props){
+  const [transform,setTransform]=useState<ScaleTransform>({...(initialTransform??DEFAULT_TRANSFORM)});
   const [bitmap,setBitmap]=useState<ImageBitmap|null>(null);
   const [guides,setGuides]=useState(true),[overlay,setOverlay]=useState(false);
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
@@ -59,7 +59,7 @@ export default function YasuragiAsanaScaleEditor({row,source,url,hash,technical,
   }
   function change(key:keyof ScaleTransform,value:number){setTransform(old=>({...old,[key]:value}));setNotice("");}
   return <section className={styles.root} aria-label="Lépték- és pozíciószerkesztő">
-    <h3>Lépték és pozíció</h3><p>100% = teljes forrásvászon aránytartó illesztése. Nincs automatikus körbevágás. A változtatás csak helyi előnézet és javaslat.</p>
+    <h3>Lépték és pozíció</h3>{initialTransform&&<p>Importált korrekciós javaslatból indítva. Ellenőrizd a vásznat és a margót; a javaslat nem QA-jóváhagyás.</p>}<p>100% = teljes forrásvászon aránytartó illesztése. Nincs automatikus körbevágás. A változtatás csak helyi előnézet és javaslat.</p>
     <div className={styles.images}><div><small>Eredeti</small><div className={`${styles.paper} ${dark?styles.dark:""}`}><img src={url} alt="Eredeti teljes vászon"/></div></div><div><small>Korrekció</small><div className={`${styles.paper} ${dark?styles.dark:""}`}><canvas ref={canvasRef} width={SCALE_CANVAS} height={SCALE_CANVAS} aria-label="Korrekció teljes vászna"/>{overlay&&referenceUrl&&<img className={styles.overlay} src={referenceUrl} alt="Áttetsző referencia"/>}{guides&&<div aria-hidden="true" className={styles.guides}><span/><i/></div>}</div></div></div>
     <fieldset disabled={busy||!bitmap}><legend>Aránytartó transzformáció</legend>{([{key:"scalePercent",label:"Lépték (%)",min:25,max:200},{key:"offsetX",label:"Vízszintes eltolás (px)",min:-768,max:768},{key:"offsetY",label:"Függőleges eltolás (px)",min:-768,max:768}] as const).map(item=><label key={item.key}>{item.label}: {transform[item.key]}<input type="range" min={item.min} max={item.max} step={1} value={transform[item.key]} onChange={e=>change(item.key,Number(e.target.value))}/></label>)}<button type="button" onClick={()=>{setTransform({...DEFAULT_TRANSFORM});setNotice("");}}>Alaphelyzet</button><label><input type="checkbox" checked={guides} onChange={e=>setGuides(e.target.checked)}/> Középvonal és 5% margó</label>{referenceUrl&&<label><input type="checkbox" checked={overlay} onChange={e=>setOverlay(e.target.checked)}/> Referencia-átfedés (csak előnézet)</label>}</fieldset>
     {geometry&&<p role="status">Legkisebb számított margó: {Math.floor(geometry.margin)} px. {!geometry.canExport?"Levágásveszély – export tiltva.":geometry.marginWarning?`Szűk margó (ajánlott ${MIN_MARGIN} px).` :"A margó megfelelő a javasolt határérték szerint."}</p>}

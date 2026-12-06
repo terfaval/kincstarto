@@ -73,6 +73,7 @@ test('export orchestration: original bytes, missing/unavailable slots, manifest 
     while(buf.readUInt32LE(off)===0x04034b50){const n=buf.readUInt16LE(off+26),size=buf.readUInt32LE(off+18);entries.set(buf.toString('utf8',off+30,off+30+n),buf.subarray(off+30+n,off+30+n+size));off+=30+n+size;}
     const manifest=JSON.parse(entries.get('manifest.json'));assert.equal(manifest.catalogueRevision,'r1');
     assert.equal(manifest.references.conceptAnchor.status,'operator_supplied_unverified_master');
+    const contract=JSON.parse(entries.get('review-contract.json')); const template=JSON.parse(entries.get('result-template.json')); assert.equal(contract.schema,'yasuragi.asana-review.result.v1'); assert.equal(template.sourceExportId,manifest.exportId); assert.equal(template.sourceCatalogueRevision,manifest.catalogueRevision); assert.deepEqual(template.reviews,[]); assert.ok(manifest.files.some(f=>f.path==='review-contract.json'));
     assert.deepEqual(entries.get('images/published/0001-ok-mannequin_angled.png'),Buffer.from(png));
     for(const f of manifest.files)assert.equal(await sha256(new Uint8Array(entries.get(f.path))),f.sha256);
     stale=true;reads=0;await assert.rejects(createAsanaReviewExport(new AbortController().signal,()=>{}),/export közben megváltozott/);

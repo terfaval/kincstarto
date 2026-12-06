@@ -1,4 +1,5 @@
 import type { Pose } from "@/lib/yogiKnowledgeSchema";
+import { parseScaleTransform, type ScaleTransform } from "./asana-scale.ts";
 
 export const DIMENSIONS = ["identity", "style", "anatomy", "scale", "technical"] as const;
 export const VERDICTS = ["pending", "pass", "warning", "fail"] as const;
@@ -9,7 +10,7 @@ export type QA = Record<(typeof DIMENSIONS)[number], (typeof VERDICTS)[number]>;
 export type Action = (typeof ACTIONS)[number];
 export type Role = (typeof ROLES)[number];
 export type ReviewRow = { key: string; poseId: string; slug: string; nameHu: string; nameEn: string; category: string; contentStatus: string; imageStatus: string; slot: Slot; assetRef: string | null; pose: Pose };
-export type Review = { key: string; poseId: string; slot: Slot; assetRef: string | null; checksum: string | null; qa: QA; action: Action; role: Role; notes: string };
+export type Review = { key: string; poseId: string; slot: Slot; assetRef: string | null; checksum: string | null; qa: QA; action: Action; role: Role; notes: string; sourceExportId?: string; proposedTransform?: ScaleTransform };
 export type ReviewDraft = { schema: "yasuragi.asana-review.workspace-draft.v1"; proposalOnly: true; catalogueRevision: string; reviews: Review[] };
 export function reviewRows(poses: readonly Pose[]): ReviewRow[] {
   return poses.flatMap(pose => (["mannequin_angled", "mannequin_front"] as const).filter(slot => slot === "mannequin_angled" || Boolean(pose[slot]?.asset_ref)).map(slot => ({
@@ -38,7 +39,17 @@ export function validateReview(value: unknown, row: ReviewRow): Review {
   if (!oneOf(value.action, ACTIONS) || !oneOf(value.role, ROLES) || typeof value.notes !== "string" || value.notes.length > 4000) throw new Error("Érvénytelen felülvizsgálati döntés.");
   if (!row.assetRef && (value.role !== "undecided" || !["pending", "create_missing", "manual_review"].includes(value.action) || DIMENSIONS.some(k=>qa[k] !== "pending"))) throw new Error("Hiányzó képhez nem rendelhető vizuális QA.");
   if (row.assetRef && value.action === "create_missing") throw new Error("Meglévő képslot nem hiányzó kép.");
-  return { ...blankReview(row, checksum as string | null), qa: Object.fromEntries(DIMENSIONS.map(k=>[k,qa[k]])) as QA, action: value.action, role: value.role, notes: value.notes };
+  const result:Review = { ...blankReview(row, checksum as string | null), qa: Object.fromEntries(DIMENSIONS.map(k=>[k,qa[k]])) as QA, action: value.action, role: value.role, notes: value.notes };
+  if (value.sourceExportId !== undefined) {
+    if(typeof value.sourceExportId!=="string"||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value.sourceExportId))throw new Error("Érvénytelen exportazonosító.");
+    result.sourceExportId=value.sourceExportId;
+  }
+  if (value.proposedTransform !== undefined) {
+    if(!row.assetRef||value.role!=="illustration"||!(value.action==="rescale"||value.action==="reposition"))throw new Error("Léptékjavaslat csak illusztrációhoz és méret/pozíció korrekcióhoz tartozhat.");
+    result.proposedTransform=parseScaleTransform(value.proposedTransform);
+    if(value.action==="reposition"&&result.proposedTransform.scalePercent!==100)throw new Error("A pozíciókorrekció nem változtathat léptéket.");
+  }
+  return result;
 }
 export function parseReviewDraft(value: unknown, revision: string, rows: readonly ReviewRow[]): ReviewDraft {
   if (!record(value) || value.schema !== "yasuragi.asana-review.workspace-draft.v1" || value.proposalOnly !== true || value.catalogueRevision !== revision || !Array.isArray(value.reviews) || value.reviews.length > rows.length) throw new Error("Eltérő katalógusrevízió vagy érvénytelen review-tervezet.");
