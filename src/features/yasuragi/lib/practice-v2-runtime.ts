@@ -6,7 +6,8 @@
 import type { V2ChoiceOption, V2Cue, V2Node, V2Practice, V2Text } from "./practice-v2-types";
 import { inspectPracticeV2 } from "./practice-v2-validator.ts";
 
-export type V2PauseReason = "manual" | "pose_info" | "exit_confirm" | "background";
+export type V2PauseReason = "manual" | "pose_info" | "exit_confirm" | "background" | "pose_switch";
+export type V2HoldSwitch = { nodeId: string; fromPoseId: string; toPoseId: string };
 export type V2Phase = "prestart" | "active" | "exit" | "decision" | "completed" | "aborted";
 export type V2Session = {
   phase: V2Phase;
@@ -24,6 +25,7 @@ export type V2Session = {
   /** A shown cue is never restarted after a pose change or pause. */
   shownCueIds: string[];
   visibleCue: { id: string; startedAtMs: number } | null;
+  pendingHoldSwitch: V2HoldSwitch | null;
 };
 export type V2Event =
   | { type: "pick_entry"; optionId: string }
@@ -31,7 +33,11 @@ export type V2Event =
   | { type: "tick"; deltaMs: number }
   | { type: "finish" }
   | { type: "choose_option"; optionId: string }
+  /** Sequence image-slot substitution only. Holds use an explicit paused transition. */
   | { type: "select_pose"; poseId: string; atIndex: number }
+  | { type: "request_hold_switch"; transition: V2HoldSwitch }
+  | { type: "confirm_hold_switch"; transition: V2HoldSwitch }
+  | { type: "cancel_hold_switch"; transition: V2HoldSwitch }
   | { type: "pause"; reason: V2PauseReason }
   | { type: "resume"; reason: V2PauseReason }
   | { type: "confirm_exit" };
@@ -91,11 +97,11 @@ function refreshCue(s: V2Session, node: V2Node): V2Session {
   return { ...s, visibleCue: { id: next.id, startedAtMs: s.localMs }, shownCueIds: [...s.shownCueIds, next.id] };
 }
 function enterNode(script: V2Practice, state: V2Session, nodeId: string): V2Session {
-  if (nodeId === script.endNodeId) return { ...state, phase: "completed", nodeId: null, localMs: 0, visiblePoseIds: [], visibleCue: null, shownCueIds: [], pauseReasons: [] };
+  if (nodeId === script.endNodeId) return { ...state, phase: "completed", nodeId: null, localMs: 0, visiblePoseIds: [], visibleCue: null, shownCueIds: [], pauseReasons: [], pendingHoldSwitch: null };
   const node = currentNode(script, nodeId);
   if (!node) throw new Error(`v2 runtime: missing node ${nodeId}`);
   const s: V2Session = { ...state, nodeId, phase: node.type === "choice" ? "decision" : "active", localMs: 0,
-    visiblePoseIds: initialPoses(node), visibleCue: null, shownCueIds: [] };
+    visiblePoseIds: initialPoses(node), visibleCue: null, shownCueIds: [], pendingHoldSwitch: null };
   return refreshCue(s, node);
 }
 function takeOption(script: V2Practice, state: V2Session, node: V2Node, optionId: string): V2Session {
@@ -109,21 +115,22 @@ export function createV2Session(script: V2Practice): V2Session {
   const checked = inspectPracticeV2(script);
   if (!checked.report.ok) throw new Error(`v2 runtime requires a structurally valid draft: ${checked.report.errors[0]?.code ?? "invalid"}`);
   return { phase: "prestart", nodeId: null, localMs: 0, elapsedMs: 0, pauseReasons: [], entryOptionId: null,
-    chosenOptions: {}, visiblePoseIds: [], visibleCue: null, shownCueIds: [] };
+    chosenOptions: {}, visiblePoseIds: [], visibleCue: null, shownCueIds: [], pendingHoldSwitch: null };
 }
 /** Pure transition: ignores invalid user actions and does not mutate input. */
 export function reduceV2Session(script: V2Practice, state: V2Session, event: V2Event): V2Session {
   if (state.phase === "completed" || state.phase === "aborted") return state;
   if (event.type === "pause") {
+    if (event.reason === "pose_switch") return state; // only an explicit transition may acquire this pause
     return state.pauseReasons.includes(event.reason) ? state : { ...state, pauseReasons: [...state.pauseReasons, event.reason] };
   }
   if (event.type === "resume") {
-    if (event.reason === "exit_confirm") return state; // only an explicit cancellation may dismiss this confirmation
+    if (event.reason === "exit_confirm" || event.reason === "pose_switch") return state; // explicit completion/cancellation only
     return state.pauseReasons.includes(event.reason) ? { ...state, pauseReasons: state.pauseReasons.filter(r => r !== event.reason) } : state;
   }
   if (event.type === "confirm_exit") {
     if (!state.pauseReasons.includes("exit_confirm")) return state;
-    return { ...state, phase: "aborted", nodeId: null, localMs: 0, pauseReasons: [], visiblePoseIds: [], visibleCue: null, shownCueIds: [] };
+    return { ...state, phase: "aborted", nodeId: null, localMs: 0, pauseReasons: [], visiblePoseIds: [], visibleCue: null, shownCueIds: [], pendingHoldSwitch: null };
   }
   if (state.pauseReasons.includes("exit_confirm")) return state;
   if (event.type === "pick_entry") {
@@ -136,15 +143,33 @@ export function reduceV2Session(script: V2Practice, state: V2Session, event: V2E
     const option = script.entry.options.find(o => o.id === state.entryOptionId && active(o));
     return option ? enterNode(script, state, option.nextNodeId) : state;
   }
+  if (event.type === "request_hold_switch") {
+    const node = currentNode(script, state.nodeId);
+    const t = event.transition;
+    if (!isRunning(state) || state.phase !== "active" || state.pendingHoldSwitch || node?.type !== "hold" ||
+      t.nodeId !== node.id || t.fromPoseId !== state.visiblePoseIds[0] || t.fromPoseId === t.toPoseId ||
+      ![node.poseId, ...(node.alternatives ?? [])].includes(t.toPoseId)) return state;
+    return { ...state, pendingHoldSwitch: { ...t }, pauseReasons: [...state.pauseReasons, "pose_switch"] };
+  }
+  if (event.type === "confirm_hold_switch" || event.type === "cancel_hold_switch") {
+    const pending = state.pendingHoldSwitch;
+    const node = currentNode(script, state.nodeId);
+    const t = event.transition;
+    if (!pending || state.phase !== "active" || node?.type !== "hold" || !state.pauseReasons.includes("pose_switch") ||
+      state.pauseReasons.includes("pose_info") || pending.nodeId !== node.id || pending.fromPoseId !== state.visiblePoseIds[0] ||
+      pending.nodeId !== t.nodeId || pending.fromPoseId !== t.fromPoseId || pending.toPoseId !== t.toPoseId ||
+      ![node.poseId, ...(node.alternatives ?? [])].includes(pending.toPoseId)) return state;
+    const next: V2Session = { ...state, pendingHoldSwitch: null, pauseReasons: state.pauseReasons.filter(r => r !== "pose_switch") };
+    // Cancellation does not start any cue. Confirmation never resets the active clock or shown history.
+    return event.type === "cancel_hold_switch" ? next : refreshCue({ ...next, visiblePoseIds: [pending.toPoseId] }, node);
+  }
   if (!isRunning(state)) return state;
   const node = currentNode(script, state.nodeId);
   if (!node) throw new Error("v2 runtime: active node missing");
   if (event.type === "select_pose") {
     if (state.phase !== "active" || !Number.isSafeInteger(event.atIndex)) return state;
-    if (node.type === "choice") return state;
-    const allowed = node.type === "hold"
-      ? event.atIndex === 0 ? [node.poseId, ...(node.alternatives ?? [])] : []
-      : [node.poseIds[event.atIndex], ...(node.substitutions?.find(s => s.atIndex === event.atIndex)?.poseIds ?? [])];
+    if (node.type !== "sequence" || event.atIndex < 0 || event.atIndex >= node.poseIds.length) return state;
+    const allowed = [node.poseIds[event.atIndex], ...(node.substitutions?.find(s => s.atIndex === event.atIndex)?.poseIds ?? [])];
     if (!allowed.includes(event.poseId) || state.visiblePoseIds[event.atIndex] === event.poseId) return state;
     const visiblePoseIds = [...state.visiblePoseIds]; visiblePoseIds[event.atIndex] = event.poseId;
     return refreshCue({ ...state, visiblePoseIds }, node);
@@ -187,7 +212,7 @@ export function viewV2Session(script: V2Practice, s: V2Session): V2View {
   if (s.phase === "prestart" && script.entry.type === "prestart_choice") text = { kind: "D", text: script.entry.question };
   else if (node?.type === "choice" && s.phase === "decision") text = { kind: "D", text: node.question };
   else if (node && node.type !== "choice" && s.phase === "exit" && node.timing.mode === "self_paced") text = { kind: "exit", text: node.timing.exit.text };
-  else if (node && node.type !== "choice" && s.phase === "active") {
+  else if (node && node.type !== "choice" && s.phase === "active" && !s.pendingHoldSwitch) {
     const cue = node.guidance.cues.find(c => c.id === s.visibleCue?.id);
     text = cue ? { kind: "M", text: cue.text, cueId: cue.id } : { kind: "T", text: node.guidance.t };
   }

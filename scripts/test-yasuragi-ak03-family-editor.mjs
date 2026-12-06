@@ -118,14 +118,17 @@ test('AK03/3: existing editor history can undo and redo exact alternative and sc
   assert.deepEqual(undoV2EditorHistory(undoV2EditorHistory(c)).script,p);
   assert.deepEqual(redoV2EditorHistory(undoV2EditorHistory(c)).script,s);
 });
-test('AK03/3: unchanged runtime consumes only explicit alternatives, keeps the default and does not reset clock on switch', () => {
+test('AK03/3+4: runtime consumes only explicit alternatives, keeps the default and does not reset clock on confirmed switch', () => {
   const p=scope(add(practice()).script,{kind:'toggle',poseId:rep}).script;
   let state=reduceV2Session(p,createV2Session(p),{type:'start'});
   assert.deepEqual(state.visiblePoseIds,[base]);
   state=reduceV2Session(p,state,{type:'tick',deltaMs:1000});
   const unknown=reduceV2Session(p,state,{type:'select_pose',atIndex:0,poseId:second});
   assert.strictEqual(unknown,state);
-  state=reduceV2Session(p,state,{type:'select_pose',atIndex:0,poseId:rep});
+  const transition={nodeId:state.nodeId,fromPoseId:base,toPoseId:rep};
+  assert.equal(reduceV2Session(p,state,{type:'select_pose',atIndex:0,poseId:rep}),state);
+  state=reduceV2Session(p,state,{type:'request_hold_switch',transition});
+  state=reduceV2Session(p,state,{type:'confirm_hold_switch',transition});
   assert.equal(state.localMs,1000);
   assert.deepEqual(state.visiblePoseIds,[rep]);
   assert.equal(viewV2Session(p,state).text?.cueId,'cue');
@@ -154,7 +157,10 @@ test('AK03/3: registry changes never rewrite existing authored alternatives; exp
   assert.equal(JSON.stringify(p),before);
   let state=reduceV2Session(p,createV2Session(p),{type:'start'});
   for(let i=0;i<5;i++) state=reduceV2Session(p,state,{type:'tick',deltaMs:1000});
-  state=reduceV2Session(p,state,{type:'select_pose',atIndex:0,poseId:rep});
+  const transition={nodeId:state.nodeId,fromPoseId:base,toPoseId:rep};
+  assert.equal(reduceV2Session(p,state,{type:'select_pose',atIndex:0,poseId:rep}),state);
+  state=reduceV2Session(p,state,{type:'request_hold_switch',transition});
+  state=reduceV2Session(p,state,{type:'confirm_hold_switch',transition});
   assert.equal(state.localMs,5000);
   assert.equal(viewV2Session(p,state).text?.kind,'T');
   assert.equal(remove(p).ok,false);

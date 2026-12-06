@@ -3,7 +3,9 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { isAdminRequest } from "@/lib/adminAuth";
 import { ALLOWED_PROPS } from "@/lib/yogiPropCatalog";
-import { loadYasuragiPosePreviews } from "@/features/yasuragi/lib/practice-library";
+import { buildYasuragiPosePreviews } from "@/features/yasuragi/lib/practice-library";
+import { getYogiKnowledgeStore } from "@/lib/yogiKnowledgeStore";
+import { buildV2HoldSwitchGuides } from "@/features/yasuragi/lib/practice-v2-hold-switch";
 import { readPracticeV2Draft } from "@/features/yasuragi/lib/practice-v2-draft-store";
 import { inspectPracticeV2 } from "@/features/yasuragi/lib/practice-v2-validator";
 import { toClientPosePreviews } from "@/features/yasuragi/lib/practice-preview-bridge";
@@ -23,7 +25,8 @@ export default async function YasuragiV2BrowserRehearsal({ params }: Props) {
   if (!DRAFT_ID.test(draftId)) notFound();
   const draft = await readPracticeV2Draft(draftId);
   if (!draft) notFound();
-  const all = await loadYasuragiPosePreviews();
+  const canonical = await getYogiKnowledgeStore().listPoses();
+  const all = buildYasuragiPosePreviews(canonical);
   const { report, script } = inspectPracticeV2(draft.script, { poses: all, equipmentKeys: ALLOWED_PROPS });
   if (!report.ok || !script || !report.previewImagesAvailable || report.warnings.some(item => item.code === "UNKNOWN_EQUIPMENT")) {
     return <main style={{ padding: "30px", maxWidth: 800, margin: "auto" }}>
@@ -34,5 +37,5 @@ export default async function YasuragiV2BrowserRehearsal({ params }: Props) {
   }
   const ids = new Set([...report.requiredPoseIds, ...report.optionalPoseIds]);
   const poses = toClientPosePreviews(Object.fromEntries(Object.entries(all).filter(([id]) => ids.has(id))));
-  return <YasuragiV2Player key={draft.sha256} script={script} poses={poses} mode="private-preview" />;
+  return <YasuragiV2Player key={draft.sha256} script={script} poses={poses} switchGuides={buildV2HoldSwitchGuides(script, canonical, poses)} mode="private-preview" />;
 }

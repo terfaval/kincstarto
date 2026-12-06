@@ -9,9 +9,10 @@ import type { PosePreview } from "../lib/practice-types";
 import type { V2Practice, V2Node, V2EquipmentTip } from "../lib/practice-v2-types";
 import {
   cancelV2Exit, createV2Session, reduceV2Session, viewV2Session,
-  type V2Event, type V2Session,
+  type V2Event, type V2Session, type V2HoldSwitch,
 } from "../lib/practice-v2-runtime";
 import YasuragiEquipmentImage from "./YasuragiEquipmentImage";
+import { holdSwitchChoices, requestableHoldSwitch, type V2HoldSwitchGuides } from "../lib/practice-v2-hold-switch";
 import { advanceBrowserClock } from "../lib/practice-v2-browser-clock";
 import { mountMiniWindow, requestMiniWindow, supportsMiniWindow, type MiniWindowHost } from "../lib/practice-v2-mini-window";
 import styles from "../styles/YasuragiV2Player.module.css";
@@ -27,15 +28,26 @@ type Info = { poseId: string; tab: "knowledge" | "alignment" };
 type Props = {
   script: V2Practice;
   poses: Record<string, PosePreview>;
+  switchGuides: V2HoldSwitchGuides;
   /** This version is ADMIN-ONLY. A future public route requires frozen releases and a new gate. */
   mode: "private-preview";
 };
 
 /** Player-shaped private browser rehearsal; no saved state, telemetry, or release reads. */
-export default function YasuragiV2Player({ script, poses, mode }: Props) {
+export default function YasuragiV2Player({ script, poses, switchGuides, mode }: Props) {
   const router = useRouter();
   const [session, setSession] = useState<V2Session>(() => createV2Session(script));
   const [info, setInfo] = useState<Info | null>(null);
+  const [loadedImages, setLoadedImages] = useState<ReadonlySet<string>>(() => new Set());
+  const [failedImages, setFailedImages] = useState<ReadonlySet<string>>(() => new Set());
+  const switchHeadingRef = useRef<HTMLHeadingElement>(null);
+  const currentPoseToolRef = useRef<HTMLButtonElement>(null);
+  const restoreSwitchFocus = useRef(false);
+  const [switchImageReadyFor, setSwitchImageReadyFor] = useState<V2HoldSwitch | null>(null);
+  const pendingSwitch = session.pendingHoldSwitch;
+  const switchFrom = pendingSwitch ? switchGuides[pendingSwitch.fromPoseId] : null;
+  const switchTo = pendingSwitch ? switchGuides[pendingSwitch.toPoseId] : null;
+  const switchImageReady = pendingSwitch !== null && switchImageReadyFor === pendingSwitch && !failedImages.has(pendingSwitch.toPoseId);
   const [equipment, setEquipment] = useState<V2EquipmentTip | null>(null);
   const [shortGuidance, setShortGuidance] = useState(false);
   const [miniWindow, setMiniWindow] = useState<MiniWindowHost | null>(null);
@@ -68,7 +80,7 @@ export default function YasuragiV2Player({ script, poses, mode }: Props) {
   // Keep the footer action visible through pauses and the mandatory exit.
   // Only the runtime authorizes Finish; fixed-duration nodes cannot be skipped.
   const finishSlot = (view.phase === "active" || view.phase === "exit") && node !== null && node.type !== "choice" && node.timing.mode === "self_paced";
-  const canFinishNow = view.canFinish && !info && !exitDialog;
+  const canFinishNow = view.canFinish && !info && !exitDialog && !pendingSwitch;
   const miniInfoOpen = miniWindow !== null && info !== null && infoPaused;
   const isEnd = view.phase === "completed" || view.phase === "aborted";
   const visibleEquipment = node && node.type !== "choice" && view.phase === "active" ? (node.guidance.equipment ?? []) : [];
@@ -81,6 +93,35 @@ export default function YasuragiV2Player({ script, poses, mode }: Props) {
   const send = useCallback((event: V2Event) => {
     setSession(previous => reduceV2Session(script, previous, event));
   }, [script]);
+
+  function noteImageLoaded(id: string) {
+    setLoadedImages(previous => previous.has(id) ? previous : new Set([...previous, id]));
+  }
+  function noteImageFailed(id: string) {
+    // Fail closed for this rehearsal; a reload can recover an unavailable asset.
+    setFailedImages(previous => previous.has(id) ? previous : new Set([...previous, id]));
+  }
+  function requestSwitch(target: string) {
+    if (node?.type !== "hold" || info || exitDialog || pendingSwitch) return;
+    const transition = requestableHoldSwitch(node, session, target, switchGuides, loadedImages, failedImages);
+    if (!transition) return;
+    setEquipment(null);
+    setSwitchImageReadyFor(null);
+    send({ type: "request_hold_switch", transition });
+  }
+  function finishSwitch(confirmed: boolean) {
+    if (!pendingSwitch || exitDialog) return;
+    if (confirmed && (!switchFrom || !switchTo || !switchImageReady)) return;
+    restoreSwitchFocus.current = true;
+    send({ type: confirmed ? "confirm_hold_switch" : "cancel_hold_switch", transition: pendingSwitch });
+  }
+  useEffect(() => {
+    if (pendingSwitch && !exitDialog) switchHeadingRef.current?.focus({ preventScroll: true });
+    else if (!pendingSwitch && restoreSwitchFocus.current) {
+      restoreSwitchFocus.current = false;
+      currentPoseToolRef.current?.focus({ preventScroll: true });
+    }
+  }, [pendingSwitch, exitDialog, miniWindow]);
 
   // The portal is only a view of this same reducer. Its window never owns session state.
   useEffect(() => {
@@ -103,7 +144,7 @@ export default function YasuragiV2Player({ script, poses, mode }: Props) {
   }
 
   async function openMiniWindow() {
-    if (openingRef.current || miniHostRef.current || info || exitDialog || !active) return;
+    if (openingRef.current || miniHostRef.current || info || exitDialog || pendingSwitch || !active) return;
     openingRef.current = true;
     setMiniOpening(true);
     setMiniNotice("");
@@ -162,7 +203,7 @@ export default function YasuragiV2Player({ script, poses, mode }: Props) {
   }, [active, view.paused, script, miniWindow]);
 
   function openInfo(poseId: string, trigger: HTMLButtonElement) {
-    if (!active || view.phase !== "active" || info) return;
+    if (!active || view.phase !== "active" || info || pendingSwitch) return;
     infoTriggerRef.current = trigger;
     setEquipment(null);
     send({ type: "pause", reason: "pose_info" });
@@ -186,7 +227,7 @@ export default function YasuragiV2Player({ script, poses, mode }: Props) {
   function dismissExit() {
     setExitDialog(false);
     setSession(previous => cancelV2Exit(previous));
-    (miniWindow?.window ?? window).requestAnimationFrame(() => exitTriggerRef.current?.focus());
+    (miniWindow?.window ?? window).requestAnimationFrame(() => { if (pendingSwitch) switchHeadingRef.current?.focus(); else exitTriggerRef.current?.focus(); });
   }
   function confirmExit() {
     send({ type: "confirm_exit" });
@@ -195,7 +236,7 @@ export default function YasuragiV2Player({ script, poses, mode }: Props) {
     router.replace(ADMIN_RETURN);
   }
   function togglePause() {
-    if (info || exitDialog) return;
+    if (info || exitDialog || pendingSwitch) return;
     if (manuallyPaused || backgroundPaused) {
       setSession(previous => {
         let next = previous;
@@ -306,7 +347,30 @@ export default function YasuragiV2Player({ script, poses, mode }: Props) {
       <div className={styles.arrivalActions}><button type="button" className={styles.primaryButton} disabled={!view.canStart || exitDialog} onClick={() => send({ type: "start" })}>Gyakorlás indítása <ArrowRight size={18} aria-hidden="true"/></button>
       <p className={styles.hint}>Az óra csak az indítás után kezdődik.</p></div>
     </section> : <>
-      <section className={`${styles.playerScene} ${isTransition ? styles.transition : ""} ${view.phase === "decision" ? styles.decisionScene : ""} ${miniInfoOpen ? styles.compactInfoScene : ""}`} aria-label="V2 gyakorlás lejátszása" inert={exitDialog}>
+      {pendingSwitch ? <section className={styles.switchScene} aria-labelledby="yasuragi-switch-title" inert={exitDialog}>
+        <div className={styles.switchInner}>
+          <span className={styles.eyebrow}>VÁLTOZATVÁLTÁS · AZ ÓRA ÁLL</span>
+          <h2 id="yasuragi-switch-title" ref={switchHeadingRef} tabIndex={-1}>{switchFrom?.name ?? pendingSwitch.fromPoseId} → {switchTo?.name ?? pendingSwitch.toPoseId}</h2>
+          {switchFrom && switchTo && !failedImages.has(pendingSwitch.toPoseId) ? <>
+            <img className={styles.switchArtwork} src={switchTo.imageUrl} alt={switchTo.name} onLoad={() => { noteImageLoaded(pendingSwitch.toPoseId); setSwitchImageReadyFor(pendingSwitch); }} onError={() => noteImageFailed(pendingSwitch.toPoseId)}/>
+            {!switchImageReady ? <p role="status">A célpóz képe betöltés alatt. Maradj kényelmes helyzetben; még ne válts.</p> : <>
+            <p>A gyakorlás ideje nem telik. Csak akkor válts, ha a közös vezetés mindkét pózhoz illik, és az új helyzet kényelmesen felvehető. Nem kell sietned.</p>
+            <ol className={styles.switchSteps}>
+              <li><strong>Hagyd el a jelenlegi tartást</strong><p>{switchFrom.exit}</p></li>
+              <li><strong>Készülj fel az új tartásra</strong><p>{switchTo.setup}</p></li>
+              <li><strong>Vedd fel az új tartást</strong><p>{switchTo.entry}</p></li>
+            </ol>
+            <p className={styles.switchCaution}>{switchTo.painNotes}</p>
+            {(!switchFrom.validated || !switchTo.validated) && <p className={styles.switchCaution}>Szerkesztői ászanaadatok; a szakértői validáció még hiányzik.</p>}
+            </>}
+          </> : <p role="status">A célpóz képe vagy útmutatója nem elérhető. Ne válts erre a változatra.</p>}
+          <div className={styles.switchActions}>
+            <button type="button" className={styles.switchConfirm} disabled={!switchFrom || !switchTo || !switchImageReady} onClick={() => finishSwitch(true)}>Felvettem az új pózt · Folytatás</button>
+            <button type="button" onClick={() => finishSwitch(false)}>Maradok az eredeti pózban</button>
+          </div>
+          <p>Csak akkor folytasd az eredeti pózzal, ha kényelmesen visszatértél abba. Ha egyik tartás sem megfelelő, helyezkedj el kényelmes, tehermentes helyzetben, és fejezd be a gyakorlást a Kilépés gombbal.</p>
+        </div>
+      </section> : <section className={`${styles.playerScene} ${isTransition ? styles.transition : ""} ${view.phase === "decision" ? styles.decisionScene : ""} ${miniInfoOpen ? styles.compactInfoScene : ""}`} aria-label="V2 gyakorlás lejátszása" inert={exitDialog}>
         <div className={styles.visualStage} aria-label="Gyakorlás képei">
           {view.phase === "decision" ? <div className={styles.decisionChoiceStage} aria-describedby="yasuragi-decision-question">
             <span className={styles.eyebrow}>LEHETSÉGES FOLYTATÁSOK</span>
@@ -320,15 +384,26 @@ export default function YasuragiV2Player({ script, poses, mode }: Props) {
                 <div className={styles.picture}>
                   <div className={styles.poseTools}>
                   {node?.type === "sequence" && <span className={styles.poseOrder} aria-hidden="true">{index + 1}</span>}
-                  <button className={styles.poseInfo} type="button" ref={el => { if (el && info?.poseId === poseId) infoTriggerRef.current = el; }} aria-label={`${pose?.name ?? poseId}: póztudnivalók`} onClick={event => openInfo(poseId, event.currentTarget)} disabled={view.phase !== "active" || exitDialog}><InfoIcon size={20} aria-hidden="true"/></button></div>
-                  {pose?.imageUrl ? <img src={pose.imageUrl} alt={pose.name} /> : <span className={styles.missing}>Kép nem érhető el: {poseId}</span>}
+                  <button className={styles.poseInfo} type="button" ref={el => { if (index === 0) currentPoseToolRef.current = el; if (el && info?.poseId === poseId) infoTriggerRef.current = el; }} aria-label={`${pose?.name ?? poseId}: póztudnivalók`} onClick={event => openInfo(poseId, event.currentTarget)} disabled={view.phase !== "active" || exitDialog}><InfoIcon size={20} aria-hidden="true"/></button></div>
+                  {pose?.imageUrl && !failedImages.has(poseId) ? <img src={pose.imageUrl} alt={pose.name} onLoad={() => noteImageLoaded(poseId)} onError={() => noteImageFailed(poseId)}/> : <span className={styles.missing}>Kép nem érhető el: {poseId}</span>}
                   {index === 0 && visibleEquipment.length > 0 && !info && <button type="button" ref={equipmentTriggerRef} className={styles.equipmentButton} aria-controls="yasuragi-equipment-tip" aria-expanded={equipment !== null} aria-label="Eszköztipp" onClick={() => setEquipment(current => current ? null : visibleEquipment[0])}><YasuragiEquipmentImage label={visibleEquipment[0].catalogKey}/></button>}
                 </div>
                 <figcaption className={styles.srOnly}>{node?.type === "sequence" && <span className={styles.srOnly}>{index + 1}. kép: </span>}{pose?.name ?? poseId}</figcaption>
-                {alternatives.length > 1 && view.phase === "active" && !info && <label className={styles.variationLabel}>
+                {node?.type === "hold" && alternatives.length > 1 && view.phase === "active" && !info && <div className={styles.holdVariants}>
+                  <span className={styles.variantTitle}>Választható változatok · {pose?.name ?? poseId}</span>
+                  <div className={styles.variantRail} role="group" aria-label="A tartás engedélyezett változatai">{holdSwitchChoices(node, poseId, switchGuides, failedImages).map(item => {
+                    const photo = poses[item.poseId];
+                    const ready = item.available && loadedImages.has(item.poseId) && loadedImages.has(poseId);
+                    return <button key={item.poseId} type="button" className={styles.variantCard} aria-pressed={item.selected} disabled={item.selected || view.paused || !ready || exitDialog} onClick={() => requestSwitch(item.poseId)}>
+                      {photo?.imageUrl && !failedImages.has(item.poseId) && item.available && <img src={photo.imageUrl} alt="" onLoad={() => noteImageLoaded(item.poseId)} onError={() => noteImageFailed(item.poseId)}/>}
+                      <span>{photo?.name ?? item.poseId}</span><small>{item.selected ? "Jelenlegi" : !item.available ? "Nem elérhető" : !ready ? "Kép betöltése…" : "Választás"}</small>
+                    </button>;
+                  })}</div>
+                </div>}
+                {node?.type === "sequence" && alternatives.length > 1 && view.phase === "active" && !info && <label className={styles.variationLabel}>
                   <span>Változat</span>
                   <select value={poseId} disabled={view.paused} onChange={e => send({ type: "select_pose", poseId: e.target.value, atIndex: index })}>
-                    {alternatives.map(id => <option key={id} value={id}>{poses[id]?.name ?? id}</option>)}
+                    {alternatives.map(id => <option key={id} value={id} disabled={id !== poseId && (!poses[id]?.imageUrl || failedImages.has(id))}>{poses[id]?.name ?? id}</option>)}
                   </select>
                 </label>}
               </figure>;
@@ -367,16 +442,16 @@ export default function YasuragiV2Player({ script, poses, mode }: Props) {
             {view.phase === "decision" && defaultChoice && <p className={styles.decisionDefault}>Ha nem választasz, innen folytatódik: <strong>{mini ? defaultChoice.miniLabel : defaultChoice.label}</strong>.</p>}
           </>}
         </section>
-      </section>
+      </section>}
       <footer className={styles.footer} inert={exitDialog}>
         <span className={styles.time} aria-label={`Eltelt gyakorlási idő ${formatTime(view.elapsedSec)}`}>{formatTime(view.elapsedSec)}</span>
         <div className={styles.footerControls}>
-          {!miniWindow && <label className={styles.miniControl}><input type="checkbox" checked={shortGuidance} onChange={e => setShortGuidance(e.target.checked)} /> Rövid útmutatás</label>}
-          <button type="button" disabled={Boolean(info) || exitDialog} onClick={togglePause}>{view.paused ? <Play size={16} aria-hidden="true"/> : <Pause size={16} aria-hidden="true"/>}{view.paused ? "Folytatás" : "Szünet"}</button>
+          {!miniWindow && <label className={styles.miniControl}><input type="checkbox" checked={shortGuidance} disabled={Boolean(pendingSwitch)} onChange={e => setShortGuidance(e.target.checked)} /> Rövid útmutatás</label>}
+          <button type="button" disabled={Boolean(info) || exitDialog || Boolean(pendingSwitch)} onClick={togglePause}>{view.paused ? <Play size={16} aria-hidden="true"/> : <Pause size={16} aria-hidden="true"/>}{pendingSwitch ? "Váltás" : view.paused ? "Folytatás" : "Szünet"}</button>
         </div>
         <div className={styles.footerRight}>
-          <span className={styles.phase}>{view.phase === "exit" ? "Átvezetés" : view.phase === "decision" ? "Választás" : "Gyakorlás"}</span>
-          {!miniWindow && active && miniSupported && <button type="button" ref={miniToggleRef} className={`${styles.miniToggle} ${styles.miniOpen}`} disabled={miniOpening || Boolean(info) || exitDialog} onClick={openMiniWindow} aria-label={miniOpening ? "Minilejátszó megnyitása folyamatban" : "Minilejátszó megnyitása"} title="Minilejátszó"><PictureInPicture2 size={18} aria-hidden="true"/><span className={styles.miniOpenLabel}>{miniOpening ? "Megnyitás…" : "Minilejátszó"}</span></button>}
+          <span className={styles.phase}>{pendingSwitch ? "Változatváltás" : view.phase === "exit" ? "Átvezetés" : view.phase === "decision" ? "Választás" : "Gyakorlás"}</span>
+          {!miniWindow && active && miniSupported && !pendingSwitch && <button type="button" ref={miniToggleRef} className={`${styles.miniToggle} ${styles.miniOpen}`} disabled={miniOpening || Boolean(info) || exitDialog} onClick={openMiniWindow} aria-label={miniOpening ? "Minilejátszó megnyitása folyamatban" : "Minilejátszó megnyitása"} title="Minilejátszó"><PictureInPicture2 size={18} aria-hidden="true"/><span className={styles.miniOpenLabel}>{miniOpening ? "Megnyitás…" : "Minilejátszó"}</span></button>}
           {finishSlot && <button type="button" className={styles.finishButton} disabled={!canFinishNow} onClick={() => send({ type: "finish" })} aria-label="Tovább a saját ritmusú egységből, biztonságos átvezetés">Tovább <span aria-hidden="true">→</span></button>}
         </div>
 

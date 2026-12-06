@@ -3,7 +3,9 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { isAdminRequest } from "@/lib/adminAuth";
 import { ALLOWED_PROPS } from "@/lib/yogiPropCatalog";
-import { loadYasuragiPosePreviews } from "@/features/yasuragi/lib/practice-library";
+import { buildYasuragiPosePreviews } from "@/features/yasuragi/lib/practice-library";
+import { getYogiKnowledgeStore } from "@/lib/yogiKnowledgeStore";
+import { buildV2HoldSwitchGuides } from "@/features/yasuragi/lib/practice-v2-hold-switch";
 import { inspectPracticeV2 } from "@/features/yasuragi/lib/practice-v2-validator";
 import { toClientPosePreviews } from "@/features/yasuragi/lib/practice-preview-bridge";
 import { YASURAGI_V2_UX_DEMO } from "@/features/yasuragi/lib/practice-v2-ux-demo";
@@ -20,7 +22,8 @@ export const revalidate = 0;
 export default async function YasuragiV2DemoPage() {
   if (!(await isAdminRequest())) redirect("/login");
   if (process.env.NODE_ENV === "production") notFound();
-  const all = await loadYasuragiPosePreviews();
+  const canonical = await getYogiKnowledgeStore().listPoses();
+  const all = buildYasuragiPosePreviews(canonical);
   const { report, script } = inspectPracticeV2(YASURAGI_V2_UX_DEMO, {
     poses: all, equipmentKeys: ALLOWED_PROPS,
   });
@@ -33,5 +36,5 @@ export default async function YasuragiV2DemoPage() {
   }
   const ids = new Set([...report.requiredPoseIds, ...report.optionalPoseIds]);
   const poses = toClientPosePreviews(Object.fromEntries(Object.entries(all).filter(([id]) => ids.has(id))));
-  return <YasuragiV2Player key="yasuragi-ui-demo" script={script} poses={poses} mode="private-preview" />;
+  return <YasuragiV2Player key="yasuragi-ui-demo" script={script} poses={poses} switchGuides={buildV2HoldSwitchGuides(script, canonical, poses)} mode="private-preview" />;
 }
