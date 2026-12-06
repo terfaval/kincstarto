@@ -61,3 +61,8 @@
 
 .downloadIcon { color: #fffdf5; stroke: currentColor; flex: none; }
 .primaryButton:disabled .downloadIcon { color: #fffdf5; }
+
+.bibEditor { display:grid; gap:12px; width:100%; min-width:0; border:0; padding:0; margin:0; }
+.bibEditor label { display:grid; gap:5px; font-size:.82rem; font-weight:650; min-width:0; }
+.bibEditor input,.bibEditor select { width:100%; min-width:0; padding:9px; border:1px solid #c9b99f; border-radius:8px; background:#fffdf7; color:#3a3126; font:inherit; }
+.bibEditor button { justify-self:start; }

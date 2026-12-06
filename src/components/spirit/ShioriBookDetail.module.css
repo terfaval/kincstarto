@@ -135,3 +135,9 @@
    Its navigation must stay in the normal layout, unlike the desktop modal. */
 .embedded .toolbar { position:relative;top:auto;right:auto;width:100%; }
 @media (prefers-reduced-motion:reduce) { .backdrop { backdrop-filter:none; } }
+
+.bibliographyLine { margin:-20px 0 24px; color:#75634d; font:.82rem/1.5 Georgia,serif; overflow-wrap:anywhere; }
+.bibliography { margin:0; display:grid; gap:7px; font:.84rem/1.5 Georgia,serif; }
+.bibliography > div { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.5fr); gap:12px; }
+.bibliography dt { color:#75634d; }
+.bibliography dd { margin:0; color:#36342f; overflow-wrap:anywhere; }

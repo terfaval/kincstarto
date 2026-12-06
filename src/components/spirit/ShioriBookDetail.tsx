@@ -1,5 +1,6 @@
 "use client";
 
+import { BIBLIOGRAPHY_FIELDS, bibliographyLine } from "@/lib/shioriBibliography";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ArrowLeft, X } from "lucide-react";
 import type { SpiritBook, SpiritPill, SpiritStatus } from "@/lib/spiritSchema";
@@ -120,6 +121,7 @@ export default function ShioriBookDetail({ initialBook, books, themePills, tagLa
       <p className={styles.kicker}>Shiori · Könyvtár</p>
       <h2 id={titleId} className={styles.bookTitle}>{book.title}</h2>
       <p className={styles.author}>{book.author}</p>
+      {bibliographyLine(book) && <p className={styles.bibliographyLine}>{bibliographyLine(book)}</p>}
       <section className={styles.section}><h3>Rövid ismertető</h3><p>{book.summary_short}</p></section>
       <section className={styles.section}><h3>Kinek ajánlott?</h3><p>{book.recommendation}</p></section>
       {book.themes.length > 0 && <section className={styles.section}><h3>Kulcstémák</h3><div className={styles.pills}>{book.themes.map((id) => <span className={styles.pill} key={id}>{themeLabel(id)}</span>)}</div></section>}
@@ -130,7 +132,6 @@ export default function ShioriBookDetail({ initialBook, books, themePills, tagLa
     ...(book.prerequisites ?? []).map((item) => `Előismeret: ${themeLabel(item)}`),
     LANGUAGE[book.language] ?? book.language,
     FORMAT[book.format] ?? book.format,
-    book.year,
     TRADITION[book.tradition] ?? book.tradition,
   ].filter((item): item is string => Boolean(item));
   const rightContent = (
@@ -138,6 +139,7 @@ export default function ShioriBookDetail({ initialBook, books, themePills, tagLa
       {book.summary_long && <section className={styles.section}><h3>Részletes ismertető</h3><p>{book.summary_long}</p></section>}
       {!!book.tags?.length && <section className={styles.section}><h3>Címkék</h3><div className={styles.pills}>{book.tags.map((tag) => <span className={`${styles.pill} ${styles.pillSmall}`} key={tag}>{tagLabel(tag)}</span>)}</div></section>}
       {facts.length > 0 && <section className={styles.section}><h3>Olvasási tudnivalók</h3><div className={styles.pills}>{facts.map((item, index) => note(item, String(index)))}</div></section>}
+      {BIBLIOGRAPHY_FIELDS.some(({key}) => book[key] !== undefined) && <section className={styles.section}><h3>Bibliográfiai adatok</h3><dl className={styles.bibliography}>{BIBLIOGRAPHY_FIELDS.filter(({key}) => book[key] !== undefined).map(({key,label}) => <div key={key}><dt>{label}</dt><dd>{book[key]}</dd></div>)}</dl></section>}
       {book.cautions && <section className={styles.section}><h3>Mire érdemes figyelni?</h3><p>{book.cautions}</p></section>}
       {relatedSection}
       {canManagePrivate && onBookSaved && (

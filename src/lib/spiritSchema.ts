@@ -41,6 +41,13 @@ export const SpiritBookSchema = z.object({
   tags: z.array(z.string().min(1)).optional(),
   notes: z.string().min(1).optional(),
   year: z.string().min(1).optional(),
+  publisher: z.string().min(1).max(500).refine(value => Boolean(value.trim()), "Empty bibliography value.").optional(),
+  translator: z.string().min(1).max(500).refine(value => Boolean(value.trim()), "Empty bibliography value.").optional(),
+  original_title: z.string().min(1).max(500).refine(value => Boolean(value.trim()), "Empty bibliography value.").optional(),
+  original_year: z.string().min(1).max(500).refine(value => Boolean(value.trim()), "Empty bibliography value.").optional(),
+  edition: z.string().min(1).max(500).refine(value => Boolean(value.trim()), "Empty bibliography value.").optional(),
+  isbn: z.string().min(1).max(500).refine(value => Boolean(value.trim()), "Empty bibliography value.").optional(),
+  page_count: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
   related: z.array(z.string().min(1)).optional(),
 });
 

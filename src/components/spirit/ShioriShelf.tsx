@@ -219,7 +219,7 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
     return sortedAll.filter((book) => {
       const labelText = book.themes.map((slug) => themePills.find((pill) => pill.slug === slug)?.label ?? slug);
       const tags = (book.tags ?? []).map((tag) => tagLabels[tag] ?? tag);
-      const content = normalized([book.title, book.author, book.summary_short, book.summary_long ?? "", ...labelText, ...tags].join(" "));
+      const content = normalized([book.title, book.author, book.publisher, book.translator, book.original_title, book.isbn, book.year, book.summary_short, book.summary_long ?? "", ...labelText, ...tags].join(" "));
       if (needle && !content.includes(needle)) return false;
       const values: Record<FilterGroup, string[]> = {
         categories: [book.primary_category_id || groupByBook.get(book.id) || ""],

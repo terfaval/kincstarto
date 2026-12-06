@@ -1,11 +1,12 @@
 import type { SpiritBook, SpiritLibrary } from "./spiritSchema";
+import { BIBLIOGRAPHY_FIELDS } from "./shioriBibliography.ts";
 
 export type SpiritJsonImportMode = "add" | "upsert";
 
 export type SpiritJsonImportSummary = {
   received: number;
   added: string[];
-  updated: { id: string; fields: string[]; relatedBefore?: string[]; relatedAfter?: string[] }[];
+  updated: { id: string; fields: string[]; relatedBefore?: string[]; relatedAfter?: string[]; bibliography?: { field: string; before: string | number | null; after: string | number | null }[] }[];
   unchanged: number;
   skippedExisting: number;
   ignoredPersonalFields: number;
@@ -26,12 +27,12 @@ const EDITORIAL_FIELDS = [
   "primary_category_id", "cover_family", "spine_family", "cover_tag_ids",
   "tradition", "level", "summary_short", "summary_long", "recommendation",
   "themes", "language", "format", "prerequisites", "cautions",
-  "tags", "year", "related",
+  "tags", "related", ...BIBLIOGRAPHY_FIELDS.map(({key}) => key),
 ] as const satisfies readonly (keyof SpiritBook)[];
 const OPTIONAL_FIELDS = new Set<string>([
   "author_sort_key", "author_display_short", "primary_category_id",
   "cover_family", "spine_family", "cover_tag_ids", "summary_long",
-  "prerequisites", "cautions", "tags", "year", "related",
+  "prerequisites", "cautions", "tags", "related", ...BIBLIOGRAPHY_FIELDS.map(({key}) => key),
 ]);
 const ALLOWED_FIELDS = new Set<string>(["id", "status", "notes", ...EDITORIAL_FIELDS]);
 const SLUG_RE = /^[a-z0-9_]+$/;
@@ -103,6 +104,12 @@ export function planSpiritJsonImport(current: SpiritLibrary, source: unknown, mo
     for (const field of EDITORIAL_FIELDS) {
       if (!Object.hasOwn(row, field)) continue;
       const value = row[field];
+      if (value !== null && BIBLIOGRAPHY_FIELDS.some(({key}) => key === field) && field !== "year") {
+        if (field === "page_count" ? typeof value !== "number" || !Number.isSafeInteger(value) || value < 1 :
+          typeof value !== "string" || !value.trim() || value.length > 500) {
+          throw new SpiritJsonImportError(`Érvénytelen bibliográfiai mező: ${id}.${field}`);
+        }
+      }
       if (value === null) {
         if (!OPTIONAL_FIELDS.has(field)) {
           throw new SpiritJsonImportError(`A kötelező mező nem törölhető: ${id}.${field}`);
@@ -128,6 +135,11 @@ export function planSpiritJsonImport(current: SpiritLibrary, source: unknown, mo
           id, fields: changedFields,
           ...(changedFields.includes("related") ? {
             relatedBefore: oldBook.related ?? [], relatedAfter: (next.related as string[] | undefined) ?? [],
+          } : {}),
+          ...(BIBLIOGRAPHY_FIELDS.some(({key}) => changedFields.includes(key)) ? {
+            bibliography: BIBLIOGRAPHY_FIELDS.filter(({key}) => changedFields.includes(key)).map(({key}) => ({
+              field: key, before: oldBook[key] ?? null, after: (next[key] as string | number | undefined) ?? null,
+            })),
           } : {}),
         });
       }
