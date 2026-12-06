@@ -43,7 +43,7 @@ No new dependencies, runtime audio logic, or UI changes. Verify the Home Screen 
 
 When Codex has access to the local checkout and can run the relevant checks, it verifies the change directly and gives the user ticket-scoped Git commands after success.
 
-The ZIP workflow includes two assistant-prepared PowerShell blocks. The user applies the changed-files-only patch in the local repository, runs the first block and shares the relevant verification output. The assistant diagnoses failures and prepares a correction if needed. After successful verification, the assistant prepares the ticket-specific Git block, which the user reviews and confirms locally before commit and push. The newest supplied ZIP supersedes older unpacked copies. See the [development workflow](DEVELOPMENT_WORKFLOW.md) for the checks and Git guards.
+The ZIP workflow includes one assistant-prepared PowerShell block with verification and a guarded ticket-scoped commit after successful checks. The user reviews the staged diff and confirms locally. Push is a separate authorized operation. The assistant diagnoses failures and prepares a correction if needed. The newest supplied ZIP supersedes older unpacked copies. See the [development workflow](DEVELOPMENT_WORKFLOW.md) for the checks and Git guards.
 
 `Base` omits large media by design, so when the requested work involves precise sound/image assets, ask for a targeted `Custom` archive or use `Full`; never infer media deletion from its absence.
 
@@ -216,3 +216,16 @@ Prepared against the supplied 2026-12-06 source ZIP. Pending verification in the
 - Both book JSON and Unified Authoring import planners accept the new fields; omission preserves values, explicit null removes an optional field. The Startup includes machine-readable `bibliography_fields` and authoring instructions. Existing format identifiers remain v1. The admin preview displays before/after bibliography values for updated books.
 - The active Könyvtárműhely (+) allows editing bibliography from a fresh Startup snapshot and prepares a one-book Result in memory; the same approved preview/apply and SHA/ETag gates are used. No old save endpoint reactivation. Book detail shows a compact publisher/year/page line and structured details; shelf search also considers publisher, translator, original title, ISBN and year. Decorative book spines/covers are unchanged.
 - The full catalog research and migration of prose-embedded bibliographic information are separate editorial work against a fresh live Startup after the code is deployed. The installed ChatGPT skill is external to this ZIP; its current workflow can use the expanded Startup contract. See `docs/SHIORI_BIBLIOGRAPHY.md` for field and verification notes.
+
+## Yasuragi ASANA-REVIEW-001 — képes katalógusexport (2026-12-06, prepared)
+
+- A friss ZIP U07a-c Ászanaműhelyéhez csak olvasó, böngészőoldali ZIP export került. Aktuális snapshot, mindkét meglévő képslot, eredeti bájtok, hash, teljes vásznú contact sheet, alfa/méret mérés; nincs perzisztencia, publikálás, kép- vagy skillcsere.
+- A forrásból hiányzó új jóváhagyott karakter/stílus/léptékreferenciák explicit `not_configured`; történeti képrevíziók és Result import még nincsenek az exportfolyamatban. Nem élő leltár.
+- Ticket és korlátok: `docs/YASURAGI_ASANA_REVIEW_001_20261206.md`. Célzott tesztek a forráspéldányon, teljes TypeScript/Next build és böngészős ZIP QA a helyi checkoutban ellenőrizendő. Nincs deploy vagy live adatírás.
+
+## Yasuragi ASANA-REVIEW-002 — Catalogue QA Workspace (2026-12-06, prepared)
+
+- REVIEW-001 local tests, TypeScript, production build and live ZIP export succeeded per operator feedback. The first export contained 74 poses and 75 image slots; not a current live count. Commit status not independently verified.
+- New admin view `?view=review`: current canonical catalogue, whole-canvas gallery, primary and existing front slots, filters, selected-image byte hash and technical observations, optional local visual comparison, five independent QA verdicts, role and remediation notes. No catalogue or asset writes.
+- Local JSON review draft can be downloaded and restored only after revision/ref/byte checks. It is not the final Startup/Result import contract; no server apply or approval. Stale work can be backed up as unverified notes. Manual browser/mobile QA and full project checks remain pending. See `docs/YASURAGI_ASANA_REVIEW_002_20261206.md`.
+- Workflow update: successful verification blocks now end with guarded exact-path commit, not a separate later commit; push remains separate.

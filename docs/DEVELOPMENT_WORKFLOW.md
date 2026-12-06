@@ -2,7 +2,7 @@
 
 ## Principle
 
-A fresh source ZIP starts a ZIP-based development round. The assistant prepares the **smallest coherent patch**, the checks appropriate to its risk, and a guarded Git block after verification succeeds. The user runs both PowerShell blocks in the local repository.
+A fresh source ZIP starts a ZIP-based development round. The assistant prepares the **smallest coherent patch**, the checks appropriate to its risk, and a guarded commit at the end of the same verification PowerShell block. The user runs it in the local repository. Push is separate.
 
 ## Local Codex round
 
@@ -17,12 +17,12 @@ local Kincstarto repo (source of truth)
   -> scripts/create-main-zip.ps1 (Base / Full / Custom)
   -> assistant reads AGENTS.md, docs/HANDOFF.md, this workflow
   -> assistant reads current ticket and only relevant code/dependencies
-  -> assistant returns changed-files-only patch ZIP and verification block
+  -> assistant returns changed-files-only patch ZIP and verification + guarded commit block
   -> user extracts it into existing repo, preserving relative paths
-  -> user runs the checks and returns the relevant output
-  -> on failure: assistant returns a corrected patch and checks
-  -> on success: assistant provides the guarded commit and push block
-  -> user reviews the staged summary, confirms commit and push, and returns the Git result
+  -> user runs the checks
+  -> on failure: stop before staging; assistant returns a corrected patch and checks
+  -> on success: verify index, stage ticket paths, review summary, confirm commit
+  -> user returns verification and Git results; push only as a separate authorized operation
   -> user creates a fresh snapshot for the next substantial round
 ```
 
@@ -66,15 +66,15 @@ The current `package.json` offers `dev`, `build`, `start`, `lint`; it does **not
 - Ask for all output relevant to those checks, including errors and manual results. Ask the user to redact sensitive values and keep private inputs, reports and personal logs local.
 - On failure, send the smallest correction and the checks to rerun. Use a fresh source ZIP if the local files have diverged from the last snapshot and patch.
 
-## Guarded commit and push block
+## Guarded commit at the end of the verification block
 
-Prepare this second copyable Windows PowerShell block after the patch passes verification. Include the exact ticket paths and commit message. Use the branch and remote established for this checkout or by the user.
+Include these steps in the same copyable PowerShell block, after all required automated checks pass. Include exact ticket paths, expected branch and commit message. Do not invent a branch; if it is not established, ask the operator to confirm the displayed current branch. A push is a separate authorized operation.
 
-1. Enter the checkout, check the expected branch and push remote, and require an empty staging area. Stop on a failed command or unexpected state and preserve unrelated changes.
+1. Enter the checkout, check the expected branch and require an empty staging area. Stop on a failed command or unexpected state and preserve unrelated changes.
 2. Verify every listed file exists. Handle intentional deletions or renames explicitly when the ticket requires them. Stage only the listed paths with `git --literal-pathspecs add -- $files`.
 3. Read the staged paths with `git -c core.quotePath=false diff --cached --no-renames --name-only` and require an exact match with the list. Run `git diff --cached --check` and display `git diff --cached --stat`. Check the exit code after each native command.
-4. Use `Read-Host` to ask for confirmation, naming the ticket and push target. Proceed only on `yes`. On cancellation, stop before committing and report that the selected files remain staged. After confirmation, repeat the branch, staged-path and staged-diff checks before committing.
-5. Commit with the prepared message, then push the expected branch to the specified remote with a normal push. If push fails, preserve the local commit and use the error to diagnose the failure. Never force push or retry by creating another commit.
+4. Use `Read-Host` to ask for confirmation, naming the ticket and branch. Proceed only on `yes`. On cancellation, stop before committing and report that the selected files remain staged. After confirmation, repeat the branch, staged-path and staged-diff checks before committing.
+5. Commit with the prepared message. Push only in a separate explicitly authorized step, after confirming the expected branch and remote. If push fails, preserve the local commit. Never force push or retry by creating another commit.
 6. Show the new commit hash and subject and `git status --short`. Ask the user to return the relevant Git output, with sensitive values redacted, so the assistant can confirm the result.
 
 Run any required production build before staging. Reuse a successful build against the same patch when it still applies.
@@ -89,4 +89,4 @@ Run any required production build before staging. Reuse a successful build again
 - `SPEC.md`: historical v0 MVP, **not** a current inventory or blanket scope prohibition.
 - `TICKETS/` and `docs/superpowers/`: project history; apply only when relevant and still accurate.
 
-With the patch, summarize the change, list the changed paths, say what was verified, and give the verification block and any manual checks. After the verification result, provide the Git block or the next correction. Close the round with the confirmed outcome and any remaining limitation.
+With the patch, summarize the change, list the changed paths, say what was verified, and give the verification block and any manual checks. The same block includes the guarded commit; after the result, provide a correction if needed. Close the round with the confirmed outcome and any remaining limitation.

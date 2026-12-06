@@ -11,20 +11,20 @@ function canvas(w: number, h: number) {
   if (!ctx) throw new Error("A böngésző nem támogatja a képfeldolgozást.");
   return { el, ctx };
 }
-async function snapshot(signal: AbortSignal): Promise<{ poses: Pose[]; revision: string }> {
+export async function snapshot(signal: AbortSignal): Promise<{ poses: Pose[]; revision: string }> {
   const res = await fetch(SNAPSHOT, { cache: "no-store", credentials: "same-origin", signal });
   if (!res.ok) throw new Error("Az aktuális ászanatár nem olvasható.");
   const value = await res.json();
   if (!Array.isArray(value.poses) || typeof value.revision !== "string") throw new Error("Érvénytelen katalógusválasz.");
   return value;
 }
-function imageUrl(ref: string) {
+export function imageUrl(ref: string) {
   // Reuse existing authenticated proxy; only known image paths, never arbitrary URLs.
   if (/^\/yogi-images\/[a-zA-Z0-9_./-]+$/.test(ref) && !ref.includes("..")) return resolveYogiImageUrl(ref);
   try { const u = new URL(ref); if (u.protocol === "https:" && !u.username && !u.password && !u.port && !u.search && !u.hash && /^\/yogi\/images\/[a-zA-Z0-9_./-]+$/.test(u.pathname) && !u.pathname.includes("..")) return resolveYogiImageUrl(ref); } catch { /* unsupported */ }
   return "";
 }
-async function readImage(url: string, signal: AbortSignal) {
+export async function readImage(url: string, signal: AbortSignal) {
   const response = await fetch(url, { cache: "no-store", credentials: "same-origin", signal, redirect: "error" });
   if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
   const reader = response.body.getReader(), chunks: Uint8Array[] = [];
