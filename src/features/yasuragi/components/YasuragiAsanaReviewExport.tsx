@@ -31,10 +31,10 @@ export default function YasuragiAsanaReviewExport() {
     } finally { controller.current=null; setBusy(false); }
   }
   return <section className={styles.reviewExport} aria-label="Képes katalógusfelülvizsgálat">
-    <div><strong>Teljes képes felülvizsgálati ZIP</strong><p>Aktuális mentett ászanatár, eredeti képek, azonos vásznú képlapok, technikai mérések és a mentett QA (ha elérhető). Csak olvasás; nem menti a szerkesztőben lévő változtatásokat, és nem publikál. Nagy csomaghoz asztali böngésző ajánlott.</p></div>
-    <label className={styles.reviewReference}>Koncepcióreferencia (opcionális, csak a ZIP-be kerül)<input type="file" accept="image/png,image/webp,image/jpeg" disabled={busy} onChange={event=>setReferenceFile(event.target.files?.[0])}/></label>
+    <div><strong>1. Startup ZIP exportálása</strong><p>Aktuális ászanatár, képek, mérési adatok és mentett QA. Töltsd fel a csomagot a GPT-nek. Az export csak olvas; a nem mentett változtatások nem kerülnek bele.</p></div>
+    <details><summary>Opcionális koncepcióreferencia</summary><label className={styles.reviewReference}>Koncepcióreferencia (opcionális, csak a ZIP-be kerül)<input type="file" accept="image/png,image/webp,image/jpeg" disabled={busy} onChange={event=>setReferenceFile(event.target.files?.[0])}/></label></details>
     <div className={styles.reviewActions}>
-      <button type="button" disabled={busy} onClick={()=>void run()}>{busy?"Export folyamatban…":"ZIP összeállítása"}</button>
+      <button type="button" disabled={busy} onClick={()=>void run()}>{busy?"Export folyamatban…":"Startup ZIP összeállítása"}</button>
       {busy&&<button type="button" onClick={()=>controller.current?.abort()}>Megszakítás</button>}
       {download&&<a href={download.url} download={download.filename}>ZIP letöltése</a>}
     </div>

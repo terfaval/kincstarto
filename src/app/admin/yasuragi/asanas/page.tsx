@@ -30,10 +30,10 @@ export default async function YasuragiAsanasPage({ searchParams }: Props) {
     </header>
     <nav className={styles.tabs} aria-label="Ászanatár fő munkamódok">
       <Link href="/admin/yasuragi/asanas" aria-current={view === "studio" ? "page" : undefined} className={`${styles.tab} ${view === "studio" ? styles.active : ""}`}>Ászanaműhely</Link>
-      <Link href="/admin/yasuragi/asanas?view=review" aria-current={view === "review" ? "page" : undefined} className={`${styles.tab} ${view === "review" ? styles.active : ""}`}>Katalógus QA <small>Egységes képes felülvizsgálat</small></Link>
+      <Link href="/admin/yasuragi/asanas?view=review" aria-current={view === "review" ? "page" : undefined} className={`${styles.tab} ${view === "review" ? styles.active : ""}`}>GPT képes munkamenet <small>Startup · Result · QA</small></Link>
       <Link href="/admin/yasuragi/asanas?view=families" aria-current={view === "families" ? "page" : undefined} className={`${styles.tab} ${view === "families" ? styles.active : ""}`}>Pózcsaládok <small>Variációk és kapcsolatok</small></Link>
     </nav>
-    {(view === "studio" || view === "review") && <YasuragiAsanaReviewExport />}
+    {view === "review" && <YasuragiAsanaReviewExport />}
     <details className={styles.advanced} open={view === "images" || view === "legacy"}>
       <summary>Haladó és korábbi szerkesztőeszközök</summary>
       <nav className={styles.tabs} aria-label="Ászanatár módok">
