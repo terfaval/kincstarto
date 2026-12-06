@@ -1,4 +1,5 @@
-import { ACTIONS, DIMENSIONS, ROLES, VERDICTS } from "./asana-review-workspace.ts";
+import { readReviewRegistry, reconcileReviews, makeReviewDraft, type ReviewRegistry } from "./asana-review-persistence.ts";
+import { ACTIONS, DIMENSIONS, ROLES, VERDICTS, reviewRows } from "./asana-review-workspace.ts";
 import { RESULT_SCHEMA } from "./asana-review-result.ts";
 import type { Pose } from "@/lib/yogiKnowledgeSchema";
 import { resolveYogiImageUrl } from "../../../lib/yogiImageUrl.ts";
@@ -41,6 +42,8 @@ function label(ctx: CanvasRenderingContext2D, value: string, x: number, y: numbe
 }
 export async function createAsanaReviewExport(signal: AbortSignal, progress: (text: string) => void, referenceFile?: File) {
   const start = await snapshot(signal);
+  let registry:ReviewRegistry|null=null;
+  try {registry=await readReviewRegistry(signal);} catch {signal.throwIfAborted(); /* export remains possible, explicitly marked unavailable */}
   if (start.poses.length > 500) throw new Error("A katalógus meghaladja az export 500 rekordos korlátját.");
   const exportId = crypto.randomUUID(), generatedAt = new Date().toISOString();
   const files: ReviewFile[] = []; let total = 0;
@@ -97,6 +100,11 @@ export async function createAsanaReviewExport(signal: AbortSignal, progress: (te
   // Compare image references and actual exported fields too, in case overrides changed independently of the head.
   if (end.revision !== start.revision || JSON.stringify(end.poses) !== JSON.stringify(start.poses)) throw new Error("Az ászanatár export közben megváltozott. Indíts új exportot.");
   add(jsonFile("catalogue/poses.json",catalogue)); add(jsonFile("catalogue/assets.json",rows)); add(jsonFile("contact-sheets/index.json",pages));
+  // Use the exact bytes included in this ZIP, never infer QA from image status.
+  const bySlot=new Map(rows.map(row=>[JSON.stringify([row.poseId,row.slot]),row]));
+  const checked=registry?.draft?await reconcileReviews(registry.draft,reviewRows(start.poses),async row=>bySlot.get(row.key)?.checksum??null,signal):{active:[],stale:[]};
+  add(jsonFile("catalogue/qa-review.json",{schema:"yasuragi.asana-review.saved-qa-export.v1",status:registry?registry.draft?"saved":"not_saved":"unavailable",savedAt:registry?.savedAt??null,sourceRevision:registry?.draft?.catalogueRevision??null,draft:makeReviewDraft(start.revision,checked.active),inactive:checked.stale,note:"Editorial proposals only; active entries match the exported slot and image bytes. Inactive decisions are historical, not current QA."}));
+  if(registry){const after=await readReviewRegistry(signal);if(after.version!==registry.version)throw new Error("A mentett QA export közben megváltozott. Indíts új exportot.");}
   let conceptAnchor: {path:string;checksum:string;status:string}|null = null;
   if (referenceFile) {
     if (referenceFile.size < 1 || referenceFile.size > MAX_IMAGE) throw new Error("A referenciakép legfeljebb 8 MiB lehet.");
@@ -107,11 +115,13 @@ export async function createAsanaReviewExport(signal: AbortSignal, progress: (te
     add({path,bytes});
   }
   add(jsonFile("references/status.json",{characterMaster:"not_configured",styleMaster:"not_configured",scaleReferenceSet:"not_configured",conceptAnchor,note:"No approved master registry exists in this source. Operator-supplied concept anchor is not automatic master approval."}));
-  add(textFile("README.md","# Yasuragi asana review\nRead-only snapshot of current catalogue image slots, not historical image revisions. Original image bytes; contact sheets show full source canvas, not cropped figures. Unpublished includes draft, verified and archived content. Technical observations do not establish anatomy, identity, scale or publication approval. Missing or unreadable files are explicitly marked. Reference masters are not configured; an optional operator-supplied concept anchor is labelled separately.\n"));
+  add(textFile("README.md","# Yasuragi asana review\nRead-only snapshot of current catalogue image slots, not historical image revisions. Original image bytes; contact sheets show full source canvas, not cropped figures. Unpublished includes draft, verified and archived content. Technical observations do not establish anatomy, identity, scale or publication approval. Missing or unreadable files are explicitly marked. catalogue/qa-review.json contains saved editorial QA matched to exported image bytes; inactive historical decisions are not current QA. An unavailable registry is not an empty registry. Reference masters are not configured; an optional operator-supplied concept anchor is labelled separately.\n"));
   add(jsonFile("review-contract.json",{schema:RESULT_SCHEMA,proposalOnly:true,sourceExportId:exportId,sourceCatalogueRevision:start.revision,requiredReviewFields:["poseId","slot","checksum","qa","role","action","notes"],qaDimensions:DIMENSIONS,verdicts:VERDICTS,roles:ROLES,actions:ACTIONS,optionalTransform:{fields:["scalePercent","offsetX","offsetY"],base:"whole_canvas_contain",origin:"canvas_center",offsetUnit:"output_px",outputCanvas:1536,scalePercentRange:[25,200],offsetRange:[-768,768],integerOnly:true,allowedActions:["rescale","reposition"],role:"illustration"},notes:["Use exact poseId, slot and checksum from catalogue/assets.json. Omit unavailable images; missing slots use null checksum, undecided role, all pending QA and create_missing or manual_review action.","Result must contain at least one review. For reposition scalePercent must be 100. Do not include corrected image bytes; render transformations via Scale Editor after review.","The importer verifies current revision and source image bytes, not a signed export registry. Review decisions remain proposals; no publication or automatic image replacement."]}));
   add(jsonFile("result-template.json",{schema:RESULT_SCHEMA,proposalOnly:true,sourceExportId:exportId,sourceCatalogueRevision:start.revision,reviews:[]}));
   const fileIndex = []; for (const file of files) { signal.throwIfAborted(); fileIndex.push({path:file.path,bytes:file.bytes.length,sha256:await sha256(file.bytes)}); }
   const counts={poses:catalogue.length,slots:rows.length,included:rows.filter(r=>r.state==="included").length,missing:rows.filter(r=>r.state==="missing").length,unavailable:rows.filter(r=>r.state==="unavailable").length,measurementPending:rows.filter(r=>r.state==="included"&&!r.technical).length};
-  add(jsonFile("manifest.json",{schema:"yasuragi.asana-review.startup.v1",exportId,generatedAt,catalogueRevision:start.revision,scope:"current-catalogue-all-statuses",proposalOnly:true,counts,files:fileIndex,scalePolicy:{mode:"character-relative",normalizeBoundingBox:false,targetCanvas:[1536,1536],calibration:"pending"},references:{masterRegistry:"not_configured",conceptAnchor}}));
+  add(jsonFile("manifest.json",{schema:"yasuragi.asana-review.startup.v1",exportId,generatedAt,catalogueRevision:start.revision,scope:"current-catalogue-all-statuses",proposalOnly:true,counts,files:fileIndex,savedQA:{status:registry?registry.draft?"saved":"not_saved":"unavailable",active:checked.active.length,inactive:checked.stale.length,path:"catalogue/qa-review.json"},scalePolicy:{mode:"character-relative",normalizeBoundingBox:false,targetCanvas:[1536,1536],calibration:"pending"},references:{masterRegistry:"not_configured",conceptAnchor}}));
+  const finalSnapshot=await snapshot(signal);
+  if(finalSnapshot.revision!==start.revision||JSON.stringify(finalSnapshot.poses)!==JSON.stringify(start.poses))throw new Error("Az ászanatár export közben megváltozott. Indíts új exportot.");
   signal.throwIfAborted(); return {blob:buildReviewZip(files),filename:`yasuragi-asana-review-startup_${exportId}.zip`,counts};
 }

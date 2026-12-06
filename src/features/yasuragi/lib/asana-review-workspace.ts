@@ -18,7 +18,7 @@ export function reviewRows(poses: readonly Pose[]): ReviewRow[] {
     contentStatus: pose.content_status, imageStatus: pose[slot]?.status ?? "missing", slot, assetRef: pose[slot]?.asset_ref ?? null, pose,
   })));
 }
-export function blankReview(row: ReviewRow, checksum: string | null = null): Review {
+export function blankReview(row: Pick<ReviewRow,"key"|"poseId"|"slot"|"assetRef">, checksum: string | null = null): Review {
   return { key: row.key, poseId: row.poseId, slot: row.slot, assetRef: row.assetRef, checksum, qa: {identity:"pending",style:"pending",anatomy:"pending",scale:"pending",technical:"pending"}, action:"pending", role:"undecided", notes:"" };
 }
 export function reviewState(review?: Review): "pending" | "needs_fix" | "reference" | "candidate" | "reviewed" {
@@ -30,7 +30,7 @@ export function reviewState(review?: Review): "pending" | "needs_fix" | "referen
 }
 function record(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null && !Array.isArray(value); }
 function oneOf<T extends string>(value: unknown, values: readonly T[]): value is T { return typeof value === "string" && values.some(v=>v === value); }
-export function validateReview(value: unknown, row: ReviewRow): Review {
+export function validateReview(value: unknown, row: Pick<ReviewRow,"key"|"poseId"|"slot"|"assetRef">): Review {
   if (!record(value) || value.key !== row.key || value.poseId !== row.poseId || value.slot !== row.slot || value.assetRef !== row.assetRef) throw new Error("A képslot vagy a képhivatkozás eltér.");
   const checksum = value.checksum;
   if (row.assetRef ? typeof checksum !== "string" || !/^[a-f0-9]{64}$/.test(checksum) : checksum !== null) throw new Error("Érvénytelen képellenőrzőösszeg.");

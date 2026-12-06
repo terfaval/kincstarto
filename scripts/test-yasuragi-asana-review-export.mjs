@@ -57,9 +57,15 @@ test('export orchestration: original bytes, missing/unavailable slots, manifest 
   const png=new Uint8Array([137,80,78,71,13,10,26,10,...Array(16).fill(0)]);
   const pose=(id,ref)=>({id,slug:id,name_hu:id,name_en:id,status:'active',content_status:'published',validated:false,mannequin_angled:{asset_ref:ref,status:ref?'verified':'missing'}});
   const poses=[pose('ok','/yogi-images/ok.png'),pose('missing',null),pose('unavailable','https://invalid.example/a.png')];
-  let stale=false, reads=0;
+  let stale=false, reads=0, qaMode="saved", qaReads=0;
+  const {blankReview,reviewRows}=await import('../src/features/yasuragi/lib/asana-review-workspace.ts');
+  const reviewed={...blankReview(reviewRows(poses)[0],await sha256(png)),notes:'saved QA'};
+  const oldMissing={...blankReview(reviewRows(poses)[1]),notes:'missing'};
+  const changed={...blankReview(reviewRows(poses)[2],'a'.repeat(64)),notes:'unavailable'};
+  const registry={version:'v1',savedAt:'2026-12-06T00:00:00Z',draft:{schema:'yasuragi.asana-review.workspace-draft.v1',proposalOnly:true,catalogueRevision:'old',reviews:[reviewed,oldMissing,changed]}};
   t.mock.method(globalThis,'fetch',async url=>{
     if(url==='/api/admin/yogi-knowledge/poses') return Response.json({poses,revision:stale&&++reads>1?'changed':'r1'});
+    if(url==='/api/admin/yasuragi/asanas/review-registry'){if(qaMode==='unavailable')return new Response('',{status:503});return Response.json(qaMode==='changed'&&++qaReads>1?{...registry,version:'v2'}:registry);}
     if(url==='/yogi-images/ok.png') return new Response(png);
     throw Error('unexpected network URL');
   });
@@ -75,7 +81,10 @@ test('export orchestration: original bytes, missing/unavailable slots, manifest 
     assert.equal(manifest.references.conceptAnchor.status,'operator_supplied_unverified_master');
     const contract=JSON.parse(entries.get('review-contract.json')); const template=JSON.parse(entries.get('result-template.json')); assert.equal(contract.schema,'yasuragi.asana-review.result.v1'); assert.equal(template.sourceExportId,manifest.exportId); assert.equal(template.sourceCatalogueRevision,manifest.catalogueRevision); assert.deepEqual(template.reviews,[]); assert.ok(manifest.files.some(f=>f.path==='review-contract.json'));
     assert.deepEqual(entries.get('images/published/0001-ok-mannequin_angled.png'),Buffer.from(png));
+    const saved=JSON.parse(entries.get('catalogue/qa-review.json'));assert.equal(saved.status,'saved');assert.equal(saved.draft.catalogueRevision,'r1');assert.deepEqual(saved.draft.reviews,[reviewed,oldMissing]);assert.equal(saved.inactive[0].reason,'unavailable');assert.equal(manifest.savedQA.active,2);assert.equal(manifest.savedQA.inactive,1);
     for(const f of manifest.files)assert.equal(await sha256(new Uint8Array(entries.get(f.path))),f.sha256);
-    stale=true;reads=0;await assert.rejects(createAsanaReviewExport(new AbortController().signal,()=>{}),/export közben megváltozott/);
+    qaMode='changed';qaReads=0;await assert.rejects(createAsanaReviewExport(new AbortController().signal,()=>{}),/QA export közben megváltozott/);
+    qaMode='unavailable';const offline=await createAsanaReviewExport(new AbortController().signal,()=>{});assert.ok(Buffer.from(await offline.blob.arrayBuffer()).includes(Buffer.from('"status": "unavailable"')));
+    qaMode='saved';stale=true;reads=0;await assert.rejects(createAsanaReviewExport(new AbortController().signal,()=>{}),/export közben megváltozott/);
   } finally { if(previousDoc===undefined)delete globalThis.document;else globalThis.document=previousDoc;if(previousBitmap===undefined)delete globalThis.createImageBitmap;else globalThis.createImageBitmap=previousBitmap; }
 });
