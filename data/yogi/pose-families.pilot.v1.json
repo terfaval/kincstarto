@@ -1,0 +1,234 @@
+{
+  "format": "yasuragi.pose-families.pilot.v1",
+  "status": "proposal_only",
+  "sourceCatalogueRevision": "head:\"e46203f7c4aa1de6c28958b3591e85d0\"",
+  "sourceGeneratedAt": "2026-12-06T11:14:07.524Z",
+  "families": [
+    {
+      "familyId": "family_low_lunge",
+      "labelHu": "Alacsony kitörés",
+      "representativePoseId": "pose_low_lunge",
+      "rationaleHu": "A hátsó térd és az elülső talp közös alaptámasz; a karhelyzet és a törzsrotáció változik.",
+      "members": [
+        {
+          "poseId": "pose_low_lunge",
+          "differenceHu": "A család reprezentatív megjelenítési változata."
+        },
+        {
+          "poseId": "pose_low_lunge_twist",
+          "differenceHu": "Csavarás kéztámasszal"
+        },
+        {
+          "poseId": "pose_low_lunge_twist_arms_extended",
+          "differenceHu": "Csavarás emelt törzzsel, nyújtott karokkal"
+        }
+      ]
+    },
+    {
+      "familyId": "family_high_lunge",
+      "labelHu": "Magas kitörés",
+      "representativePoseId": "pose_high_lunge",
+      "rationaleHu": "Az elülső láb hajlított, a hátsó térd elemelkedik. A kéztámasz és a törzs iránya jelentősen megváltozik.",
+      "members": [
+        {
+          "poseId": "pose_high_lunge",
+          "differenceHu": "A család reprezentatív megjelenítési változata."
+        },
+        {
+          "poseId": "pose_runners_lunge",
+          "differenceHu": "Előredőlés két kéztámasszal"
+        }
+      ]
+    },
+    {
+      "familyId": "family_warrior_ii",
+      "labelHu": "Harcos II",
+      "representativePoseId": "pose_warrior_ii",
+      "rationaleHu": "A Fordított harcos szövege kifejezetten megtartja a Harcos II lábhelyzetét; külön mozgáscél.",
+      "members": [
+        {
+          "poseId": "pose_warrior_ii",
+          "differenceHu": "A család reprezentatív megjelenítési változata."
+        },
+        {
+          "poseId": "pose_reverse_warrior",
+          "differenceHu": "Oldalirányú nyújtózás emelt elülső karral"
+        }
+      ]
+    },
+    {
+      "familyId": "family_warrior_iii",
+      "labelHu": "Harcos III",
+      "representativePoseId": "pose_warrior_iii",
+      "rationaleHu": "Közös egylábas előredőlő testhelyzet, eltérő karhelyzet.",
+      "members": [
+        {
+          "poseId": "pose_warrior_iii",
+          "differenceHu": "A család reprezentatív megjelenítési változata."
+        },
+        {
+          "poseId": "pose_airplane_pose",
+          "differenceHu": "Hátrafelé nyújtózó karok"
+        }
+      ]
+    },
+    {
+      "familyId": "family_downward_dog",
+      "labelHu": "Lefelé néző kutya",
+      "representativePoseId": "pose_downward_facing_dog",
+      "rationaleHu": "Közös fordított V alakú tenyértámaszos alap; az egyik láb elemelése egyoldali terhelést hoz létre.",
+      "members": [
+        {
+          "poseId": "pose_downward_facing_dog",
+          "differenceHu": "A család reprezentatív megjelenítési változata."
+        },
+        {
+          "poseId": "pose_three_legged_dog",
+          "differenceHu": "Egy láb hátra-felfelé emelve"
+        }
+      ]
+    },
+    {
+      "familyId": "family_plank",
+      "labelHu": "Deszkapóz",
+      "representativePoseId": "pose_plank_pose",
+      "rationaleHu": "A hosszú, vízszinteshez közeli törzstartás közös, a felső végtag támasza eltér.",
+      "members": [
+        {
+          "poseId": "pose_plank_pose",
+          "differenceHu": "A család reprezentatív megjelenítési változata."
+        },
+        {
+          "poseId": "pose_forearm_plank",
+          "differenceHu": "Alkartámasz"
+        }
+      ]
+    },
+    {
+      "familyId": "family_boat",
+      "labelHu": "Csónak",
+      "representativePoseId": "pose_boat",
+      "rationaleHu": "Közös gyakorlási motívum és név; eltérő támasz, erőigény és kilépés. Katalóguscsalád, nem automatikus helyettesítés.",
+      "members": [
+        {
+          "poseId": "pose_boat",
+          "differenceHu": "A család reprezentatív megjelenítési változata."
+        },
+        {
+          "poseId": "pose_low_boat",
+          "differenceHu": "Alacsony, hanyatt fekvő törzstartás"
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "fromPoseId": "pose_pigeon",
+      "toPoseId": "pose_supine_figure_four",
+      "kind": "functional_alternative",
+      "rationaleHu": "Eltérő támaszhelyzet; hasonló külső csípőtáji nyújtás."
+    },
+    {
+      "fromPoseId": "pose_pigeon",
+      "toPoseId": "pose_standing_figure_four",
+      "kind": "functional_relative",
+      "rationaleHu": "Eltérő egyensúlyi és terhelési igény."
+    },
+    {
+      "fromPoseId": "pose_low_lunge",
+      "toPoseId": "pose_lizard_pose",
+      "kind": "related_movement",
+      "rationaleHu": "Elülső láb a kezek külső oldalán; eltérő támasz és csípőhelyzet."
+    },
+    {
+      "fromPoseId": "pose_low_lunge",
+      "toPoseId": "pose_high_lunge",
+      "kind": "related_movement",
+      "rationaleHu": "Hátsó térd támasza eltér."
+    },
+    {
+      "fromPoseId": "pose_warrior_ii",
+      "toPoseId": "pose_extended_side_angle_pose",
+      "kind": "related_movement",
+      "rationaleHu": "Közeli lábhelyzet, eltérő törzsdőlés, támasz és gyakorlási cél."
+    },
+    {
+      "fromPoseId": "pose_downward_facing_dog",
+      "toPoseId": "pose_dolphin_pose",
+      "kind": "related_movement",
+      "rationaleHu": "Alkartámasz és eltérő vállterhelés."
+    },
+    {
+      "fromPoseId": "pose_plank_pose",
+      "toPoseId": "pose_chaturanga",
+      "kind": "related_movement",
+      "rationaleHu": "Hajlított karú aktív erőgyakorlat, eltérő vállterhelés."
+    },
+    {
+      "fromPoseId": "pose_plank_pose",
+      "toPoseId": "pose_side_plank",
+      "kind": "related_movement",
+      "rationaleHu": "Oldalsó, aszimmetrikus támasz."
+    },
+    {
+      "fromPoseId": "pose_butterfly_pose",
+      "toPoseId": "pose_reclined_butterfly",
+      "kind": "functional_relative",
+      "rationaleHu": "Közös lábgeometria, eltérő törzstámasz."
+    },
+    {
+      "fromPoseId": "pose_tabletop_pose",
+      "toPoseId": "pose_cat_pose",
+      "kind": "movement_from_base",
+      "rationaleHu": "Aktív gerinchajlítás."
+    },
+    {
+      "fromPoseId": "pose_tabletop_pose",
+      "toPoseId": "pose_cow_pose",
+      "kind": "movement_from_base",
+      "rationaleHu": "Aktív gerincnyújtás."
+    },
+    {
+      "fromPoseId": "pose_cat_cow",
+      "toPoseId": "pose_cat_pose",
+      "kind": "sequence_component",
+      "rationaleHu": "A mozgássor egyik fázisa."
+    },
+    {
+      "fromPoseId": "pose_cat_cow",
+      "toPoseId": "pose_cow_pose",
+      "kind": "sequence_component",
+      "rationaleHu": "A mozgássor másik fázisa."
+    },
+    {
+      "fromPoseId": "pose_bird_dog",
+      "toPoseId": "pose_tiger_pose",
+      "kind": "related_movement",
+      "rationaleHu": "Eltérő térdhelyzet és lábfogás, képi felülvizsgálat külön."
+    },
+    {
+      "fromPoseId": "pose_cobra_pose",
+      "toPoseId": "pose_sphinx_pose",
+      "kind": "related_movement",
+      "rationaleHu": "Aktív hátizommunka és alkartámasz eltér."
+    },
+    {
+      "fromPoseId": "pose_sphinx_pose",
+      "toPoseId": "pose_seal_pose",
+      "kind": "related_movement",
+      "rationaleHu": "Alkar- és tenyértámasz eltér, a Fóka draft."
+    },
+    {
+      "fromPoseId": "pose_standing_forward_fold",
+      "toPoseId": "pose_halfway_lift",
+      "kind": "related_movement",
+      "rationaleHu": "Eltérő törzshelyzet és gyakori átvezető szerep."
+    },
+    {
+      "fromPoseId": "pose_supported_reclined_work_seat",
+      "toPoseId": "pose_supported_forward_work_seat",
+      "kind": "functional_relative",
+      "rationaleHu": "Eltérő támasztott munkahelyzetek, mindkettő draft és kép nélküli."
+    }
+  ]
+}
