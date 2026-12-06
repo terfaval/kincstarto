@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import type { ActiveCoverView } from "@/features/shiori/covers/styles";
 import type { SpiritBook, SpiritLibrary, SpiritStatus } from "@/lib/spiritSchema";
 import ShioriShelf from "./ShioriShelf";
 import ShioriBookDetail from "./ShioriBookDetail";
@@ -14,7 +15,7 @@ type Props = {
   admin?: boolean;
   privateEnabled?: boolean;
   localStatusPreview?: boolean;
-  activeCovers?: Record<string, { revisionId: string; url: string }>;
+  activeCovers?: Record<string, ActiveCoverView>;
 };
 
 /** Shared Shiori reading room; private controls exist only on the authenticated admin route. */

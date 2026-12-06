@@ -3,9 +3,10 @@ import { Readable } from "node:stream";
 import { requireAdmin } from "@/lib/adminAuth";
 import { coverEnabled, serverCoverStore } from "@/features/shiori/covers/store";
 import { readLiveCoverCatalog } from "@/features/shiori/covers/server";
-import { activeView, applyTransition, createStartup, importPreflight, initRegistry, readPreflight, readRegistry } from "@/features/shiori/covers/workflow";
+import { activeView, applyTransition, createStartup, importPreflight, initRegistry, readPreflight, readRegistry, readLedger, startupZip, RegistryNotInitialized } from "@/features/shiori/covers/workflow";
 import { cancelUpload, completeUpload, createUpload, putChunk, readSession, sessionExpired, UploadSessionMissing, MAX_CHUNK } from "@/features/shiori/covers/upload";
 import { parseStrictJson } from "@/features/shiori/covers/package";
+import { LIVING_STYLE } from "@/features/shiori/covers/styles";
 import { PREFIX, SHA, sha256 } from "@/features/shiori/covers/core";
 
 export const runtime = "nodejs";
@@ -28,13 +29,18 @@ export async function GET(request: Request) {
   try {
     const url = new URL(request.url), kind = url.searchParams.get("view") ?? "list";
     const store = serverCoverStore();
+    if (kind === "startup-zip") {
+      const ledger=await readLedger(store,url.searchParams.get("id")??"");
+      const stream=await startupZip(store,ledger);
+      return new Response(Readable.toWeb(stream as unknown as Readable) as unknown as ReadableStream<Uint8Array>,{headers:{...headers,"Content-Type":"application/zip","Content-Disposition":`attachment; filename="shiori-cover-${ledger.startup.exportId}.zip"`}});
+    }
     if (kind === "session") {
       const id = url.searchParams.get("id") ?? ""; const { session } = await readSession(store, id);
       return json({ id, state: session.state === "open" && sessionExpired(session) ? "expired" : session.state, zipSha: session.zipSha, totalBytes: session.totalBytes, received: session.chunks.reduce((n, c) => n + c.bytes, 0), chunks: session.chunks, preflightId: session.preflightId ?? null });
     }
     if (kind === "preflight") {
       const id = url.searchParams.get("id") ?? ""; const preflight = await readPreflight(store, id);
-      return json({ id: preflight.id, exportId: preflight.exportId, resultSha: preflight.resultSha, registryEtag: preflight.registryEtag, proposals: preflight.prepared.map(p => ({ slotId: p.slotId, bookId: p.bookId, revisionId: p.revision.revisionId, layout: p.revision.layout, palette: p.revision.palette, concept: p.revision.concept, previewUrl: `/api/admin/spirit/covers?view=image&id=${id}&slot=${p.slotId}&role=preview`, externalUrl: `/api/admin/spirit/covers?view=image&id=${id}&slot=${p.slotId}&role=importedPreview`, thumbnailUrl: `/api/admin/spirit/covers?view=image&id=${id}&slot=${p.slotId}&role=thumbnail`, masterUrl: `/api/admin/spirit/covers?view=image&id=${id}&slot=${p.slotId}&role=master` })), skipped: preflight.skipped });
+      return json({ id: preflight.id, exportId: preflight.exportId, resultSha: preflight.resultSha, registryEtag: preflight.registryEtag, proposals: preflight.prepared.map(p => ({ slotId: p.slotId, bookId: p.bookId, revisionId: p.revision.revisionId, layout: p.revision.layout, palette: p.revision.palette, styleVersion:p.revision.styleVersion, visualFamily:p.revision.visualFamily, concept: p.revision.concept, previewUrl: `/api/admin/spirit/covers?view=image&id=${id}&slot=${p.slotId}&role=preview`, externalUrl: p.revision.assets.importedPreview ? `/api/admin/spirit/covers?view=image&id=${id}&slot=${p.slotId}&role=importedPreview` : null, thumbnailUrl: `/api/admin/spirit/covers?view=image&id=${id}&slot=${p.slotId}&role=thumbnail`, masterUrl: `/api/admin/spirit/covers?view=image&id=${id}&slot=${p.slotId}&role=master` })), skipped: preflight.skipped });
     }
     if (kind === "image") {
       const id = url.searchParams.get("id") ?? "", slot = url.searchParams.get("slot") ?? "", role = url.searchParams.get("role") ?? "";
@@ -52,14 +58,15 @@ export async function GET(request: Request) {
       const { registry } = await readRegistry(store), revision = registry.revisions[id];
       if (!revision) return json({ error: "Nincs revízió." }, 404);
       const hash = revision.assets[role as keyof typeof revision.assets], ext = role === "composed" || role === "master" ? "png" : "webp";
+      if (!hash || !SHA.test(hash)) return json({error:"Nincs kép."},404);
       const saved = await store.read(`${PREFIX}assets/${role === "importedPreview" ? "imported-preview" : role}/${hash}.${ext}`, 20_000_000);
       if (!saved || sha256(saved.bytes) !== hash) return json({ error: "A kép nem ellenőrizhető." }, 503);
       return new Response(Uint8Array.from(saved.bytes), { headers: { ...headers, "Content-Type": ext === "png" ? "image/png" : "image/webp", "Content-Length": String(saved.bytes.length) } });
     }
     if (kind !== "list") return json({ error: "Ismeretlen nézet." }, 400);
     const live = await readLiveCoverCatalog(), { registry, etag } = await readRegistry(store), active = activeView(registry, live);
-    return json({ enabled: true, etag, books: live.library.books.map(book => ({ id: book.id, title: book.title, author: book.author, tradition: book.tradition, state: active[book.id] ? "active" : registry.activeRevisionByBook[book.id] ? "stale" : Object.values(registry.revisions).some(r => r.bookId === book.id && r.status === "approved") ? "approved" : Object.values(registry.revisions).some(r => r.bookId === book.id && r.status === "staged") ? "staged" : "fallback", activeRevision: registry.activeRevisionByBook[book.id] ?? null, active: active[book.id] ?? null })), revisions: Object.values(registry.revisions).map(r => ({ revisionId: r.revisionId, bookId: r.bookId, status: r.status, layout: r.layout, palette: r.palette, concept: r.concept, sourceExportId: r.sourceExportId, parentRevision: r.parentRevision, createdAt: r.createdAt })) });
-  } catch (error) { if (error instanceof UploadSessionMissing) return json({ error: error.message }, 404); console.error("[shiori-cover-admin-get]", error instanceof Error ? error.name : "unknown"); return json({ error: safeError(error) }, 503); }
+    return json({ enabled: true, etag, books: live.library.books.map(book => ({ id: book.id, title: book.title, author: book.author, tradition: book.tradition, state: active[book.id] ? "active" : registry.activeRevisionByBook[book.id] ? "stale" : Object.values(registry.revisions).some(r => r.bookId === book.id && r.status === "approved") ? "approved" : Object.values(registry.revisions).some(r => r.bookId === book.id && r.status === "staged") ? "staged" : "fallback", activeRevision: registry.activeRevisionByBook[book.id] ?? null, active: active[book.id] ?? null })), revisions: Object.values(registry.revisions).map(r => ({ revisionId: r.revisionId, bookId: r.bookId, status: r.status, layout: r.layout, palette: r.palette, styleVersion:r.styleVersion, visualFamily:r.visualFamily, concept: r.concept, sourceExportId: r.sourceExportId, parentRevision: r.parentRevision, createdAt: r.createdAt })) });
+  } catch (error) { if (error instanceof RegistryNotInitialized) return json({error:error.message},409); if (error instanceof UploadSessionMissing) return json({ error: error.message }, 404); console.error("[shiori-cover-admin-get]", error instanceof Error ? error.name : "unknown"); return json({ error: safeError(error) }, 503); }
 }
 export async function PUT(request: Request) {
   const denied = await requireAdmin(request); if (denied) return denied;
@@ -82,14 +89,18 @@ export async function POST(request: Request) {
   if (!coverEnabled()) return json({ error: "A Borítóműhely ki van kapcsolva." }, 503);
   try {
     const raw = await request.text(); if (Buffer.byteLength(raw) > 50_000) return json({ error: "Túl nagy admin kérés." }, 413);
-    const payload = strict(parseStrictJson(Buffer.from(raw)), ["action", "selection", "totalBytes", "zipSha", "id", "preflightId", "etag", "confirm", "revisionIds", "expectedActive"]);
+    const payload = strict(parseStrictJson(Buffer.from(raw)), ["action", "selection", "totalBytes", "zipSha", "id", "preflightId", "etag", "confirm", "revisionIds", "expectedActive", "styleVersion", "transport"]);
     const action = payload.action, store = serverCoverStore();
     if (action === "init") { strict(payload, ["action", "confirm"]); if (payload.confirm !== "INICIALIZÁLÁS") throw new Error("Megerősítés szükséges."); await initRegistry(store); return json({ ok: true }); }
     if (action === "export") {
-      strict(payload, ["action", "selection"]); const live = await readLiveCoverCatalog();
+      strict(payload, ["action", "selection", "styleVersion", "transport"]); const live = await readLiveCoverCatalog();
       const selection = payload.selection as Parameters<typeof createStartup>[2];
-      if (!Array.isArray(selection) || selection.some(item => !item || Object.keys(item).some(k => !["bookId", "preferredLayout", "preferredPalette", "visualBrief"].includes(k)))) throw new Error("Érvénytelen könyvválasztás.");
-      const result = await createStartup(store, live, selection);
+      if (!Array.isArray(selection) || selection.some(item => !item || Object.keys(item).some(k => !["bookId", "preferredLayout", "preferredPalette", "visualBrief", "preferredVisualFamily"].includes(k)))) throw new Error("Érvénytelen könyvválasztás.");
+      const styleVersion=payload.styleVersion===undefined ? undefined : payload.styleVersion;
+      if(styleVersion!==undefined && styleVersion!==LIVING_STYLE && styleVersion!=="shiori-cover-classic-v1") throw new Error("Érvénytelen stílusverzió.");
+      if(payload.transport!==undefined && payload.transport!=="json" && payload.transport!=="zip") throw new Error("Érvénytelen exportformátum.");
+      const result=await createStartup(store,live,selection,styleVersion,payload.transport==="json");
+      if(!result.stream) return new Response(Uint8Array.from(result.startupBytes),{headers:{...headers,"Content-Type":"application/json","Content-Disposition":`attachment; filename="shiori-cover-${result.startup.exportId}.json"`,"X-Shiori-Export-Id":result.startup.exportId,"X-Shiori-Startup-Sha":result.startupSha}});
       return new Response(Readable.toWeb(result.stream as unknown as Readable) as unknown as ReadableStream<Uint8Array>, { headers: { ...headers, "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="shiori-cover-${result.startup.exportId}.zip"` } });
     }
     if (action === "upload-create") { strict(payload, ["action", "totalBytes", "zipSha"]); const session = await createUpload(store, payload.totalBytes as number, payload.zipSha as string); return json({ id: session.id, maxChunk: MAX_CHUNK, totalBytes: session.totalBytes }); }

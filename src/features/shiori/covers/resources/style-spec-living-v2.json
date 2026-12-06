@@ -1,0 +1,189 @@
+{
+  "styleVersion": "shiori-cover-living-v2",
+  "referenceRole": "Living Cloth design brief; no approved painting reference yet",
+  "master": {
+    "width": 1024,
+    "height": 1536,
+    "format": "PNG",
+    "mode": "RGB",
+    "textFree": true
+  },
+  "preview": {
+    "width": 640,
+    "height": 960,
+    "format": "WebP",
+    "role": "server-composed review"
+  },
+  "layouts": {
+    "B": {
+      "titleZone": [
+        0.1,
+        0.07,
+        0.8,
+        0.34
+      ],
+      "artZone": [
+        0.06,
+        0.43,
+        0.88,
+        0.46
+      ],
+      "footerZone": [
+        0.12,
+        0.9,
+        0.76,
+        0.065
+      ],
+      "description": "continuous cloth, lower illustration fades into cloth, no hard top seam"
+    },
+    "D": {
+      "titleZone": [
+        0.1,
+        0.07,
+        0.8,
+        0.31
+      ],
+      "artZone": [
+        0.14,
+        0.4,
+        0.72,
+        0.48
+      ],
+      "footerZone": [
+        0.12,
+        0.9,
+        0.76,
+        0.065
+      ],
+      "description": "cloth with a square picture window; artZone square in 1024x1536 pixels"
+    }
+  },
+  "layoutTarget": {
+    "B": 0.75,
+    "D": 0.25,
+    "binding": false
+  },
+  "palettes": {
+    "jade": {
+      "cloth": "#3F8171",
+      "text": "#FFF9ED"
+    },
+    "indigo": {
+      "cloth": "#465B83",
+      "text": "#F4EFE4"
+    },
+    "night_blue": {
+      "cloth": "#303E58",
+      "text": "#F4EFE4"
+    },
+    "sage": {
+      "cloth": "#8C9E88",
+      "text": "#293330"
+    },
+    "terracotta": {
+      "cloth": "#B87659",
+      "text": "#293330"
+    },
+    "cinnabar": {
+      "cloth": "#AD5244",
+      "text": "#FFF9ED"
+    },
+    "plum": {
+      "cloth": "#79617D",
+      "text": "#F4EFE4"
+    },
+    "natural_linen": {
+      "cloth": "#E4DBCA",
+      "text": "#293330"
+    }
+  },
+  "composition": {
+    "coordinates": "normalized x,y,width,height; top-left origin",
+    "masterContains": [
+      "cloth",
+      "painting",
+      "D picture window content"
+    ],
+    "masterExcludes": [
+      "text",
+      "letters",
+      "numbers",
+      "logo",
+      "outer frame",
+      "divider",
+      "D window frame",
+      "physical spine",
+      "shadow",
+      "perspective"
+    ],
+    "rendererContains": [
+      "title",
+      "author if present",
+      "translator if present",
+      "official Shiori mark"
+    ],
+    "textSource": "startup.books[].display only",
+    "titlePriority": true,
+    "font": "Noto Serif pilot; final approval pending",
+    "overflow": "reject if cannot fit without truncation; no automatic title rewriting",
+    "reference": "public/symbols/mon-shiori-ink.svg"
+  },
+  "visualFamilies": {
+    "taoist_classics": [
+      "jade",
+      "sage",
+      "natural_linen"
+    ],
+    "taoist_inner_alchemy": [
+      "night_blue",
+      "jade",
+      "cinnabar"
+    ],
+    "chan_zen": [
+      "natural_linen",
+      "indigo",
+      "night_blue"
+    ],
+    "tibetan": [
+      "cinnabar",
+      "indigo",
+      "plum"
+    ],
+    "indian_philosophy_yoga": [
+      "terracotta",
+      "cinnabar",
+      "natural_linen"
+    ],
+    "meditation_presence": [
+      "sage",
+      "natural_linen",
+      "jade"
+    ],
+    "psychology_self_knowledge": [
+      "plum",
+      "night_blue",
+      "sage"
+    ],
+    "literature_myth": [
+      "night_blue",
+      "terracotta",
+      "plum"
+    ]
+  },
+  "textColors": [
+    "#F4EFE4",
+    "#FFF9ED",
+    "#293330"
+  ],
+  "markColor": "#B44232",
+  "visualFamilyNotes": {
+    "taoist_classics": "Misty landscape, water, organic movement and spontaneity.",
+    "taoist_inner_alchemy": "Transparent pigment layers, circulation, transformation, inner light; no generic esoteric iconography.",
+    "chan_zen": "Expressive ink gesture, asymmetry, negative space.",
+    "tibetan": "Mineral pigments, mountain atmosphere, transitions and spaciousness; grounded symbolism.",
+    "indian_philosophy_yoga": "Organic geometry, rhythm, earth pigments, plant forms.",
+    "meditation_presence": "Everyday objects, natural light, ceramics, water, quiet details.",
+    "psychology_self_knowledge": "Layered symbolic abstraction, reflection, inner landscapes.",
+    "literature_myth": "Author-specific narrative, metaphor and atmosphere."
+  }
+}

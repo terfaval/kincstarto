@@ -1,0 +1,444 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shiori:cover-result:v2",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "shiori.cover-result.v2"
+    },
+    "exportId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+    },
+    "baseSha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "styleVersion": {
+      "const": "shiori-cover-living-v2"
+    },
+    "origin": {
+      "enum": [
+        "live",
+        "offline-pilot"
+      ]
+    },
+    "startupSha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "covers": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "slotId": {
+                "type": "string",
+                "pattern": "^s[0-9]{3}$"
+              },
+              "bookId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "coverInputSha": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "expectedActiveRevision": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "outcome": {
+                "const": "proposal"
+              },
+              "layout": {
+                "enum": [
+                  "B",
+                  "D"
+                ]
+              },
+              "palette": {
+                "enum": [
+                  "jade",
+                  "indigo",
+                  "night_blue",
+                  "sage",
+                  "terracotta",
+                  "cinnabar",
+                  "plum",
+                  "natural_linen"
+                ]
+              },
+              "concept": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "artwork": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_/-]+\\.(png|webp|json|md)$",
+                    "maxLength": 180
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20000000
+                  }
+                },
+                "required": [
+                  "path",
+                  "sha256",
+                  "bytes"
+                ]
+              },
+              "preview": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_/-]+\\.(png|webp|json|md)$",
+                    "maxLength": 180
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20000000
+                  }
+                },
+                "required": [
+                  "path",
+                  "sha256",
+                  "bytes"
+                ]
+              },
+              "reviewNotes": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "visualFamily": {
+                "enum": [
+                  "taoist_classics",
+                  "taoist_inner_alchemy",
+                  "chan_zen",
+                  "tibetan",
+                  "indian_philosophy_yoga",
+                  "meditation_presence",
+                  "psychology_self_knowledge",
+                  "literature_myth"
+                ]
+              }
+            },
+            "required": [
+              "slotId",
+              "bookId",
+              "coverInputSha",
+              "expectedActiveRevision",
+              "outcome",
+              "layout",
+              "palette",
+              "concept",
+              "artwork",
+              "preview",
+              "visualFamily"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "visualFamily": {
+                      "const": "taoist_classics"
+                    }
+                  },
+                  "required": [
+                    "visualFamily"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "palette": {
+                      "enum": [
+                        "jade",
+                        "sage",
+                        "natural_linen"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "visualFamily": {
+                      "const": "taoist_inner_alchemy"
+                    }
+                  },
+                  "required": [
+                    "visualFamily"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "palette": {
+                      "enum": [
+                        "night_blue",
+                        "jade",
+                        "cinnabar"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "visualFamily": {
+                      "const": "chan_zen"
+                    }
+                  },
+                  "required": [
+                    "visualFamily"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "palette": {
+                      "enum": [
+                        "natural_linen",
+                        "indigo",
+                        "night_blue"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "visualFamily": {
+                      "const": "tibetan"
+                    }
+                  },
+                  "required": [
+                    "visualFamily"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "palette": {
+                      "enum": [
+                        "cinnabar",
+                        "indigo",
+                        "plum"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "visualFamily": {
+                      "const": "indian_philosophy_yoga"
+                    }
+                  },
+                  "required": [
+                    "visualFamily"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "palette": {
+                      "enum": [
+                        "terracotta",
+                        "cinnabar",
+                        "natural_linen"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "visualFamily": {
+                      "const": "meditation_presence"
+                    }
+                  },
+                  "required": [
+                    "visualFamily"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "palette": {
+                      "enum": [
+                        "sage",
+                        "natural_linen",
+                        "jade"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "visualFamily": {
+                      "const": "psychology_self_knowledge"
+                    }
+                  },
+                  "required": [
+                    "visualFamily"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "palette": {
+                      "enum": [
+                        "plum",
+                        "night_blue",
+                        "sage"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "visualFamily": {
+                      "const": "literature_myth"
+                    }
+                  },
+                  "required": [
+                    "visualFamily"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "palette": {
+                      "enum": [
+                        "night_blue",
+                        "terracotta",
+                        "plum"
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "slotId": {
+                "type": "string",
+                "pattern": "^s[0-9]{3}$"
+              },
+              "bookId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "coverInputSha": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "expectedActiveRevision": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "outcome": {
+                "const": "skipped"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "required": [
+              "slotId",
+              "bookId",
+              "coverInputSha",
+              "expectedActiveRevision",
+              "outcome",
+              "reason"
+            ]
+          }
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 12
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_/-]+\\.(png|webp|json|md)$",
+          "maxLength": 180
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20000000
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "bytes"
+      ]
+    }
+  },
+  "required": [
+    "format",
+    "exportId",
+    "baseSha",
+    "styleVersion",
+    "origin",
+    "startupSha",
+    "covers",
+    "review"
+  ]
+}

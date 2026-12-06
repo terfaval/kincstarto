@@ -3,19 +3,25 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { sha256 } from "@noble/hashes/sha2.js";
+import { LIVING_STYLE, CLASSIC_STYLE, livingFamilies, livingPalettes } from "@/features/shiori/covers/styles";
+import { directUploadFile } from "@/features/shiori/covers/direct-transport";
 import styleSpec from "@/features/shiori/covers/resources/style-spec.json";
 import styles from "./ShioriCoverStudio.module.css";
 
 const API = "/api/admin/spirit/covers", CHUNK = 2 * 1024 * 1024;
 type Book = { id: string; title: string; author: string; tradition: string; state: string; activeRevision: string | null; active: { revisionId: string; url: string } | null };
-type Revision = { revisionId: string; bookId: string; status: string; layout: "B" | "D"; palette: string; concept?: string; sourceExportId: string; parentRevision: string | null; createdAt: string };
+type Revision = { revisionId: string; bookId: string; status: string; layout: "B" | "D"; palette: string; styleVersion?:string; visualFamily?:string; concept?: string; sourceExportId: string; parentRevision: string | null; createdAt: string };
 type StudioList = { enabled: boolean; etag: string; books: Book[]; revisions: Revision[] };
-type Proposal = { slotId: string; bookId: string; revisionId: string; layout: string; palette: string; concept: string; previewUrl: string; externalUrl: string; thumbnailUrl: string; masterUrl: string };
+type Proposal = { slotId: string; bookId: string; revisionId: string; layout: string; palette: string; styleVersion?:string; visualFamily?:string; concept: string; previewUrl: string; externalUrl: string | null; thumbnailUrl: string; masterUrl: string };
 type Preflight = { id: string; exportId: string; resultSha: string; registryEtag: string; proposals: Proposal[]; skipped: { slotId: string; reason: string }[] };
 type Pending = { action: "init" | "import" | "approve" | "reject" | "activate" | "rollback"; revisionIds?: string[] };
 const confirmation: Record<Pending["action"], string> = { init: "INICIALIZÁLÁS", import: "IMPORTÁLÁS", approve: "JÓVÁHAGYÁS", reject: "ELUTASÍTÁS", activate: "AKTIVÁLÁS", rollback: "VISSZAÁLLÍTÁS" };
 const hex = (bytes: Uint8Array) => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
-const paletteOptions = Object.keys(styleSpec.palettes);
+const paletteLabels:Record<string,string>={jade:"Jáde",indigo:"Indigó",night_blue:"Éjkék",sage:"Zsálya",terracotta:"Terrakotta",cinnabar:"Cinóber",plum:"Szilva",natural_linen:"Természetes len"};
+const familyLabels:Record<string,string>={taoist_classics:"Taoista klasszikusok",taoist_inner_alchemy:"Taoista belső alkímia",chan_zen:"Csan és zen",tibetan:"Tibeti hagyomány",indian_philosophy_yoga:"Indiai bölcselet és jóga",meditation_presence:"Meditáció és jelenlét",psychology_self_knowledge:"Pszichológia és önismeret",literature_myth:"Irodalom és mítosz"};
+const styleLabel=(v?:string)=>v===LIVING_STYLE?"Living Cloth v2":"Classic Cloth v1";
+const paletteLabel=(v:string)=>paletteLabels[v]??v;
+const familyLabel=(v?:string)=>v?familyLabels[v]??v:"";
 const UPLOAD_KEY = "shiori.coverUpload.v1";
 type RememberedUpload = { id: string; name: string; size: number; sha: string };
 function rememberedUpload(): RememberedUpload | null {
@@ -54,7 +60,11 @@ export default function ShioriCoverStudio({ onBusyChange }: { onBusyChange?: (bu
   const [tradition, setTradition] = useState("");
   const [state, setState] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
-  const [settings, setSettings] = useState<Record<string, { preferredLayout: "B" | "D"; preferredPalette: string; visualBrief: string }>>({});
+  const [styleVersion,setStyleVersion]=useState(LIVING_STYLE);
+  const [lastExport,setLastExport]=useState("");
+  const [directManifest,setDirectManifest]=useState<File|null>(null);
+  const [directImages,setDirectImages]=useState<File[]>([]);
+  const [settings, setSettings] = useState<Record<string, { preferredLayout: "B" | "D"; preferredPalette: string; visualBrief: string; preferredVisualFamily?:string }>>({});
   const [file, setFile] = useState<File | null>(null);
   const [progress, setProgress] = useState(0);
   const [sessionId, setSessionId] = useState("");
@@ -75,20 +85,30 @@ export default function ShioriCoverStudio({ onBusyChange }: { onBusyChange?: (bu
   useEffect(() => { if (!zoom) return; const listener = (e: KeyboardEvent) => { if (e.key === "Escape") setZoom(""); }; document.addEventListener("keydown", listener); return () => document.removeEventListener("keydown", listener); }, [zoom]);
   const books = useMemo(() => (list?.books ?? []).filter(b => (!query || `${b.title} ${b.author}`.toLocaleLowerCase("hu").includes(query.toLocaleLowerCase("hu"))) && (!tradition || b.tradition === tradition) && (!state || b.state === state)), [list, query, tradition, state]);
   const bookById = useMemo(() => new Map(list?.books.map(b => [b.id, b]) ?? []), [list]);
-  const setting = (id: string) => settings[id] ?? { preferredLayout: "B" as const, preferredPalette: "deep_petrol_gold", visualBrief: "" };
-  const changeSetting = (id: string, patch: Partial<ReturnType<typeof setting>>) => setSettings(current => ({ ...current, [id]: { ...setting(id), ...patch } }));
+  function suggestedSetting(id:string) {
+    const book=bookById.get(id);
+    const pilot:Record<string,[string,string]>={"Az aranyvirág titka":["taoist_inner_alchemy","night_blue"],"A hét taoista mester":["taoist_classics","jade"],"Kapujanincs átjáró":["chan_zen","natural_linen"],"Tibeti halottaskönyv":["tibetan","indigo"],"Upanisadok I.":["indian_philosophy_yoga","terracotta"],"Bárhova mész, ott vagy":["meditation_presence","sage"],"Az ember és szimbólumai":["psychology_self_knowledge","plum"],"Sziddhárta":["literature_myth","terracotta"]};
+    const family=book?.tradition==="taoizmus"?"taoist_classics":book?.tradition==="buddhizmus"?"chan_zen":"literature_myth";
+    const [preferredVisualFamily,preferredPalette]=pilot[book?.title??""]??[family,livingFamilies[family][0]];
+    return {preferredLayout:"B" as const,preferredPalette:styleVersion===LIVING_STYLE?preferredPalette:"deep_petrol_gold",visualBrief:"",...(styleVersion===LIVING_STYLE?{preferredVisualFamily}:{})};
+  }
+  const setting = (id:string) => settings[id]??suggestedSetting(id);
+  const palettesFor=(id:string)=>styleVersion===LIVING_STYLE?livingFamilies[setting(id).preferredVisualFamily??"taoist_classics"]:Object.keys(styleSpec.palettes);
+  const changeSetting = (id: string, patch: Partial<ReturnType<typeof setting>>) => setSettings(current => ({ ...current, [id]: { ...(current[id]??suggestedSetting(id)), ...patch } }));
   function choose(id: string) { setSelected(current => current.includes(id) ? current.filter(x => x !== id) : current.length < 12 ? [...current, id] : current); }
   async function run(task: () => Promise<void>) { setBusy(true); setError(""); setSuccess(""); try { await task(); } catch (e) { setError(e instanceof Error ? e.message : "A művelet nem sikerült."); } finally { setBusy(false); } }
-  async function exportZip() { await run(async () => {
+  async function exportStartup(transport:"json"|"zip") { await run(async () => {
     if (!selected.length) throw new Error("Válassz 1–12 könyvet.");
-    const response = await fetch(API, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "export", selection: selected.map(bookId => ({ bookId, ...setting(bookId) })) }) });
+    const response = await fetch(API, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "export", styleVersion, transport, selection: selected.map(bookId => ({ bookId, ...setting(bookId) })) }) });
     if (!response.ok) { const data = await response.json(); throw new Error(data.error ?? "Export hiba."); }
     const blob = await response.blob(), url = URL.createObjectURL(blob), anchor = document.createElement("a");
     anchor.href = url; anchor.download = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "shiori-cover-startup.zip"; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
-    setSuccess("A szerver által hitelesített Startup ZIP elkészült.");
+    setLastExport(response.headers.get("X-Shiori-Export-Id")??"");
+    setSuccess(`A szerver által hitelesített Startup ${transport.toUpperCase()} elkészült.`);
   }); }
-  async function upload() { if (!file) return; await run(async () => {
-    if (file.size < 22 || file.size > 260_000_000) throw new Error("A ZIP mérete nem megengedett.");
+  async function upload(input:File|null|(()=>Promise<File>)) { if (!input) return; await run(async () => {
+    const file=typeof input==="function"?await input():input;
+    if (file.size < 22 || file.size > 260_000_000) throw new Error("A csomag mérete nem megengedett.");
     const controller = new AbortController(); abort.current = controller;
     const hasher = sha256.create();
     for (let offset = 0; offset < file.size; offset += CHUNK) { if (controller.signal.aborted) throw new Error("A feltöltés megszakadt."); hasher.update(new Uint8Array(await file.slice(offset, offset + CHUNK).arrayBuffer())); setProgress(Math.round(offset / file.size * 15)); }
@@ -122,7 +142,7 @@ export default function ShioriCoverStudio({ onBusyChange }: { onBusyChange?: (bu
     const review = await responseJson(await fetch(`${API}?view=preflight&id=${preflightId}`, { cache: "no-store" }));
     if (review.id !== preflightId || review.resultSha !== saved.sha) throw new Error("A preflight azonossága nem igazolható.");
     setSessionId(saved.id); setPreflight(review); setProgress(100); setView("proposals");
-    setSuccess("A szerver ellenőrizte a Result ZIP-et. Az import külön jóváhagyást vár.");
+    setSuccess("A szerver ellenőrizte a Resultot. Az import külön jóváhagyást vár.");
   }
   async function recoverUpload() { await run(async () => {
     const saved = rememberedUpload(); if (!saved) throw new Error("Nincs megjegyzett feltöltés.");
@@ -132,8 +152,8 @@ export default function ShioriCoverStudio({ onBusyChange }: { onBusyChange?: (bu
       const completed = await post({ action: "complete", id: saved.id });
       await restoreReview(saved, completed.preflightId); return;
     }
-    if (status?.state === "open") { setSessionId(saved.id); setProgress(Math.round(status.received / saved.size * 80)); setView("export"); setSuccess("A folytatáshoz válaszd ki újra ugyanazt a Result ZIP-et."); return; }
-    if (!status || ["expired", "cancelled"].includes(status.state)) { localStorage.removeItem(UPLOAD_KEY); setSessionId(""); setProgress(0); setView("export"); setSuccess("A korábbi session nem folytatható. Válassz Result ZIP-et új feltöltéshez."); return; }
+    if (status?.state === "open") { setSessionId(saved.id); setProgress(Math.round(status.received / saved.size * 80)); setView("export"); setSuccess("A folytatáshoz válaszd ki újra ugyanazokat a Result fájlokat."); return; }
+    if (!status || ["expired", "cancelled"].includes(status.state)) { localStorage.removeItem(UPLOAD_KEY); setSessionId(""); setProgress(0); setView("export"); setSuccess("A korábbi session nem folytatható. Válassz Result fájlokat új feltöltéshez."); return; }
     throw new Error("Ismeretlen feltöltési állapot.");
   }); }
   async function cancel() {
@@ -177,36 +197,43 @@ export default function ShioriCoverStudio({ onBusyChange }: { onBusyChange?: (bu
         {(["export", "proposals", "active"] as const).map((key, index) => <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)}>{["Export", "Javaslatok", "Aktív borítók / revíziók"][index]}</button>)}
       </div>
       {view === "export" && <>
-        <p>Válassz 1–12 élő katalóguskönyvet. Az export hiteles, külön ledgerhez kötött Startup ZIP.</p>
+        <p>Válassz 1–12 élő katalóguskönyvet. A stílus és a művészeti javaslatok csak kiindulópontok.</p>
+        <label>Stílusverzió<select disabled={busy} value={styleVersion} onChange={e=>{setStyleVersion(e.target.value);setSettings({});setLastExport("");}}><option value={LIVING_STYLE}>Living Cloth v2 (pilot)</option><option value={CLASSIC_STYLE}>Classic Cloth v1</option></select></label>
         <div className={styles.filters}><label>Keresés<input value={query} onChange={e => setQuery(e.target.value)} placeholder="Cím vagy szerző" /></label><label>Tradíció<select value={tradition} onChange={e => setTradition(e.target.value)}><option value="">Mind</option>{[...new Set(list.books.map(b => b.tradition))].map(x => <option key={x}>{x}</option>)}</select></label><label>Borítóállapot<select value={state} onChange={e => setState(e.target.value)}><option value="">Mind</option>{Object.keys(counts).map(x => <option key={x}>{x}</option>)}</select></label></div>
         <p>{selected.length}/12 kiválasztva</p>
         <div className={styles.bookList}>{books.map(book => <article key={book.id} className={styles.bookRow}>
           <label><input type="checkbox" checked={selected.includes(book.id)} disabled={busy || (!selected.includes(book.id) && selected.length >= 12)} onChange={() => choose(book.id)} /><strong>{name(book, book.id)}</strong><small>{book.tradition} · {book.state}</small></label>
-          {selected.includes(book.id) && <div className={styles.bookOptions}><label>Layout<select value={setting(book.id).preferredLayout} onChange={e => changeSetting(book.id, { preferredLayout: e.target.value as "B" | "D" })}><option>B</option><option>D</option></select></label><label>Paletta<select value={setting(book.id).preferredPalette} onChange={e => changeSetting(book.id, { preferredPalette: e.target.value })}>{paletteOptions.map(p => <option key={p}>{p}</option>)}</select></label><label className={styles.brief}>Vizuális brief (opcionális)<textarea maxLength={2000} value={setting(book.id).visualBrief} onChange={e => changeSetting(book.id, { visualBrief: e.target.value })} /></label></div>}
+          {selected.includes(book.id) && <div className={styles.bookOptions}><label>Layout<select value={setting(book.id).preferredLayout} onChange={e => changeSetting(book.id, { preferredLayout: e.target.value as "B" | "D" })}><option>B</option><option>D</option></select></label>{styleVersion===LIVING_STYLE && <label>Vizuális család<select value={setting(book.id).preferredVisualFamily} onChange={e=>changeSetting(book.id,{preferredVisualFamily:e.target.value,preferredPalette:livingFamilies[e.target.value][0]})}>{Object.entries(familyLabels).map(([k,label])=><option key={k} value={k}>{label}</option>)}</select></label>}<label>Paletta<select value={setting(book.id).preferredPalette} onChange={e => changeSetting(book.id, { preferredPalette: e.target.value })}>{palettesFor(book.id).map(p => <option key={p} value={p}>{paletteLabel(p)}</option>)}</select>{styleVersion===LIVING_STYLE && <span className={styles.swatch} style={{background:livingPalettes[setting(book.id).preferredPalette]?.cloth}} aria-label={paletteLabel(setting(book.id).preferredPalette)} />}</label><label className={styles.brief}>Vizuális brief (opcionális)<textarea maxLength={2000} value={setting(book.id).visualBrief} onChange={e => changeSetting(book.id, { visualBrief: e.target.value })} /></label></div>}
         </article>)}</div>
-        <button type="button" disabled={busy || !selected.length} onClick={() => void exportZip()}>Startup ZIP letöltése</button>
+        <div className={styles.actions}><button type="button" disabled={busy || !selected.length} onClick={() => void exportStartup("json")}>Startup JSON letöltése</button><button type="button" disabled={busy || !selected.length} onClick={() => void exportStartup("zip")}>Startup ZIP letöltése</button>{lastExport && <a href={`${API}?view=startup-zip&id=${lastExport}`}>Ugyanazon export ZIP-je (spec és korábbi masterek)</a>}</div>
+        <h4>Living Cloth · PNG + JSON feltöltése</h4>
+        <p>Válassz egy borítóleíró JSON-t és a slotok szerinti s001.png, s002.png… képeket. Nem kell külső előnézet vagy ZIP.</p>
+        <label>Result JSON<input type="file" accept=".json,application/json" disabled={busy} onChange={e=>setDirectManifest(e.target.files?.[0]??null)}/></label>
+        <label>Felirat nélküli PNG-k<input type="file" multiple accept=".png,image/png" disabled={busy} onChange={e=>setDirectImages(Array.from(e.target.files??[]))}/></label>
+        {directImages.length>0 && <p>{directImages.map(f=>f.name).join(", ")}</p>}
+        <button type="button" disabled={busy||!directManifest} onClick={()=>{if(directManifest) void upload(()=>directUploadFile(directManifest,directImages));}}>PNG + JSON ellenőrzése</button>
         <h4>Result ZIP feltöltése</h4><div className={styles.actions}><button type="button" disabled={busy} onClick={() => void recoverUpload()}>Korábbi feltöltés helyreállítása</button><button type="button" disabled={busy} onClick={() => { if (window.confirm("Csak a helyi session azonosítóját felejtsük el? A szerveren tárolt adatok nem törlődnek.")) { localStorage.removeItem(UPLOAD_KEY); setSessionId(""); setProgress(0); setPreflight(null); } }}>Helyi session elfelejtése</button></div><label>Result ZIP<input type="file" accept=".zip,application/zip" disabled={busy} onChange={e => { setFile(e.target.files?.[0] ?? null); setProgress(0); setPreflight(null); }} /></label>
-        <div className={styles.actions}><button type="button" disabled={busy || !file} onClick={() => void upload()}>Feltöltés és preflight</button>{busy && sessionId && <button type="button" onClick={() => void cancel()}>Megszakítás</button>}</div>
+        <div className={styles.actions}><button type="button" disabled={busy || !file} onClick={() => void upload(file)}>Feltöltés és preflight</button>{busy && sessionId && <button type="button" onClick={() => void cancel()}>Megszakítás</button>}</div>
         {!!progress && <progress max={100} value={progress} aria-label="Feltöltési és ellenőrzési folyamat">{progress}%</progress>}
       </>}
       {view === "proposals" && <>
         {preflight && <section className={styles.preflight}><h4>Preflight · {preflight.exportId}</h4><p>Result SHA: {preflight.resultSha} · {preflight.proposals.length} javaslat · {preflight.skipped.length} kihagyás</p>
           <div className={styles.previewModes}><button type="button" onClick={() => setLight(!light)}>{light ? "Éjszakai háttér" : "Nappali háttér"}</button></div>
           <div className={`${styles.contactSheet} ${light ? styles.day : styles.night}`}>{preflight.proposals.map(p => <article key={p.slotId} className={styles.proposal}>
-            <h5>{p.slotId} · {name(bookById.get(p.bookId), p.bookId)}</h5><p>{p.layout} · {p.palette} · {p.concept}</p>
-            <div className={styles.images}><figure>{bookById.get(p.bookId)?.active?.url ? <img src={bookById.get(p.bookId)!.active!.url} alt="Jelenlegi aktív borító" onClick={() => setZoom(bookById.get(p.bookId)!.active!.url)} /> : <div className={styles.fallback}><strong>{bookById.get(p.bookId)?.title}</strong><span>{bookById.get(p.bookId)?.author}</span></div>}<figcaption>Jelenlegi / fallback</figcaption></figure><figure><img src={p.previewUrl} alt="Hiteles szerverkompozit" onClick={() => setZoom(p.previewUrl)} /><figcaption>Hiteles kompozit</figcaption></figure><figure><img src={p.externalUrl} alt="Külső skill előnézet" onClick={() => setZoom(p.externalUrl)} /><figcaption>Külső előnézet</figcaption></figure><figure><img src={p.masterUrl} alt="Felirat nélküli master" onClick={() => setZoom(p.masterUrl)} /><figcaption>Master</figcaption></figure></div>
+            <h5>{p.slotId} · {name(bookById.get(p.bookId), p.bookId)}</h5><p>{styleLabel(p.styleVersion)} · {p.layout} · {paletteLabel(p.palette)} · {familyLabel(p.visualFamily)} · {p.concept}</p>
+            <div className={styles.images}><figure>{bookById.get(p.bookId)?.active?.url ? <img src={bookById.get(p.bookId)!.active!.url} alt="Jelenlegi aktív borító" onClick={() => setZoom(bookById.get(p.bookId)!.active!.url)} /> : <div className={styles.fallback}><strong>{bookById.get(p.bookId)?.title}</strong><span>{bookById.get(p.bookId)?.author}</span></div>}<figcaption>Jelenlegi / fallback</figcaption></figure><figure><img src={p.previewUrl} alt="Hiteles szerverkompozit" onClick={() => setZoom(p.previewUrl)} /><figcaption>Hiteles kompozit</figcaption></figure>{p.externalUrl && <figure><img src={p.externalUrl} alt="Külső skill előnézet" onClick={() => setZoom(p.externalUrl??"")} /><figcaption>Külső előnézet</figcaption></figure>}<figure><img src={p.masterUrl} alt="Felirat nélküli master" onClick={() => setZoom(p.masterUrl)} /><figcaption>Master</figcaption></figure></div>
             <div className={styles.mini}><img src={p.thumbnailUrl} alt="160 × 240 miniatűr" /><span>160 × 240 · mobil nézet</span></div>
           </article>)}</div>
           {preflight.skipped.map(s => <p key={s.slotId}>{s.slotId}: kihagyva — {s.reason}</p>)}
           <button type="button" disabled={busy} onClick={() => setPending({ action: "import" })}>Importálás → staged</button>
         </section>}
         {!preflight && <p>Az előkészített javaslat itt jelenik meg a feltöltés után. A már staged revíziók alább kezelhetők.</p>}
-        {list.revisions.filter(r => r.status === "staged" || r.status === "approved").map(r => <article key={r.revisionId} className={styles.revision}><img src={revisionImage(r.revisionId, "thumbnail")} alt="Borító miniatűr" /><div><strong>{name(bookById.get(r.bookId), r.bookId)}</strong><p>{r.status} · {r.layout} · {r.palette}</p><small>{r.concept}</small><div className={styles.actions}>{r.status === "staged" && <button type="button" disabled={busy} onClick={() => setPending({ action: "approve", revisionIds: [r.revisionId] })}>Jóváhagyás</button>}<button type="button" disabled={busy} onClick={() => setPending({ action: "reject", revisionIds: [r.revisionId] })}>Elutasítás</button>{r.status === "approved" && <><label><input type="checkbox" checked={selectedApproved.includes(r.revisionId)} onChange={() => setSelectedApproved(ids => ids.includes(r.revisionId) ? ids.filter(x => x !== r.revisionId) : [...ids, r.revisionId])} /> Tömeges aktiválásra</label><button type="button" disabled={busy} onClick={() => setPending({ action: "activate", revisionIds: [r.revisionId] })}>Aktiválás</button></>}</div></div></article>)}
+        {list.revisions.filter(r => r.status === "staged" || r.status === "approved").map(r => <article key={r.revisionId} className={styles.revision}><img src={revisionImage(r.revisionId, "thumbnail")} alt="Borító miniatűr" /><div><strong>{name(bookById.get(r.bookId), r.bookId)}</strong><p>{r.status} · {styleLabel(r.styleVersion)} · {r.layout} · {paletteLabel(r.palette)} · {familyLabel(r.visualFamily)}</p><small>{r.concept}</small><div className={styles.actions}>{r.status === "staged" && <button type="button" disabled={busy} onClick={() => setPending({ action: "approve", revisionIds: [r.revisionId] })}>Jóváhagyás</button>}<button type="button" disabled={busy} onClick={() => setPending({ action: "reject", revisionIds: [r.revisionId] })}>Elutasítás</button>{r.status === "approved" && <><label><input type="checkbox" checked={selectedApproved.includes(r.revisionId)} onChange={() => setSelectedApproved(ids => ids.includes(r.revisionId) ? ids.filter(x => x !== r.revisionId) : [...ids, r.revisionId])} /> Tömeges aktiválásra</label><button type="button" disabled={busy} onClick={() => setPending({ action: "activate", revisionIds: [r.revisionId] })}>Aktiválás</button></>}</div></div></article>)}
         {!!selectedApproved.length && <button type="button" disabled={busy} onClick={() => setPending({ action: "activate", revisionIds: selectedApproved })}>{selectedApproved.length} jóváhagyott borító aktiválása</button>}
       </>}
       {view === "active" && <>
         <p>Az aktív borító csak a hiteles, aktuális katalógusadatokkal jelenik meg. A stale rekord fallbackre vált.</p>
-        {list.revisions.filter(r => r.status === "active" || r.status === "superseded").map(r => <article key={r.revisionId} className={styles.revision}><img src={revisionImage(r.revisionId, "thumbnail")} alt="Borító miniatűr" /><div><strong>{name(bookById.get(r.bookId), r.bookId)}</strong><p>{r.status} · {r.layout} · {r.palette}</p><small>{r.revisionId}</small>{r.status === "superseded" && <button type="button" disabled={busy} onClick={() => setPending({ action: "rollback", revisionIds: [r.revisionId] })}>Történeti revízió visszaállítása</button>}</div></article>)}
+        {list.revisions.filter(r => r.status === "active" || r.status === "superseded").map(r => <article key={r.revisionId} className={styles.revision}><img src={revisionImage(r.revisionId, "thumbnail")} alt="Borító miniatűr" /><div><strong>{name(bookById.get(r.bookId), r.bookId)}</strong><p>{r.status} · {styleLabel(r.styleVersion)} · {r.layout} · {paletteLabel(r.palette)} · {familyLabel(r.visualFamily)}</p><small>{r.revisionId}</small>{r.status === "superseded" && <button type="button" disabled={busy} onClick={() => setPending({ action: "rollback", revisionIds: [r.revisionId] })}>Történeti revízió visszaállítása</button>}</div></article>)}
       </>}
     </>}
     {error && <p role="alert" className={styles.error}>{error}</p>}{success && <p role="status">{success}</p>}

@@ -3,7 +3,7 @@ import { readSpiritJsonBlob } from "@/lib/spiritJsonBlob";
 import { privateShioriReady, readShioriPrivateBlob } from "@/lib/shioriPrivateBlob";
 import { publicShioriHasPersonalFields } from "@/lib/shioriPrivateState";
 import { coverEnabled, serverCoverStore } from "./store.ts";
-import { activeView, readRegistry, type LiveCatalog } from "./workflow.ts";
+import { activeView, readRegistry, RegistryNotInitialized, type LiveCatalog } from "./workflow.ts";
 import { coverInputSha, projectCoverBook } from "./core.ts";
 import type { SpiritLibrary } from "@/lib/spiritSchema";
 
@@ -34,7 +34,7 @@ export async function coverViewForPage(pageLibrary: SpiritLibrary) {
     }
     return active;
   } catch (error) {
-    console.error("[shiori-cover-view]", error instanceof Error ? error.name : "unknown");
+    if (!(error instanceof RegistryNotInitialized)) console.error("[shiori-cover-view]", error instanceof Error ? error.name : "unknown");
     return {};
   }
 }

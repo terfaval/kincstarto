@@ -1,3 +1,4 @@
+import { LIVING_STYLE, validFamilyPalette } from "./styles.ts";
 import { createHash } from "node:crypto";
 
 export const STYLE_VERSION = "shiori-cover-classic-v1";
@@ -37,14 +38,15 @@ export function projectCoverBook(source: Record<string, unknown>): { book: Cover
 export const coverInputSha = (book: CoverBook, display: CoverDisplay) => sha256(Buffer.from(canonicalJson({ book, display }), "utf8"));
 export const displaySha = (display: CoverDisplay) => sha256(Buffer.from(canonicalJson(display), "utf8"));
 
-export type ImmutableRevision = { bookId: string; artworkSha: string; coverInputSha: string; displaySha: string; layout: "B" | "D"; palette: string; styleVersion: string; rendererVersion: string };
+export type ImmutableRevision = { bookId: string; artworkSha: string; coverInputSha: string; displaySha: string; layout: "B" | "D"; palette: string; styleVersion: string; rendererVersion: string; visualFamily?: string };
 export const revisionId = (revision: ImmutableRevision) => sha256(Buffer.from(canonicalJson({
   bookId: revision.bookId, artworkSha: revision.artworkSha, coverInputSha: revision.coverInputSha,
   displaySha: revision.displaySha, layout: revision.layout, palette: revision.palette,
   styleVersion: revision.styleVersion, rendererVersion: revision.rendererVersion,
+  ...(revision.styleVersion === LIVING_STYLE ? { visualFamily: revision.visualFamily } : {}),
 }), "utf8"));
 export type CoverStatus = "staged" | "approved" | "active" | "superseded" | "rejected";
-export type CoverRevision = ImmutableRevision & { revisionId: string; status: CoverStatus; parentRevision: string | null; sourceExportId: string; createdAt: string; assets: { master: string; importedPreview: string; composed: string; preview: string; thumbnail: string }; concept?: string };
+export type CoverRevision = ImmutableRevision & { revisionId: string; status: CoverStatus; parentRevision: string | null; sourceExportId: string; createdAt: string; assets: { master: string; importedPreview?: string; composed: string; preview: string; thumbnail: string }; concept?: string };
 export type CoverRegistry = { version: 1; revisions: Record<string, CoverRevision>; activeRevisionByBook: Record<string, string>; receipts: Record<string, { resultSha: string; revisionIds: string[]; skipped: { slotId: string; reason: string }[] }> };
 export const emptyRegistry = (): CoverRegistry => ({ version: 1, revisions: {}, activeRevisionByBook: {}, receipts: {} });
 export function assertRegistry(value: unknown): CoverRegistry {
@@ -52,6 +54,11 @@ export function assertRegistry(value: unknown): CoverRegistry {
   const r = value as CoverRegistry;
   if (r.version !== 1 || !r.revisions || !r.activeRevisionByBook || !r.receipts || Array.isArray(r.revisions)) throw new Error("Invalid cover registry");
   for (const [id, revision] of Object.entries(r.revisions)) {
+    if (revision.styleVersion !== STYLE_VERSION && revision.styleVersion !== LIVING_STYLE) throw new Error("Unknown cover revision style");
+    if (revision.styleVersion === LIVING_STYLE) {
+      if (!validFamilyPalette(revision.visualFamily, revision.palette) || !revision.rendererVersion.startsWith("shiori-render-living-v2-")) throw new Error("Invalid Living Cloth family/palette/renderer");
+      if (!revision.assets || revision.assets.master !== revision.artworkSha || [revision.assets.master,revision.assets.composed,revision.assets.preview,revision.assets.thumbnail].some(x=>typeof x!=="string"||!SHA.test(x)) || (revision.assets.importedPreview!==undefined&&!SHA.test(revision.assets.importedPreview))) throw new Error("Invalid Living Cloth assets");
+    }
     if (!SHA.test(id) || revision.revisionId !== id || revisionId(revision) !== id || !["staged", "approved", "active", "superseded", "rejected"].includes(revision.status)) throw new Error("Corrupt cover revision");
   }
   for (const [bookId, id] of Object.entries(r.activeRevisionByBook)) if (r.revisions[id]?.bookId !== bookId || r.revisions[id]?.status !== "active") throw new Error("Corrupt active cover pointer");

@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {directUploadFile} from '../../src/features/shiori/covers/direct-transport.ts';
+import {openDirectPayload} from '../../src/features/shiori/covers/direct-reader.ts';
+const manifest=new File([JSON.stringify({format:'shiori.cover-direct.v1',covers:[{outcome:'proposal',slotId:'s001',artwork:{filename:'s001.png'}},{outcome:'proposal',slotId:'s002',artwork:{filename:'s002.png'}}]})],'result.json');
+const a=new File([Uint8Array.of(1,2,3)],'s001.png'),b=new File([Uint8Array.of(4,5,6,7)],'s002.png');
+async function local(payload,fn){const dir=await mkdtemp(join(tmpdir(),'shiori-direct-test-'));try{const path=join(dir,'direct.bin');await writeFile(path,payload);return await fn(path);}finally{await rm(dir,{recursive:true,force:true});}}
+async function bytes(file){return Buffer.from(await file.arrayBuffer());}
+test('direct framing is deterministic across file order and returns exact manifest and master bytes',async()=>{
+  const first=await bytes(await directUploadFile(manifest,[b,a])),second=await bytes(await directUploadFile(manifest,[a,b]));assert.deepEqual(first,second);
+  await local(first,async path=>{const p=await openDirectPayload(path);try{assert.deepEqual([...p.files],['result.json','covers/s001.png','covers/s002.png']);assert.deepEqual(await p.read('result.json'),await bytes(manifest));assert.deepEqual(await p.read('covers/s001.png'),await bytes(a));assert.deepEqual(await p.read('covers/s002.png'),await bytes(b));await assert.rejects(()=>p.read('covers/s003.png'),/Missing/);}finally{await p.close();}});
+});
+test('direct client rejects missing, extra, duplicate, traversal, and draft files',async()=>{
+  await assert.rejects(()=>directUploadFile(manifest,[a]),/fájlnevek/);
+  await assert.rejects(()=>directUploadFile(manifest,[a,b,new File(['x'],'s003.png')]),/fájlnevek/);
+  await assert.rejects(()=>directUploadFile(manifest,[a,a]),/egyedi/);
+  await assert.rejects(()=>directUploadFile(manifest,[a,new File(['x'],'../s002.png')]),/egyedi/);
+  await assert.rejects(()=>directUploadFile(new File(['{"format":"draft"}'],'result.json'),[]),/Result/);
+});
+test('server framing rejects truncation, duplicate name, invalid length, traversal and trailing bytes',async()=>{
+  const payload=await bytes(await directUploadFile(manifest,[a,b])),start=12+manifest.size+4;
+  const duplicate=Buffer.from(payload);duplicate.write('s001.png',start+12+a.size,'ascii');
+  const wrongName=Buffer.from(payload);wrongName.write('../x.png',start,'ascii');
+  const wrongLength=Buffer.from(payload);wrongLength.writeUInt32LE(20_000_001,start+8);
+  for(const invalid of [payload.subarray(0,payload.length-1),Buffer.concat([payload,Buffer.of(0)]),duplicate,wrongName,wrongLength])await local(invalid,path=>assert.rejects(()=>openDirectPayload(path),/Invalid|Truncated|Trailing/));
+  await local(Buffer.alloc(22),async path=>assert.equal(await openDirectPayload(path),null));
+});

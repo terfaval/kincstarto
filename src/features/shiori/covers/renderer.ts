@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import sharp from "sharp";
+import { LIVING_STYLE, livingPalettes } from "./styles.ts";
 import { sha256, type CoverDisplay } from "./core.ts";
 
 const fontkit = createRequire(import.meta.url)("fontkit") as { create(bytes: Buffer): Font };
@@ -23,6 +24,8 @@ const style = JSON.parse(readFileSync(join(root, "style-spec.json"), "utf8")) as
   palettes: Record<string, { cloth: string; text: string; ornament: string }>;
 };
 export const RENDERER_VERSION = `shiori-render-v1-${sha256(latinBytes).slice(0, 12)}-${sha256(extBytes).slice(0, 12)}-${sha256(mark).slice(0, 12)}`;
+
+export const LIVING_RENDERER_VERSION = RENDERER_VERSION.replace("shiori-render-v1", "shiori-render-living-v2-1");
 
 function glyphFont(char: string) {
   const code = char.codePointAt(0)!;
@@ -93,12 +96,73 @@ export async function inspectImportedPreview(bytes: Uint8Array) {
   if (meta.format !== "webp" || meta.width !== 640 || meta.height !== 960 || meta.channels !== 3 || (meta.pages ?? 1) !== 1 || meta.hasAlpha) throw new Error("Preview must be 640×960 single-frame RGB WebP");
   await image.raw().toBuffer(); return meta;
 }
-export async function renderCover(master: Uint8Array, display: CoverDisplay, layout: "B" | "D", paletteName: string) {
+// Living Cloth uses a title-led hierarchy with independently wrapped secondary lines.
+function livingText(display: CoverDisplay, z:ReturnType<typeof zone>) {
+  const title=display.title?.trim(); if(!title) throw new Error("Missing cover title");
+  const extras=[display.author,display.translator].filter((x):x is string=>!!x);
+  for(let size=88;size>=44;size-=2) for(const secondary of [34,30,26]) {
+    try {
+      const fitted=textPaths(title,size,512,z.top+size,z.width,size*1.22,8);
+      let svg=fitted.svg, bottom=z.top+size+fitted.height-size*1.22+size*.34;
+      for(const line of extras) {
+        const baseline=bottom+16+secondary;
+        const part=textPaths(line,secondary,512,baseline,z.width,secondary*1.24,3);
+        svg+=part.svg; bottom=baseline+part.height-secondary*1.24+secondary*.34;
+      }
+      if(bottom<=z.top+z.height-8) return svg;
+    } catch(error) {if(String(error).includes("Missing cover font glyph")) throw error;}
+  }
+  throw new Error("Living Cloth: a cím és a szerzői adatok nem férnek el a szövegzónában.");
+}
+// Inspect every pixel in the reserved title zone, not just the nominal swatch.
+// A restrained correction in the derivative only is allowed, with a soft 28px taper.
+// The unmodified master is always saved separately. Reject if a 20% correction cannot work.
+async function livingTitleBackground(master: Uint8Array, titleZone: ReturnType<typeof zone>, preferred: string) {
+  const raw = await sharp(master).toColourspace("srgb").removeAlpha().raw().toBuffer();
+  const {left, top, width, height} = titleZone;
+  const colors = [preferred, ...["#F4EFE4", "#FFF9ED", "#293330"].filter(x => x !== preferred)];
+  const linear = Array.from({length:256}, (_,i) => {const v=i/255; return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});
+  const mix = (v: number, target: number, amount: number) => Math.round(v*(1-amount)+target*amount);
+  let choice: {text:string; amount:number; target:number}|undefined;
+  for (const amount of [0,.025,.05,.075,.10,.125,.15,.175,.20]) {
+    for (const text of colors) {
+      const target = text === "#293330" ? 255 : 0, l = luminance(text);
+      let ok=true;
+      for(let y=top; y<top+height && ok; y++) for(let x=left; x<left+width; x++) {
+        const i=(y*1024+x)*3, b=.2126*linear[mix(raw[i],target,amount)]+.7152*linear[mix(raw[i+1],target,amount)]+.0722*linear[mix(raw[i+2],target,amount)];
+        if ((target===0 ? (l+.05)/(b+.05) : (b+.05)/(l+.05))<4.5) {ok=false;break;}
+      }
+      if(ok) {choice={text,amount,target};break;}
+    }
+    if(choice) break;
+  }
+  if(!choice) throw new Error("Living Cloth: a szövegzóna kontrasztja nem megfelelő (4,5:1); kérj nyugodtabb, világosabb/sötétebb vásznat.");
+  if(choice.amount===0) return {base:master,text:choice.text,correction:0};
+  const taper=28;
+  for(let y=Math.max(0,top-taper); y<Math.min(1536,top+height+taper); y++) for(let x=Math.max(0,left-taper); x<Math.min(1024,left+width+taper);x++) {
+    const d=Math.max(0,left-x,x-(left+width-1),top-y,y-(top+height-1));
+    const t=Math.max(0,1-d/taper); const a=choice.amount*t*t*(3-2*t);
+    const i=(y*1024+x)*3; for(let k=0;k<3;k++) raw[i+k]=mix(raw[i+k],choice.target,a);
+  }
+  return {base:await sharp(raw,{raw:{width:1024,height:1536,channels:3}}).png().toBuffer(),text:choice.text,correction:choice.amount};
+}
+export async function renderCover(master: Uint8Array, display: CoverDisplay, layout: "B" | "D", paletteName: string, styleVersion = "shiori-cover-classic-v1") {
   await inspectMaster(master);
-  const palette = style.palettes[paletteName], spec = style.layouts[layout];
-  if (!palette || !spec) throw new Error("Invalid cover layout or palette");
-  if (contrast(palette.cloth, palette.text) < 4.5) throw new Error("Cover palette lacks text contrast");
+  const living = styleVersion === LIVING_STYLE;
+  if (!living && styleVersion !== "shiori-cover-classic-v1") throw new Error("Unknown cover style");
+  const palette = style.palettes[paletteName], livingPalette = livingPalettes[paletteName], spec = style.layouts[layout];
+  if (!(living ? Object.hasOwn(livingPalettes,paletteName) : Object.hasOwn(style.palettes,paletteName)) || !spec) throw new Error("Invalid cover layout or palette");
+  if (!living && contrast(palette.cloth, palette.text) < 4.5) throw new Error("Cover palette lacks text contrast");
   const titleZone = zone(spec.titleZone), artZone = zone(spec.artZone), footerZone = zone(spec.footerZone);
+  if(living) {
+    const background = await livingTitleBackground(master,titleZone,livingPalette.text);
+    const overlay = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1536" viewBox="0 0 1024 1536"><g fill="${background.text}">${livingText(display,titleZone)}</g></svg>`);
+    const icon = await sharp(Buffer.from(mark.replace(/fill="#FFFFFF"/g, 'fill="#B44232"'))).resize(60,60).png().toBuffer();
+    const composed=await sharp(background.base).composite([{input:overlay,left:0,top:0},{input:icon,left:482,top:footerZone.top+Math.floor((footerZone.height-60)/2)}]).removeAlpha().png({compressionLevel:9,adaptiveFiltering:false}).toBuffer();
+    const preview=await sharp(composed).resize(640,960).webp({quality:90}).toBuffer();
+    const thumbnail=await sharp(composed).resize(160,240).webp({quality:84}).toBuffer();
+    return {composed,preview,thumbnail};
+  }
   const title = display.title?.trim(); if (!title) throw new Error("Missing cover title");
   const extra = [display.author, display.translator].filter((x): x is string => !!x);
   let titleSvg = "", titleHeight = 0, titleSize = 0;

@@ -7,28 +7,36 @@ import yazl from "yazl";
 import type { SpiritLibrary } from "@/lib/spiritSchema";
 import { PREFIX, SHA, STYLE_VERSION, activeCoverForBook, assertRegistry, coverInputSha, displaySha, projectCoverBook, revisionId, transitionRegistry, type CoverRegistry, type CoverRevision } from "./core.ts";
 import { parseStrictJson, validateStartup, validateResult, verifyDescriptor, inspectReviewMarkdown, openCoverZip, type Descriptor } from "./package.ts";
-import { inspectImportedPreview, inspectMaster, renderCover, RENDERER_VERSION } from "./renderer.ts";
+import { LIVING_STYLE, livingPalettes, livingSpinePalette, validFamilyPalette, type ActiveCoverView } from "./styles.ts";
+import { openDirectPayload } from "./direct-reader.ts";
+import { inspectImportedPreview, inspectMaster, renderCover, RENDERER_VERSION, LIVING_RENDERER_VERSION } from "./renderer.ts";
 import { saveImmutable, type CoverStore } from "./store.ts";
 
 const resources = join(process.cwd(), "src/features/shiori/covers/resources");
 const styleBytes = readFileSync(join(resources, "style-spec.json"));
 const instructionsBytes = readFileSync(join(resources, "instructions.md"));
 const referenceBytes = readFileSync(join(resources, "approved-shelf.png"));
+function styleResources(version: string) {
+  if(version===STYLE_VERSION) return {styleBytes,instructionsBytes,referenceBytes};
+  if(version===LIVING_STYLE) return {styleBytes:readFileSync(join(resources,"style-spec-living-v2.json")),instructionsBytes:readFileSync(join(resources,"instructions-living-v2.md")),referenceBytes:null};
+  throw new Error("Unknown cover style");
+}
 const descriptor = (path: string, bytes: Uint8Array): Descriptor => ({ path, bytes: bytes.length, sha256: (awaitHash(bytes)) });
 function awaitHash(bytes: Uint8Array) { return requireHash(bytes); }
 import { sha256 as requireHash, REGISTRY_PATH } from "./core.ts";
 export type LiveCatalog = { library: SpiritLibrary; sha256: string; schemaCompatible: boolean };
-export type Selection = { bookId: string; preferredLayout: "B" | "D"; preferredPalette: string; visualBrief: string };
-export type StartupSlot = { slotId: string; book: ReturnType<typeof projectCoverBook>["book"]; display: ReturnType<typeof projectCoverBook>["display"]; coverInputSha: string; expectedActiveRevision: string | null; preferredLayout: "B" | "D"; preferredPalette: string; existingArtwork: Descriptor | null; visualBrief: string };
-export type Startup = { format: "shiori.cover-startup.v1"; exportId: string; baseSha: string; styleVersion: string; origin: "live"; createdAt: string; styleSpec: Descriptor; instructions: Descriptor; references: Descriptor[]; books: StartupSlot[] };
+export type Selection = { bookId: string; preferredLayout: "B" | "D"; preferredPalette: string; visualBrief: string; preferredVisualFamily?: string };
+export type StartupSlot = { slotId: string; book: ReturnType<typeof projectCoverBook>["book"]; display: ReturnType<typeof projectCoverBook>["display"]; coverInputSha: string; expectedActiveRevision: string | null; preferredLayout: "B" | "D"; preferredPalette: string; existingArtwork: Descriptor | null; visualBrief: string; preferredVisualFamily?: string };
+export type Startup = { format: "shiori.cover-startup.v1" | "shiori.cover-startup.v2"; exportId: string; baseSha: string; styleVersion: string; origin: "live"; createdAt: string; styleSpec: Descriptor; instructions: Descriptor; references: Descriptor[]; books: StartupSlot[] };
 export type Ledger = { version: 1; startupSha: string; startup: Startup };
 const exportPath = (id: string) => `${PREFIX}exports/${id}.json`;
 const preflightPath = (id: string) => `${PREFIX}preflights/${id}.json`;
 const assetPath = (role: string, sha: string, ext: string) => `${PREFIX}assets/${role}/${sha}.${ext}`;
 
+export class RegistryNotInitialized extends Error { constructor(){ super("A Borítóműhely registry nincs inicializálva."); } }
 export async function readRegistry(store: CoverStore) {
   const record = await store.read(REGISTRY_PATH, 5_000_000);
-  if (!record) throw new Error("A Borítóműhely registry nincs inicializálva.");
+  if (!record) throw new RegistryNotInitialized();
   return { registry: assertRegistry(parseStrictJson(record.bytes)), etag: record.etag };
 }
 export async function initRegistry(store: CoverStore) {
@@ -43,18 +51,21 @@ export async function readLedger(store: CoverStore, id: string): Promise<Ledger>
   if (ledger.version !== 1 || ledger.startup?.exportId !== id || ledger.startup.origin !== "live" || !SHA.test(ledger.startupSha)) throw new Error("Corrupt export ledger");
   const bytes = Buffer.from(JSON.stringify(ledger.startup));
   validateStartup(ledger.startup);
+  if(ledger.startup.styleVersion===LIVING_STYLE && ledger.startup.books.some(slot=>!validFamilyPalette(slot.preferredVisualFamily,slot.preferredPalette))) throw new Error("Invalid ledger family/palette");
   if (requireHash(bytes) !== ledger.startupSha) throw new Error("Corrupt export ledger hash");
   return ledger;
 }
-export async function createStartup(store: CoverStore, live: LiveCatalog, selection: Selection[]) {
+export async function createStartup(store: CoverStore, live: LiveCatalog, selection: Selection[], styleVersion = STYLE_VERSION, jsonOnly = false) {
   if (!live.schemaCompatible || !SHA.test(live.sha256)) throw new Error("A hiteles katalógus nem kompatibilis.");
   if (!Array.isArray(selection) || selection.length < 1 || selection.length > 12 || new Set(selection.map(s => s.bookId)).size !== selection.length) throw new Error("1–12 egyedi könyv választható.");
   const { registry } = await readRegistry(store), byId = new Map(live.library.books.map(b => [b.id, b]));
+  const {styleBytes,instructionsBytes,referenceBytes}=styleResources(styleVersion);
+  const living=styleVersion===LIVING_STYLE;
   const style = JSON.parse(styleBytes.toString("utf8")) as { palettes: Record<string, unknown> };
-  const existing: { path: string; storePath: string; bytes: number; sha: string }[] = [];
   const books: StartupSlot[] = [];
   for (const [index, choice] of selection.entries()) {
     if (!choice || !["B", "D"].includes(choice.preferredLayout) || !Object.hasOwn(style.palettes, choice.preferredPalette) || typeof choice.visualBrief !== "string" || choice.visualBrief.length > 2000) throw new Error("Érvénytelen layout, paletta vagy brief.");
+    if(living && !validFamilyPalette(choice.preferredVisualFamily,choice.preferredPalette)) throw new Error("Érvénytelen vizuális család/paletta.");
     const source = byId.get(choice.bookId); if (!source) throw new Error(`Ismeretlen könyv: ${choice.bookId}`);
     const { book, display } = projectCoverBook(source as unknown as Record<string, unknown>);
     const slotId = `s${String(index + 1).padStart(3, "0")}`;
@@ -67,32 +78,44 @@ export async function createStartup(store: CoverStore, live: LiveCatalog, select
       if (!stored || requireHash(stored.bytes) !== current.assets.master) throw new Error("Hiányzó aktív master.");
       await inspectMaster(stored.bytes);
       existingArtwork = descriptor(`existing-covers/${slotId}.png`, stored.bytes);
-      existing.push({ path: existingArtwork.path, storePath: path, bytes: stored.bytes.length, sha: current.assets.master });
     }
-    books.push({ slotId, book, display, coverInputSha: coverInputSha(book, display), expectedActiveRevision: currentId, preferredLayout: choice.preferredLayout, preferredPalette: choice.preferredPalette, existingArtwork, visualBrief: choice.visualBrief.trim() || "Könyvspecifikus, feliratmentes festmény a Classic Cloth stílusban." });
+    books.push({ slotId, book, display, coverInputSha: coverInputSha(book, display), expectedActiveRevision: currentId, preferredLayout: choice.preferredLayout, preferredPalette: choice.preferredPalette, existingArtwork, visualBrief: choice.visualBrief.trim() || `Könyvspecifikus, feliratmentes festmény a ${living ? "Living Cloth" : "Classic Cloth"} stílusban.`, ...(living ? {preferredVisualFamily:choice.preferredVisualFamily} : {}) });
   }
-  const startup: Startup = { format: "shiori.cover-startup.v1", exportId: randomUUID().replaceAll("-", ""), baseSha: live.sha256, styleVersion: STYLE_VERSION, origin: "live", createdAt: new Date().toISOString(), styleSpec: descriptor("style-spec.json", styleBytes), instructions: descriptor("instructions.md", instructionsBytes), references: [descriptor("references/approved-shelf.png", referenceBytes)], books };
+  const startup: Startup = { format: living ? "shiori.cover-startup.v2" : "shiori.cover-startup.v1", exportId: randomUUID().replaceAll("-", ""), baseSha: live.sha256, styleVersion, origin: "live", createdAt: new Date().toISOString(), styleSpec: descriptor("style-spec.json", styleBytes), instructions: descriptor("instructions.md", instructionsBytes), references: referenceBytes ? [descriptor("references/approved-shelf.png", referenceBytes)] : [], books };
   validateStartup(startup);
   const startupBytes = Buffer.from(JSON.stringify(startup), "utf8"), startupSha = requireHash(startupBytes);
   const ledger: Ledger = { version: 1, startupSha, startup };
   await store.create(exportPath(startup.exportId), Buffer.from(JSON.stringify(ledger)), "application/json");
   const confirmed = await readLedger(store, startup.exportId);
   if (confirmed.startupSha !== startupSha) throw new Error("Live export ledger write uncertain");
-  const zip = new yazl.ZipFile();
-  for (const [path, bytes] of [["startup.json", startupBytes], ["style-spec.json", styleBytes], ["instructions.md", instructionsBytes], ["references/approved-shelf.png", referenceBytes]] as [string, Buffer][]) zip.addBuffer(bytes, path, { mtime: new Date("2000-01-01T00:00:00Z") });
-  for (const art of existing) zip.addReadStreamLazy(art.path, { size: art.bytes, mtime: new Date("2000-01-01T00:00:00Z") }, cb => {
-    void store.read(art.storePath, 20_000_000).then(saved => {
-      if (!saved || requireHash(saved.bytes) !== art.sha) throw new Error("Existing master changed");
-      cb(null, Readable.from([saved.bytes]));
-    }).catch(error => cb(error, Readable.from([])));
-  });
-  zip.end();
-  return { startup, startupSha, stream: zip.outputStream };
+  // JSON and ZIP are reconstructed from the same authoritative ledger; no re-export needed.
+  return {startup,startupSha,startupBytes,stream:jsonOnly ? null : await startupZip(store,confirmed)};
+}
+export async function startupZip(store: CoverStore, ledger: Ledger) {
+  const {startup}=ledger;
+  const {styleBytes,instructionsBytes,referenceBytes}=styleResources(startup.styleVersion);
+  const startupBytes=Buffer.from(JSON.stringify(startup),"utf8");
+  if(requireHash(startupBytes)!==ledger.startupSha) throw new Error("Startup SHA mismatch");
+  verifyDescriptor(startup.styleSpec,styleBytes); verifyDescriptor(startup.instructions,instructionsBytes);
+  const files:[string,Buffer][]=[["startup.json",startupBytes],["style-spec.json",styleBytes],["instructions.md",instructionsBytes]];
+  if(referenceBytes) {if(startup.references.length!==1) throw new Error("Startup reference mismatch");verifyDescriptor(startup.references[0],referenceBytes);files.push(["references/approved-shelf.png",referenceBytes]);}
+  else if(startup.references.length) throw new Error("Unexpected Startup reference");
+  const zip=new yazl.ZipFile();
+  for(const [path,bytes] of files) zip.addBuffer(bytes,path,{mtime:new Date("2000-01-01T00:00:00Z")});
+  for(const slot of startup.books) if(slot.existingArtwork) {
+    const art=slot.existingArtwork;
+    zip.addReadStreamLazy(art.path,{size:art.bytes,mtime:new Date("2000-01-01T00:00:00Z")},cb=>{
+      void store.read(assetPath("master",art.sha256,"png"),20_000_000).then(saved=>{
+        if(!saved) throw new Error("Existing master missing");verifyDescriptor(art,saved.bytes);cb(null,Readable.from([saved.bytes]));
+      }).catch(error=>cb(error,Readable.from([])));
+    });
+  }
+  zip.end();return zip.outputStream;
 }
 
-type Proposal = { slotId: string; bookId: string; coverInputSha: string; expectedActiveRevision: string | null; outcome: "proposal"; layout: "B" | "D"; palette: string; concept: string; artwork: Descriptor; preview: Descriptor; reviewNotes?: string };
+type Proposal = { slotId: string; bookId: string; coverInputSha: string; expectedActiveRevision: string | null; outcome: "proposal"; layout: "B" | "D"; palette: string; concept: string; artwork: Descriptor | {filename:string}; preview?: Descriptor; visualFamily?: string; reviewNotes?: string };
 type Skipped = { slotId: string; bookId: string; coverInputSha: string; expectedActiveRevision: string | null; outcome: "skipped"; reason: string };
-type Result = { format: string; exportId: string; baseSha: string; styleVersion: string; origin: string; startupSha: string; covers: (Proposal | Skipped)[]; review: Descriptor };
+type Result = { format: string; exportId: string; baseSha: string; styleVersion: string; origin: string; startupSha: string; covers: (Proposal | Skipped)[]; review?: Descriptor };
 export type Prepared = { slotId: string; bookId: string; revision: CoverRevision; paths: Record<string, string> };
 export type Preflight = { version: 1; id: string; exportId: string; resultSha: string; startupSha: string; baseSha: string; registryEtag: string; prepared: Prepared[]; skipped: { slotId: string; reason: string }[]; createdAt: string };
 function assertFresh(live: LiveCatalog, registry: CoverRegistry, ledger: Ledger) {
@@ -107,15 +130,19 @@ function assertFresh(live: LiveCatalog, registry: CoverRegistry, ledger: Ledger)
 export async function preflightResult(store: CoverStore, live: LiveCatalog, zipPath: string, resultSha: string, id = randomUUID().replaceAll("-", "")): Promise<Preflight> {
   const existing = await findPreflight(store, id);
   if (existing) { if (existing.resultSha !== resultSha) throw new Error("Preflight hash conflict"); return existing; }
-  const archive = await openCoverZip(zipPath);
+  const directPayload = await openDirectPayload(zipPath);
+  const archive = directPayload ?? await openCoverZip(zipPath);
   try {
-    const result = parseStrictJson(await archive.read("result.json")); validateResult(result);
+    const manifestBytes=await archive.read("result.json");
+    if(manifestBytes.length>250_000) throw new Error("Result JSON exceeds limit");
+    const result = parseStrictJson(manifestBytes); validateResult(result);
     const manifest = result as Result;
-    if (manifest.origin !== "live" || manifest.styleVersion !== STYLE_VERSION) throw new Error("Offline vagy eltérő stílusú Result.");
+    const direct=manifest.format==="shiori.cover-direct.v1", living=manifest.styleVersion===LIVING_STYLE;
+    if (manifest.origin !== "live" || (directPayload && !direct)) throw new Error("Offline vagy eltérő stílusú Result.");
     const ledger = await readLedger(store, manifest.exportId), { registry, etag } = await readRegistry(store);
-    if (manifest.baseSha !== ledger.startup.baseSha || manifest.startupSha !== ledger.startupSha) throw new Error("Result identity mismatch");
+    if (manifest.styleVersion !== ledger.startup.styleVersion || manifest.baseSha !== ledger.startup.baseSha || manifest.startupSha !== ledger.startupSha) throw new Error("Result identity mismatch");
     assertFresh(live, registry, ledger);
-    const expectedFiles = new Set(["result.json", "review.md"]); const prepared: Prepared[] = [], skipped: Preflight["skipped"] = [];
+    const expectedFiles = new Set(direct ? ["result.json"] : ["result.json", "review.md"]); const prepared: Prepared[] = [], skipped: Preflight["skipped"] = [];
     if (manifest.covers.length !== ledger.startup.books.length) throw new Error("Result slot count mismatch");
     const bySlot = new Map(ledger.startup.books.map(slot => [slot.slotId, slot])); const seen = new Set<string>();
     for (const item of manifest.covers) {
@@ -124,27 +151,36 @@ export async function preflightResult(store: CoverStore, live: LiveCatalog, zipP
       seen.add(item.slotId);
       if (item.outcome === "skipped") { skipped.push({ slotId: item.slotId, reason: item.reason }); continue; }
       const artPath = `covers/${item.slotId}.png`, previewPath = `previews/${item.slotId}.webp`;
-      if (item.artwork.path !== artPath || item.preview.path !== previewPath) throw new Error(`Result asset path mismatch: ${item.slotId}`);
-      expectedFiles.add(artPath); expectedFiles.add(previewPath);
-      const master = await archive.read(artPath), importedPreview = await archive.read(previewPath);
-      verifyDescriptor(item.artwork, master); verifyDescriptor(item.preview, importedPreview);
-      await inspectMaster(master); await inspectImportedPreview(importedPreview);
-      const rendered = await renderCover(master, slot.display, item.layout, item.palette);
+      if(living && !validFamilyPalette(item.visualFamily,item.palette)) throw new Error(`Invalid visual family/palette: ${item.slotId}`);
+      if(direct ? !("filename" in item.artwork) || item.artwork.filename!==`${item.slotId}.png` : !("path" in item.artwork) || item.artwork.path!==artPath || item.preview?.path!==previewPath) throw new Error(`Result asset path mismatch: ${item.slotId}`);
+      expectedFiles.add(artPath);
+      if(!direct) expectedFiles.add(previewPath);
+    }
+    if (archive.files.size !== expectedFiles.size || [...archive.files].some(name => !expectedFiles.has(name))) throw new Error("Unexpected Result file");
+    if(!direct) { const reviewBytes=await archive.read("review.md"); if(!manifest.review || manifest.review.path!=="review.md") throw new Error("Review path mismatch"); verifyDescriptor(manifest.review,reviewBytes);inspectReviewMarkdown(reviewBytes); }
+    for (const item of manifest.covers) {
+      if(item.outcome==="skipped") continue;
+      const slot=bySlot.get(item.slotId)!;
+      const artPath=`covers/${item.slotId}.png`, previewPath=`previews/${item.slotId}.webp`;
+      const master=await archive.read(artPath); await inspectMaster(master);
+      let importedPreview:Buffer|undefined;
+      if(!direct) {
+        if(!("path" in item.artwork)||!item.preview) throw new Error("Missing legacy preview");
+        importedPreview=await archive.read(previewPath);
+        verifyDescriptor(item.artwork,master);verifyDescriptor(item.preview,importedPreview);await inspectImportedPreview(importedPreview);
+      }
+      const rendered=await renderCover(master,slot.display,item.layout,item.palette,manifest.styleVersion);
       const saved = {
         master: await saveImmutable(store, "master", master, "png", "image/png"),
-        importedPreview: await saveImmutable(store, "imported-preview", importedPreview, "webp", "image/webp"),
+        ...(importedPreview ? {importedPreview:await saveImmutable(store,"imported-preview",importedPreview,"webp","image/webp")} : {}),
         composed: await saveImmutable(store, "composed", rendered.composed, "png", "image/png"),
         preview: await saveImmutable(store, "preview", rendered.preview, "webp", "image/webp"),
         thumbnail: await saveImmutable(store, "thumbnail", rendered.thumbnail, "webp", "image/webp"),
       };
-      const immutable = { bookId: slot.book.id, artworkSha: saved.master.hash, coverInputSha: slot.coverInputSha, displaySha: displaySha(slot.display), layout: item.layout, palette: item.palette, styleVersion: STYLE_VERSION, rendererVersion: RENDERER_VERSION };
-      const revision: CoverRevision = { ...immutable, revisionId: revisionId(immutable), status: "staged", parentRevision: slot.expectedActiveRevision, sourceExportId: manifest.exportId, createdAt: new Date().toISOString(), concept: item.concept, assets: { master: saved.master.hash, importedPreview: saved.importedPreview.hash, composed: saved.composed.hash, preview: saved.preview.hash, thumbnail: saved.thumbnail.hash } };
+      const immutable = { bookId: slot.book.id, artworkSha: saved.master.hash, coverInputSha: slot.coverInputSha, displaySha: displaySha(slot.display), layout: item.layout, palette: item.palette, styleVersion:manifest.styleVersion, rendererVersion:living ? LIVING_RENDERER_VERSION : RENDERER_VERSION, ...(living ? {visualFamily:item.visualFamily} : {}) };
+      const revision: CoverRevision = { ...immutable, revisionId: revisionId(immutable), status: "staged", parentRevision: slot.expectedActiveRevision, sourceExportId: manifest.exportId, createdAt: new Date().toISOString(), concept: item.concept, assets: { master: saved.master.hash, ...(saved.importedPreview ? {importedPreview:saved.importedPreview.hash} : {}), composed: saved.composed.hash, preview: saved.preview.hash, thumbnail: saved.thumbnail.hash } };
       prepared.push({ slotId: item.slotId, bookId: item.bookId, revision, paths: Object.fromEntries(Object.entries(saved).map(([role, asset]) => [role, asset.path])) });
     }
-    if (archive.files.size !== expectedFiles.size || [...archive.files].some(name => !expectedFiles.has(name))) throw new Error("Unexpected Result ZIP file");
-    const reviewBytes = await archive.read("review.md");
-    verifyDescriptor(manifest.review, reviewBytes); inspectReviewMarkdown(reviewBytes);
-    if (manifest.review.path !== "review.md") throw new Error("Review path mismatch");
     const preflight: Preflight = { version: 1, id, exportId: manifest.exportId, resultSha, startupSha: manifest.startupSha, baseSha: manifest.baseSha, registryEtag: etag, prepared, skipped, createdAt: new Date().toISOString() };
     try { await store.create(preflightPath(preflight.id), Buffer.from(JSON.stringify(preflight)), "application/json"); }
     catch (error) {
@@ -153,7 +189,7 @@ export async function preflightResult(store: CoverStore, live: LiveCatalog, zipP
       return saved;
     }
     return preflight;
-  } finally { archive.close(); }
+  } finally { await archive.close(); }
 }
 export async function findPreflight(store: CoverStore, id: string): Promise<Preflight | null> {
   if (!/^[a-f0-9]{32}$/.test(id)) throw new Error("Invalid preflight ID");
@@ -185,14 +221,15 @@ export async function importPreflight(store: CoverStore, live: LiveCatalog, pref
     }
     const prior = next.revisions[prepared.revision.revisionId];
     if (prior) {
-      const { bookId, artworkSha, coverInputSha, displaySha, layout, palette, styleVersion, rendererVersion } = prepared.revision;
-      if (revisionId({ bookId, artworkSha, coverInputSha, displaySha, layout, palette, styleVersion, rendererVersion }) !== prior.revisionId ||
-          Object.entries(prepared.revision.assets).some(([role, hash]) => prior.assets[role as keyof CoverRevision["assets"]] !== hash)) throw new Error(`Revízióazonosító konfliktus: ${prepared.slotId}`);
+      if (revisionId(prepared.revision) !== prior.revisionId ||
+          Object.entries(prepared.revision.assets).some(([role, hash]) => role!=="importedPreview" && prior.assets[role as keyof CoverRevision["assets"]] !== hash) ||
+          (prior.assets.importedPreview && prepared.revision.assets.importedPreview && prior.assets.importedPreview !== prepared.revision.assets.importedPreview)) throw new Error(`Revízióazonosító konfliktus: ${prepared.slotId}`);
       continue;
     }
     next.revisions[prepared.revision.revisionId] = prepared.revision;
   }
   next.receipts[preflight.exportId] = { resultSha: preflight.resultSha, revisionIds: preflight.prepared.map(p => p.revision.revisionId), skipped: preflight.skipped };
+  assertRegistry(next);
   const bytes = Buffer.from(JSON.stringify(next));
   const committed = await store.cas(REGISTRY_PATH, etag, bytes, "application/json");
   if (requireHash(committed.bytes) !== requireHash(bytes)) throw new Error("Registry commit uncertain");
@@ -223,11 +260,11 @@ export async function applyTransition(store: CoverStore, live: LiveCatalog, expe
   return { etag: verified.etag, revisions: revisionIds.map(id => verified.registry.revisions[id]) };
 }
 export function activeView(registry: CoverRegistry, live: LiveCatalog) {
-  const byId: Record<string, { revisionId: string; url: string }> = {};
+  const byId: Record<string, ActiveCoverView> = {};
   for (const source of live.library.books) {
     const { book, display } = projectCoverBook(source as unknown as Record<string, unknown>);
     const revision = activeCoverForBook(registry, book, display);
-    if (revision) byId[book.id] = { revisionId: revision.revisionId, url: `/api/shiori/cover?bookId=${encodeURIComponent(book.id)}&revisionId=${revision.revisionId}&size=cover` };
+    if (revision) byId[book.id] = { revisionId: revision.revisionId, url: `/api/shiori/cover?bookId=${encodeURIComponent(book.id)}&revisionId=${revision.revisionId}&size=cover`, ...(revision.styleVersion===LIVING_STYLE && Object.hasOwn(livingPalettes,revision.palette) ? {styleVersion:LIVING_STYLE, ...livingSpinePalette(revision.palette)} : {}) };
   }
   return byId;
 }

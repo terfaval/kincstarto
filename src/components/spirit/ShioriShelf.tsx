@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { BookOpen, Bookmark, Check, Circle, Search, SlidersHorizontal, X, ChevronLeft, ChevronRight, ChevronDown, ArrowLeft } from "lucide-react";
+import { LIVING_STYLE, type ActiveCoverView } from "@/features/shiori/covers/styles";
 import type { SpiritBook, SpiritPath, SpiritPill, SpiritStatus } from "@/lib/spiritSchema";
 import ShioriPrivatePathPanel from "./ShioriPrivatePathPanel";
 import { orderShioriBooks } from "@/lib/shioriCatalog";
@@ -24,7 +25,7 @@ type Props = {
   onOpenBook: (book: SpiritBook) => void;
   canManagePrivate?: boolean;
   localStatusPreview?: boolean;
-  activeCovers?: Record<string, { revisionId: string; url: string }>;
+  activeCovers?: Record<string, ActiveCoverView>;
   onBookSaved?: (id: string, status: SpiritStatus, notes: string) => void;
   onPathSaved?: (id: string, change: { progress?: number; comment?: { bookId: string; text: string } }) => void;
 };
@@ -84,18 +85,18 @@ function spineVariant(book: SpiritBook): number {
   const edited = variants.indexOf(book.spine_family ?? "");
   return edited >= 0 ? edited : hashId(book.id + ":spine") % 4;
 }
-function bookStyle(book: SpiritBook, categoryId: string | null): CSSProperties {
+function bookStyle(book: SpiritBook, categoryId: string | null, cover?: ActiveCoverView): CSSProperties {
   const index = CATEGORIES.findIndex((item) => item.id === (book.primary_category_id || categoryId));
-  const tone = index < 0 ? "#8b8072" : COLOR[index];
+  const tone = cover?.styleVersion===LIVING_STYLE && cover.cloth ? cover.cloth : index < 0 ? "#8b8072" : COLOR[index];
   const hash = hashId(book.id);
-  return { "--book-tone": tone, "--book-height": `${82 + hash % 15}%` } as CSSProperties;
+  return { "--book-tone": tone, "--book-height": `${82 + hash % 15}%`, ...(cover?.styleVersion===LIVING_STYLE && cover.text ? {"--living-ink":cover.text,"--living-spine-tone":cover.spineTone??tone} : {}) } as CSSProperties;
 }
 
 /** A mobile stack of horizontal book spines, with subtle handmade variation. */
-function horizontalBookStyle(book: SpiritBook, categoryId: string | null): CSSProperties {
+function horizontalBookStyle(book: SpiritBook, categoryId: string | null, cover?:ActiveCoverView): CSSProperties {
   const hash = hashId(book.id + ":horizontal");
   return {
-    ...bookStyle(book, categoryId),
+    ...bookStyle(book, categoryId, cover),
     "--mobile-book-width": `${86 + (hash % 11)}%`,
     "--mobile-book-offset": `${((hash >>> 4) % 7) - 3}px`,
     "--mobile-book-height": `${64 + ((hash >>> 9) % 14)}px`,
@@ -479,9 +480,11 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
                     }}>
                   {shownBooks.map((book) => {
                     const active = current?.id === book.id;
+                    const cover=activeCovers[book.id];
+                    const living=cover?.styleVersion===LIVING_STYLE && !failedCovers.includes(cover.revisionId) ? cover : undefined;
                     return (
-                      <button key={book.id} type="button" className={`${styles.spine} ${active ? styles.spineSelected : ""} ${styles[`spineFamily${spineVariant(book)}`]}`} style={bookStyle(book, groupByBook.get(book.id) ?? null)} aria-pressed={active} aria-label={`${book.author} - ${book.title}`} title={`${book.author}: ${book.title}`} onClick={() => selectBook(book)} onDoubleClick={() => onOpenBook(book)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); onOpenBook(book); } }}>
-                        <span className={styles.spineAuthor}>{book.author}</span><span className={styles.spineTitle}>{book.title}</span>
+                      <button key={book.id} type="button" className={`${styles.spine} ${active ? styles.spineSelected : ""} ${living ? styles.livingSpine : styles[`spineFamily${spineVariant(book)}`]}`} style={bookStyle(book, groupByBook.get(book.id) ?? null,living)} aria-pressed={active} aria-label={`${book.author} - ${book.title}`} title={`${book.author}: ${book.title}`} onClick={() => selectBook(book)} onDoubleClick={() => onOpenBook(book)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); onOpenBook(book); } }}>
+                        <span className={styles.spineAuthor}>{book.author}</span><span className={styles.spineTitle}>{book.title}</span>{living && <span className={styles.livingSpineMark} aria-hidden="true"/>}
                       </button>
                     );
                   })}
@@ -553,19 +556,21 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
             {shownBooks.length === 0 && <p className={styles.mobileEmpty}>{COPY.empty}</p>}
             {shownBooks.map((book) => {
               const status = coverStatusForBook(book, canManagePrivate, localStatusPreview);
+              const cover=activeCovers[book.id];
+              const living=cover?.styleVersion===LIVING_STYLE && !failedCovers.includes(cover.revisionId) ? cover : undefined;
               return (
                 <div className={styles.mobileBookItem} role="listitem" key={book.id}>
                   <button
                     ref={selectedId === book.id ? mobileSelectedRowRef : undefined}
                     type="button"
-                    className={`${styles.spine} ${styles.mobileSpine} ${styles[`spineFamily${spineVariant(book)}`]} ${status ? styles.mobileSpineHasStatus : ""}`}
-                    style={horizontalBookStyle(book, groupByBook.get(book.id) ?? null)}
+                    className={`${styles.spine} ${styles.mobileSpine} ${living ? styles.livingSpine : styles[`spineFamily${spineVariant(book)}`]} ${status ? styles.mobileSpineHasStatus : ""}`}
+                    style={horizontalBookStyle(book, groupByBook.get(book.id) ?? null,living)}
                     onClick={() => openBook(book)}
                     aria-label={`${COPY.detail}: ${book.author} – ${book.title}${canManagePrivate ? ` · Olvasottság: ${STATUS_LABELS[book.status]}` : status ? " · Helyi státuszikon-minta, nem valódi olvasottság" : ""}`}
                     title={`${book.author}: ${book.title}`}
                   >
                     <span className={styles.spineAuthor}>{book.author_display_short ?? book.author}</span>
-                    <span className={styles.spineTitle}>{book.title}</span>
+                    <span className={styles.spineTitle}>{book.title}</span>{living && <span className={styles.livingSpineMark} aria-hidden="true"/>}
                     {status && <PrivateCoverStatus status={status} />}
                   </button>
                 </div>
