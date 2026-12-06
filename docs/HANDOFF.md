@@ -284,3 +284,11 @@ Prepared against the supplied 2026-12-06 source ZIP. Pending verification in the
 
 - Blob hiánykezelés, determinisztikus írás és friss ETag ellenőrzés; chunk/session CAS és preflight visszaállítás; kliens helyreállítás és pontosított runbook.
 - A v1 sémák, style-spec, referencia és feature flag változatlan. Az adapter- és recovery-tesztek, build és böngészős QA lokális ellenőrzése szükséges; production elfogadás még nincs.
+
+## Yasuragi AK03/5 — GPT-first JSON authoring context (2026-12-06, prepared)
+
+- AK03/4 local install verified by operator log (`e013992`, 284/284, build); complete preconfigured JSON preview accepted by operator feedback. No claim of separate mobile or mini-player acceptance.
+- Private v2 Authoring Kit now exports the current canonical editorial pose fields, saved family proposal/reference diagnostics and the same hold-switch readiness predicate as the player. Existing v2 practice/unified contracts, pose IDs, registry writes, runtime behavior and public release boundaries stay unchanged. Explicit alternatives and scoped M cues are authored in JSON; incompatible T/E/timing/exit requirements use separate authored choice branches.
+- Import preflight reports `HOLD_SWITCH_UNAVAILABLE` for unavailable guided variants on available routes, without changing private draft save semantics. Source-only 315/315 tests, 5 TS/TSX syntax checks and historical 74-pose fixture simulation passed. Full installed TypeScript/build and live Kit export remain operator-side. No skill or live record edits. Next: fresh Kit and authoring skill alignment. See `docs/YASURAGI_AK03_5_JSON_FIRST_AUTHORING_20261206.md`.
+
+- Compatibility rebase: preserved the latest Shiori Cover Studio 01-04/04A handoff entries byte for byte; the eight other AK03/5 patch files are unchanged. Re-ran the 315 source-only tests against the merged fresh snapshot, all passed. Installed dependencies, full local build and live checks remain operator-side.

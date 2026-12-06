@@ -8,6 +8,7 @@ import { buildYasuragiPosePreviews } from "@/features/yasuragi/lib/practice-libr
 import { inspectPracticeV2, type V2Issue } from "@/features/yasuragi/lib/practice-v2-validator";
 import { parseV2AuthoringSource, buildV2PoseDependencies, compareV2PracticeVersions, type V2AuthoringPreflight } from "@/features/yasuragi/lib/practice-v2-authoring-bridge";
 import { readPracticeV2Draft } from "@/features/yasuragi/lib/practice-v2-draft-store";
+import { inspectV2HoldSwitchReadiness } from "@/features/yasuragi/lib/practice-v2-hold-switch";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
     const parsed = parseV2AuthoringSource(payload.source);
     const { script, report } = inspectPracticeV2(parsed.practice, { poses: previews, equipmentKeys: ALLOWED_PROPS, authoringEquipmentKeys: AUTHORING_PROPS });
     const errors: V2Issue[] = [...parsed.errors];
-    const warnings: V2Issue[] = [];
+    const warnings: V2Issue[] = script && report.ok ? inspectV2HoldSwitchReadiness(script, library, previews) : [];
     const proposals: { poseId: string; nameHu: string }[] = [];
     const reserved = new Set<string>();
     for (const [i, proposal] of parsed.proposals.entries()) {

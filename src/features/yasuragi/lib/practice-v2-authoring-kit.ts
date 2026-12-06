@@ -1,10 +1,38 @@
 import type { Pose } from "@/lib/yogiKnowledgeSchema";
+import type { PosePreview } from "./practice-types";
+import type { PoseFamilyPilot } from "./pose-families.ts";
+import { ASANA_AUTHORABLE_KEYS } from "./asana-authoring.ts";
+import { buildPoseFamilyReview } from "./pose-families.ts";
+import { familyProposalFromReview } from "./pose-family-workspace.ts";
+import { hasV2ResolvedPoseImage, projectV2HoldSwitchInventory } from "./practice-v2-hold-switch.ts";
 import { buildEquipmentAuthoringPolicy, EQUIPMENT_AUTHORING_RULES, normalizePoseProps } from "../../../lib/yogiPropCatalog.ts";
 import { YASURAGI_V2_AUTHORING_FORMAT } from "./practice-v2-authoring-bridge.ts";
 
-/** Portable, admin-only contract kit for v2 GPT authoring. No secrets or private draft data. */
-export function buildV2AuthoringKit(poses: readonly Pose[], equipment: readonly string[], generatedAt: string) {
+export type V2AuthoringCatalogueContext = {
+  catalogueRevision: string;
+  registry: { revision: string; savedAt: string | null; proposal: PoseFamilyPilot };
+  previews: Readonly<Record<string, PosePreview>>;
+};
+
+/** Portable, admin-only contract kit for v2 GPT authoring. No asset refs, URLs, credentials or private draft data. */
+export function buildV2AuthoringKit(poses: readonly Pose[], equipment: readonly string[], generatedAt: string, context?: V2AuthoringCatalogueContext) {
   const equipmentPolicy = buildEquipmentAuthoringPolicy(equipment);
+  const guides = context ? projectV2HoldSwitchInventory(poses, context.previews) : null;
+  // Re-resolve the saved registry against this exact catalogue snapshot, rather than copying the repo pilot.
+  const review = context ? buildPoseFamilyReview(context.registry.proposal, poses.map(pose => ({
+    poseId: pose.id, nameHu: pose.name_hu, status: pose.status, contentStatus: pose.content_status,
+    validated: pose.validated, imageReady: pose.mannequin_angled?.status === "verified" && Boolean(pose.mannequin_angled.asset_ref),
+  })), context.catalogueRevision) : null;
+  const familyCatalogue = context && review ? {
+    ...familyProposalFromReview(review),
+    source: context.registry.savedAt === null ? "repo_pilot" as const : "stored" as const,
+    savedAt: context.registry.savedAt, registryRevision: context.registry.revision,
+    catalogueRevision: review.catalogueRevision, sourceRevisionMatches: review.sourceRevisionMatches,
+    referencesValid: review.referencesValid,
+    usableForSuggestions: context.registry.savedAt !== null && review.referencesValid,
+    runtimeAlternatives: false as const, counts: review.counts, diagnostics: review.diagnostics,
+    standalonePoseIds: review.standalonePoseIds,
+  } : null;
   const active = poses.find(pose => pose.status === "active" && Boolean(pose.mannequin_angled?.asset_ref)) ?? poses.find(pose => pose.status === "active");
   const examplePoseId = active?.id ?? "REPLACE_WITH_EXISTING_POSE_ID";
   const examplePractice = {
@@ -20,6 +48,8 @@ export function buildV2AuthoringKit(poses: readonly Pose[], equipment: readonly 
   return {
     format: "yasuragi.authoring-kit.v2" as const,
     generatedAt,
+    catalogueRevision: context?.catalogueRevision ?? null,
+    familyCatalogue,
     purpose: "GPT által készített yasuragi.practice.v2 gyakorlások és szükség esetén új, jóváhagyatlan pózjavaslatok.",
     outputFormats: {
       direct: "yasuragi.practice.v2",
@@ -32,12 +62,27 @@ export function buildV2AuthoringKit(poses: readonly Pose[], equipment: readonly 
     practiceContract: {
       required: ["format=yasuragi.practice.v2", "status=draft", "version", "practiceId", "title", "locale=hu-HU", "catalogue", "entry", "endNodeId", "nodes"],
       nodeTypes: ["hold", "sequence", "choice"],
-      hold: ["id", "type=hold", "name", "poseId", "timing", "guidance", "nextNodeId"],
-      sequence: ["id", "type=sequence", "name", "presentation=standard|transition", "poseIds[] ordered", "timing", "guidance", "nextNodeId"],
+      hold: ["id", "type=hold", "name", "poseId", "timing", "guidance", "nextNodeId", "alternatives[] (optional, 1–12 distinct pose IDs other than poseId)"],
+      sequence: ["id", "type=sequence", "name", "presentation=standard|transition", "poseIds[] ordered", "timing", "guidance", "nextNodeId", "substitutions[] (optional: atIndex, poseIds[])"],
       choice: ["id", "type=choice", "name", "durationSec", "question.full", "question.mini", "defaultOptionId", "options[]"],
       timing: ["fixed: durationSec", "self_paced: typicalActiveSec, maxActiveSec, exit.durationSec, exit.text.full, exit.text.mini"],
-      guidance: ["t.full + t.mini", "cues[] with atLocalSec, latestStartLocalSec, minVisibleSec, maxVisibleSec, text", "equipment[] catalogKey + tip"],
+      guidance: ["t.full + t.mini", "cues[] with id, atLocalSec, latestStartLocalSec, minVisibleSec, maxVisibleSec, text.full + text.mini, optional poseIds[]", "equipment[] catalogKey + tip"],
       entry: ["direct: nextNodeId", "prestart_choice: question, defaultOptionId, options (untimed)"],
+    },
+    variationContract: {
+      status: "editorial_reference_only",
+      workflow: "A teljes variációs konfigurációt a practice JSON tartalmazza; az adminban nem szükséges kézzel hozzáadni a változatokat vagy az M célpózait.",
+      familyCatalogue: "Mentett, feloldható családok csak javaslati források. A tagság nem engedélyezi automatikusan a váltást, és a reprezentáns nem írja felül a poseId mezőt. Hiányos vagy repo_pilot családlistát ne használj automatikus ajánláshoz.",
+      holdAlternatives: "A hold.alternatives az explicit, szerző által kiválasztott pózazonosítók listája. A base és az összes alternatíva authoringReadiness.holdSwitchReady értéke legyen true. Ez nem igazolja a kép böngészős betöltését vagy a fizikai felcserélhetőséget.",
+      cueScope: "A guidance.cues[].poseIds opcionális 1–12 különböző, az adott egységben szereplő pózazonosító. Elhagyása közös M-instrukciót jelent. Az időablakon túl lejárt M nem indul újra váltáskor.",
+      sharedHoldFields: "A tartáson belül a T, E, timing, nextNodeId és a kötelező exit közös. A váltás megállított óránál az aktuális katalógus source exit, target setup, entry és pain_notes szövegét használja; nincs külön szerzői switch/variant T/E/exit mező a v2 sémában.",
+      independentChoices: "Ha eltérő belépés, alapszöveg, eszköz, időzítés, kilépés vagy folytatás szükséges, authorolj külön hold/sequence csomópontokat és explicit prestart_choice vagy choice ágat, mindegyikhez teljes T/M/E és szükséges exit szöveget. A családtagság nem követel egy tartáson belüli változatot.",
+      sequenceSubstitutions: "A sequence.substitutions csak helyi képpótlás, nem útvonalcsere. Nem örökli a vezetett hold-váltást; csak közös vezetés mellett használható.",
+      fragmentExample: {
+        notice: "Szintaktikai részlet, nem importálható önálló gyakorlás és nem tényleges pózazonosítók.",
+        poseId: "EXAMPLE_BASE_POSE_ID", alternatives: ["EXAMPLE_OTHER_POSE_ID"],
+        cues: [{ id: "variant_m", poseIds: ["EXAMPLE_OTHER_POSE_ID"], atLocalSec: 20, latestStartLocalSec: 30, minVisibleSec: 5, maxVisibleSec: 10, text: { full: "A választott változatra vonatkozó teljes, konkrét instrukció.", mini: "A változat rövid instrukciója." } }],
+      },
     },
     proposalContract: {
       required: ["poseId", "record", "illustration.brief"],
@@ -47,6 +92,10 @@ export function buildV2AuthoringKit(poses: readonly Pose[], equipment: readonly 
     editorialRules: [
       "A beszélgetésben véglegesített gyakorlást exportáld; ne fogalmazd át önkényesen a T/M/E/D vezetést.",
       "A jelenlegi könyvtári pózazonosítókat használd; hiányzó ászanához külön javaslatot készíts.",
+      "A poses[].authoringFields a teljes aktuális, szerkeszthető ászanaadatlap; olvasd el a belépést, tartást, kilépést, módosításokat és óvatossági megjegyzéseket. Ez szerkesztői referencia, nem szakértői jóváhagyás.",
+      "A JSON legyen teljesen konfigurált; az import előellenőrzése ne igényeljen utólagos kézi póz- vagy M-hozzárendelést. A mentett családok csak kiindulópontok, az alternatives és cues.poseIds mezőket explicit add meg.",
+      "A sourceRevisionMatches=false változott forráskatalógust jelez; az aktuális rekordok alapján ellenőrizd újra a családbesorolást, ne tekintsd friss szakértői jóváhagyásnak.",
+      "Az authoringReadiness csak a jelenlegi szerveroldali feloldás eredménye. Null = nem vizsgált, false = nem elérhető a vizsgált célra. A live import és böngésző ellenőrzése külön szükséges. A validated jelzőt és a képállapotot ne módosítsd.",
       "A Kész nem léphet át a szerző által megírt, pozitív időtartamú kilépési átvezetésen.",
       "Az időzített M útmutatások ne induljanak az aktív szakasz időablakán túl.",
       "A blokkolt opció nem lehet alapértelmezett, és az elágazások nem hozhatnak létre ciklust.",
@@ -62,6 +111,11 @@ export function buildV2AuthoringKit(poses: readonly Pose[], equipment: readonly 
     poses: poses.map(pose => ({ id: pose.id, slug: pose.slug, nameHu: pose.name_hu, nameEn: pose.name_en,
       status: pose.status, contentStatus: pose.content_status, validated: pose.validated,
       imageStatus: pose.mannequin_angled?.status ?? "missing", hasIllustration: Boolean(pose.mannequin_angled?.asset_ref),
+      authoringFields: structuredClone(Object.fromEntries(ASANA_AUTHORABLE_KEYS.map(key => [key, pose[key]]))),
+      authoringReadiness: {
+        imageResolved: context ? pose.status === "active" && hasV2ResolvedPoseImage(pose.id, context.previews) : null,
+        holdSwitchReady: guides ? Object.hasOwn(guides, pose.id) : null,
+      },
       equipmentHints: { catalogKeys: normalizePoseProps(pose.props).filter(key => equipmentPolicy.authoringKeys.includes(key)),
         legacyKeys: normalizePoseProps(pose.props).filter(key => equipmentPolicy.legacyKeys.includes(key)),
         modifications: [...(pose.modifications ?? [])], reviewStatus: "editorial_reference_only" as const } }))

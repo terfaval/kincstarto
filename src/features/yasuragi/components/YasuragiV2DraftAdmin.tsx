@@ -258,7 +258,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
           <p>{preflight.mode === "unified" ? "Egységes v2 csomag" : preflight.mode === "direct" ? "Önálló v2 gyakorlás" : "Nem támogatott formátum"} · {preflight.proposalCount} pózjavaslat · {preflight.dependencies.length} érintett ászana</p>
           <p>{preflight.canSavePracticeOnly ? "A gyakorlás külön privát verzióként menthető." : "Mentés nem elérhető: ellenőrzési hiba vagy külön kezelendő pózjavaslat."}</p>
           {preflight.errors.length > 0 && <ul>{preflight.errors.map((issue, i) => <li key={`p-${i}`}><code>{issue.path}</code>: {issue.message}</li>)}</ul>}
-          {preflight.warnings.length > 0 && <details><summary>Import-megjegyzések ({preflight.warnings.length})</summary><ul>{preflight.warnings.map((issue, i) => <li key={`a-${i}`}>{issue.message}</li>)}</ul></details>}
+          {preflight.warnings.length > 0 && <details open={preflight.warnings.some(issue => issue.code === "HOLD_SWITCH_UNAVAILABLE") || undefined}><summary>Import-megjegyzések ({preflight.warnings.length})</summary><ul>{preflight.warnings.map((issue, i) => <li key={`a-${i}`}>{issue.message}</li>)}</ul></details>}
           {preflight.dependencies.length > 0 && <details open><summary>Ászanák és hiányzó függőségek ({preflight.dependencies.length})</summary>
             <ul>{preflight.dependencies.map(item => <li key={item.poseId}><strong>{item.label}</strong> <code>{item.poseId}</code> · {item.required ? "szükséges" : "opcionális"} · {{
               active_illustrated: "aktív, képpel", active_no_image: "aktív, kép nélkül", inactive: "nem aktív", proposed: "új javaslat", missing: "hiányzik",

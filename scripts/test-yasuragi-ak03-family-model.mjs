@@ -135,7 +135,9 @@ test('API remains authenticated, private, fresh and GET-only; no write or player
   assert.match(route,/force-dynamic/);
   assert.match(route,/buildPoseFamilyReview\(pilot, poses.map/);
   assert.doesNotMatch(route,/export async function (POST|PUT|PATCH|DELETE)|savePoses\(|writeCollection\(/);
-  for(const path of ['src/features/yasuragi/lib/practice-v2-runtime.ts','src/features/yasuragi/lib/practice-v2-authoring-kit.ts','src/app/api/admin/yogi-knowledge/poses-relink/route.ts']) {
+  // AK03/5 intentionally exports the editorial family reference in the private Authoring Kit.
+  // Runtime and the legacy relinker must still remain independent.
+  for(const path of ['src/features/yasuragi/lib/practice-v2-runtime.ts','src/app/api/admin/yogi-knowledge/poses-relink/route.ts']) {
     assert.doesNotMatch(await read(path),/pose-families|pose-families\.pilot/);
   }
 });
