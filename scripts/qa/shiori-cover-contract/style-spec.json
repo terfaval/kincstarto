@@ -1,0 +1,162 @@
+{
+  "styleVersion": "shiori-cover-classic-v1",
+  "referenceRole": "approved visual mood and layouts only; not bibliography or artwork assets",
+  "master": {
+    "width": 1024,
+    "height": 1536,
+    "format": "PNG",
+    "mode": "RGB",
+    "textFree": true
+  },
+  "preview": {
+    "width": 640,
+    "height": 960,
+    "format": "WebP",
+    "role": "review only"
+  },
+  "layouts": {
+    "B": {
+      "titleZone": [
+        0.1,
+        0.07,
+        0.8,
+        0.34
+      ],
+      "artZone": [
+        0.06,
+        0.43,
+        0.88,
+        0.46
+      ],
+      "footerZone": [
+        0.12,
+        0.9,
+        0.76,
+        0.065
+      ],
+      "description": "continuous cloth, lower illustration fades into cloth, no hard top seam"
+    },
+    "D": {
+      "titleZone": [
+        0.1,
+        0.07,
+        0.8,
+        0.31
+      ],
+      "artZone": [
+        0.14,
+        0.4,
+        0.72,
+        0.48
+      ],
+      "footerZone": [
+        0.12,
+        0.9,
+        0.76,
+        0.065
+      ],
+      "description": "cloth with a square picture window; artZone square in 1024x1536 pixels"
+    }
+  },
+  "layoutTarget": {
+    "B": 0.75,
+    "D": 0.25,
+    "binding": false
+  },
+  "palettes": {
+    "deep_petrol_gold": {
+      "cloth": "#203D40",
+      "text": "#E4C58C",
+      "ornament": "#B99A63"
+    },
+    "pine_gold": {
+      "cloth": "#354B38",
+      "text": "#E8CC95",
+      "ornament": "#B99A63"
+    },
+    "burgundy_gold": {
+      "cloth": "#6E302D",
+      "text": "#F0D39D",
+      "ornament": "#C8A56B"
+    },
+    "indigo_gold": {
+      "cloth": "#29374F",
+      "text": "#ECD09A",
+      "ornament": "#B99A63"
+    },
+    "plum_gold": {
+      "cloth": "#514056",
+      "text": "#F0D6AA",
+      "ornament": "#C6A777"
+    },
+    "tobacco_gold": {
+      "cloth": "#785239",
+      "text": "#F7E2B7",
+      "ornament": "#D3B17C"
+    },
+    "ochre_dark": {
+      "cloth": "#99763F",
+      "text": "#FFF2D4",
+      "ornament": "#E9CC96"
+    },
+    "natural_linen": {
+      "cloth": "#D9C6A3",
+      "text": "#4A3825",
+      "ornament": "#8A693D"
+    },
+    "sage_dark": {
+      "cloth": "#52645F",
+      "text": "#F4E4C3",
+      "ornament": "#C9AD79"
+    },
+    "graphite_gold": {
+      "cloth": "#484643",
+      "text": "#F1D9AA",
+      "ornament": "#C4A56E"
+    },
+    "terracotta_gold": {
+      "cloth": "#A1674D",
+      "text": "#FFF1D6",
+      "ornament": "#EACB96"
+    },
+    "slate_gold": {
+      "cloth": "#40596A",
+      "text": "#F2DDB1",
+      "ornament": "#C4A56E"
+    }
+  },
+  "composition": {
+    "coordinates": "normalized x,y,width,height; top-left origin",
+    "masterContains": [
+      "cloth",
+      "painting",
+      "D picture window content"
+    ],
+    "masterExcludes": [
+      "text",
+      "letters",
+      "numbers",
+      "logo",
+      "outer frame",
+      "divider",
+      "D window frame",
+      "physical spine",
+      "shadow",
+      "perspective"
+    ],
+    "rendererContains": [
+      "title",
+      "author if present",
+      "translator if present",
+      "outer frame",
+      "divider if space permits",
+      "D window frame",
+      "official Shiori mark"
+    ],
+    "textSource": "startup.books[].display only",
+    "titlePriority": true,
+    "font": "approved local serif; exact font and line-fitting verified in implementation",
+    "overflow": "reject if cannot fit without truncation; no automatic title rewriting",
+    "reference": "public/symbols/mon-shiori-accent.svg and mon-shiori-ink.svg subject to UI QA"
+  }
+}

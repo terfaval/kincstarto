@@ -80,9 +80,9 @@ test('activation route is read-only and admin protected, never returns personal 
   assert.match(route,/phase: "POST_REDACTION"/);
 });
 test('authenticated admin page integrates private fields; public page remains projected', () => {
-  const admin=read('src/app/admin/page.tsx');
+  const admin=read('src/app/admin/shiori/page.tsx');
   const layout=read('src/app/admin/layout.tsx');
-  const publicPage=read('src/app/library/page.tsx');
+  const publicPage=read('src/app/shiori/page.tsx');
   const mainApp=read('src/components/spirit/SpiritLibraryApp.tsx');
   assert.match(layout,/isAdminRequest\(\)/);
   assert.match(admin,/privateShioriReady\(\)/);

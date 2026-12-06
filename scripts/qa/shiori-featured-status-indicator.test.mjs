@@ -6,8 +6,8 @@ const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), '
 const shelf = read('src/components/spirit/ShioriShelf.tsx');
 const css = read('src/components/spirit/ShioriShelf.module.css');
 const app = read('src/components/spirit/SpiritLibraryApp.tsx');
-const admin = read('src/app/admin/page.tsx');
-const publicPage = read('src/app/library/page.tsx');
+const admin = read('src/app/admin/shiori/page.tsx');
+const publicPage = read('src/app/shiori/page.tsx');
 
 test('four status icons are distinct and contain no editorial or personal text on covers', () => {
   assert.match(shelf, /olvasatlan:\s*"Olvasatlan"/);

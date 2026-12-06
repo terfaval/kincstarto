@@ -1,0 +1,3 @@
+# Shiori Classic Cloth cover handoff
+
+Use the supplied `shiori-cover-studio` skill with this Startup ZIP. The `startup.json` and `style-spec.json` are normative; preserve every slot's `bookId`, `coverInputSha`, `expectedActiveRevision`, and all display strings exactly. Produce one proposal or one reasoned skipped result per slot. Generate a flat text-free 1024×1536 RGB PNG master. A 640×960 RGB WebP external preview is for editorial comparison only. The application renders its own final cover from the master. The approved shelf image is a mood/layout reference, never a source of book artwork or bibliography. No result grants approval or publication.

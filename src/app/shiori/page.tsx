@@ -1,6 +1,7 @@
 import { loadSpiritLibrary } from "@/lib/spiritLibrary";
 import { publicShioriCatalog } from "@/lib/shioriCatalog";
 import SpiritLibraryApp from "@/components/spirit/SpiritLibraryApp";
+import { coverViewForPage } from "@/features/shiori/covers/server";
 
 export const metadata = {
   title: "Shiori · Kincstartó",
@@ -15,6 +16,7 @@ export default async function SpiritPage({
   searchParams?: Record<string, string | string[] | undefined>;
 }) {
   const library = publicShioriCatalog(await loadSpiritLibrary());
+  const activeCovers = await coverViewForPage(library);
   const debugParam = searchParams?.debug;
   const debugEnabled = Array.isArray(debugParam)
     ? debugParam.includes("1")
@@ -38,7 +40,7 @@ export default async function SpiritPage({
           {"SSR debug=1"}
         </div>
       )}
-      <SpiritLibraryApp library={library} admin={false} />
+      <SpiritLibraryApp library={library} admin={false} activeCovers={activeCovers} />
     </>
   );
 }

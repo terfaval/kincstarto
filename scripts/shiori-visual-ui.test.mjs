@@ -56,8 +56,8 @@ test('a mobilos könyvlista önállóan görgethető marad', () => {
 });
 
 test('az adminban az előnézet és az éles jóváhagyás külön maradt', () => {
-  assert.ok(admin.includes('requestImport("preview")'));
-  assert.ok(admin.includes('requestImport("apply")'));
-  assert.ok(admin.includes('!confirmed || Boolean(busy) || outcomeUnknown'));
-  assert.ok(admin.includes('aria-label="Teljes könyvtár exportálása"'));
+  assert.ok(admin.includes('submit("preview")'));
+  assert.ok(admin.includes('submit("apply")'));
+  assert.ok(admin.includes('!confirmed||busy||unknown||!!pendingSha'));
+  assert.ok(admin.includes('onClick={exportKit}'));
 });

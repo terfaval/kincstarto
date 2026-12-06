@@ -5,8 +5,8 @@ import { publicShioriCatalog } from '../../src/lib/shioriCatalog.ts';
 import { mergeShioriPrivateState, publicShioriJson, publicShioriHasPersonalFields } from '../../src/lib/shioriPrivateState.ts';
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-const admin = read('src/app/admin/page.tsx');
-const publicPage = read('src/app/library/page.tsx');
+const admin = read('src/app/admin/shiori/page.tsx');
+const publicPage = read('src/app/shiori/page.tsx');
 const layout = read('src/app/admin/layout.tsx');
 const app = read('src/components/spirit/SpiritLibraryApp.tsx');
 const shelf = read('src/components/spirit/ShioriShelf.tsx');

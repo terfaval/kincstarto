@@ -273,3 +273,14 @@ Prepared against the supplied 2026-12-06 source ZIP. Pending verification in the
 - AK03/3 operator log confirms 229/229 tests, full TypeScript/build and local main commit `9feb034`. Fresh post-AK03/3 source ZIP used. The existing saved family registry is user-reported; no live storage read or mutation performed.
 - Private v2 preview: authored hold IDs only, thumbnail rail with actual current image; snapshot readiness and browser image gates, paused explicit switch, source exit and target setup/entry/pain copy, confirm/cancel, independent pause reason. Original node/route/clocks and cue history retained; expired M never replays. Existing ordered sequence substitutions remain separate. Shared T/E/timing/exit must be compatible; separate choice route when not. No schema, catalogue, registry, v1, skill or publication change.
 - Source-only 284/284 tests (11 new, 273 regression), isolated strict TypeScript and TSX syntax checks. Full local typecheck/build and authenticated private preview, desktop/mobile/PiP acceptance pending. See `docs/YASURAGI_AK03_4_GUIDED_HOLD_SWITCH_20261206.md`. AK03 implementation handoff ready, not runtime acceptance or release approval.
+
+## Shiori Classic Cloth Borítóműhely v1 — SHIORI-COVER-01–04 (2026-12-06, local checkout)
+
+- Separate, default-off private cover registry and live export ledger; strict Startup/Result contract, chunked upload, server composition, explicit preflight/import/approval/activation and guarded public active image delivery are implemented in the local checkout.
+- The existing Shiori editor, shelf and reading-state flows remain; the single admin plus dialog has a Borítóműhely tab. No production flag, data, deployment, commit or push was changed by this round.
+- Architecture, routes, limits and production preflight: `docs/SHIORI_COVER_STUDIO_V1.md`. Local test/build evidence and browser QA limits belong to this round's final report, not a production acceptance claim.
+
+### SHIORI-COVER-04A — stabilizációs patch (helyi ellenőrzés szükséges)
+
+- Blob hiánykezelés, determinisztikus írás és friss ETag ellenőrzés; chunk/session CAS és preflight visszaállítás; kliens helyreállítás és pontosított runbook.
+- A v1 sémák, style-spec, referencia és feature flag változatlan. Az adapter- és recovery-tesztek, build és böngészős QA lokális ellenőrzése szükséges; production elfogadás még nincs.

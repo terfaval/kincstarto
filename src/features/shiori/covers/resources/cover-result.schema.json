@@ -1,0 +1,238 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shiori:cover-result:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "shiori.cover-result.v1"
+    },
+    "exportId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+    },
+    "baseSha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "styleVersion": {
+      "const": "shiori-cover-classic-v1"
+    },
+    "origin": {
+      "enum": [
+        "live",
+        "offline-pilot"
+      ]
+    },
+    "startupSha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "covers": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "slotId": {
+                "type": "string",
+                "pattern": "^s[0-9]{3}$"
+              },
+              "bookId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "coverInputSha": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "expectedActiveRevision": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "outcome": {
+                "const": "proposal"
+              },
+              "layout": {
+                "enum": [
+                  "B",
+                  "D"
+                ]
+              },
+              "palette": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "concept": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "artwork": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_/-]+\\.(png|webp|json|md)$",
+                    "maxLength": 180
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20000000
+                  }
+                },
+                "required": [
+                  "path",
+                  "sha256",
+                  "bytes"
+                ]
+              },
+              "preview": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_/-]+\\.(png|webp|json|md)$",
+                    "maxLength": 180
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20000000
+                  }
+                },
+                "required": [
+                  "path",
+                  "sha256",
+                  "bytes"
+                ]
+              },
+              "reviewNotes": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "required": [
+              "slotId",
+              "bookId",
+              "coverInputSha",
+              "expectedActiveRevision",
+              "outcome",
+              "layout",
+              "palette",
+              "concept",
+              "artwork",
+              "preview"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "slotId": {
+                "type": "string",
+                "pattern": "^s[0-9]{3}$"
+              },
+              "bookId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "coverInputSha": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "expectedActiveRevision": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "outcome": {
+                "const": "skipped"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "required": [
+              "slotId",
+              "bookId",
+              "coverInputSha",
+              "expectedActiveRevision",
+              "outcome",
+              "reason"
+            ]
+          }
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 101
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_/-]+\\.(png|webp|json|md)$",
+          "maxLength": 180
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20000000
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "bytes"
+      ]
+    }
+  },
+  "required": [
+    "format",
+    "exportId",
+    "baseSha",
+    "styleVersion",
+    "origin",
+    "startupSha",
+    "covers",
+    "review"
+  ]
+}

@@ -1,0 +1,92 @@
+import { createHash } from "node:crypto";
+
+export const STYLE_VERSION = "shiori-cover-classic-v1";
+export const PREFIX = "spirit/cover-studio/v1/";
+export const REGISTRY_PATH = `${PREFIX}registry.json`;
+export const SHA = /^[a-f0-9]{64}$/;
+export const sha256 = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
+
+/** Python json.dumps(sort_keys=True,separators=(',',':'),ensure_ascii=False) for this contract's data. */
+export function canonicalJson(value: unknown): string {
+  if (value === null || typeof value === "boolean" || typeof value === "string") return JSON.stringify(value);
+  if (typeof value === "number") {
+    if (!Number.isSafeInteger(value)) throw new Error("Canonical JSON requires a safe integer");
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    const obj = value as Record<string, unknown>;
+    return `{${Object.keys(obj).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(obj[key])}`).join(",")}}`;
+  }
+  throw new Error("Unsupported canonical JSON value");
+}
+
+// Matches the normative cover-startup.book allowlist; keep editorial and reading-state schemas separate.
+export const BOOK_FIELDS = ["id", "title", "author", "author_display_short", "translator", "original_title", "original_year", "publisher", "year", "edition", "isbn", "page_count", "tradition", "level", "language", "format", "summary_short", "summary_long", "recommendation", "themes", "tags", "related", "prerequisites", "cautions"] as const;
+export type CoverBook = Record<string, unknown> & { id: string; title: string; author: string };
+export type CoverDisplay = { title: string; author: string | null; translator: string | null };
+export function projectCoverBook(source: Record<string, unknown>): { book: CoverBook; display: CoverDisplay } {
+  const book: Record<string, unknown> = {};
+  for (const key of BOOK_FIELDS) if (source[key] !== undefined && source[key] !== null) book[key] = source[key];
+  if (typeof book.id !== "string" || typeof book.title !== "string" || typeof book.author !== "string") throw new Error("Incomplete cover book");
+  const authorText = typeof book.author_display_short === "string" ? book.author_display_short : book.author;
+  const author = /^(ismeretlen|unknown)( szerző| author)?$/i.test(authorText.trim()) ? null : authorText;
+  const translator = typeof book.translator === "string" && !authorText.includes("ford.") ? book.translator : null;
+  return { book: book as CoverBook, display: { title: book.title, author, translator } };
+}
+export const coverInputSha = (book: CoverBook, display: CoverDisplay) => sha256(Buffer.from(canonicalJson({ book, display }), "utf8"));
+export const displaySha = (display: CoverDisplay) => sha256(Buffer.from(canonicalJson(display), "utf8"));
+
+export type ImmutableRevision = { bookId: string; artworkSha: string; coverInputSha: string; displaySha: string; layout: "B" | "D"; palette: string; styleVersion: string; rendererVersion: string };
+export const revisionId = (revision: ImmutableRevision) => sha256(Buffer.from(canonicalJson({
+  bookId: revision.bookId, artworkSha: revision.artworkSha, coverInputSha: revision.coverInputSha,
+  displaySha: revision.displaySha, layout: revision.layout, palette: revision.palette,
+  styleVersion: revision.styleVersion, rendererVersion: revision.rendererVersion,
+}), "utf8"));
+export type CoverStatus = "staged" | "approved" | "active" | "superseded" | "rejected";
+export type CoverRevision = ImmutableRevision & { revisionId: string; status: CoverStatus; parentRevision: string | null; sourceExportId: string; createdAt: string; assets: { master: string; importedPreview: string; composed: string; preview: string; thumbnail: string }; concept?: string };
+export type CoverRegistry = { version: 1; revisions: Record<string, CoverRevision>; activeRevisionByBook: Record<string, string>; receipts: Record<string, { resultSha: string; revisionIds: string[]; skipped: { slotId: string; reason: string }[] }> };
+export const emptyRegistry = (): CoverRegistry => ({ version: 1, revisions: {}, activeRevisionByBook: {}, receipts: {} });
+export function assertRegistry(value: unknown): CoverRegistry {
+  if (!value || typeof value !== "object") throw new Error("Invalid cover registry");
+  const r = value as CoverRegistry;
+  if (r.version !== 1 || !r.revisions || !r.activeRevisionByBook || !r.receipts || Array.isArray(r.revisions)) throw new Error("Invalid cover registry");
+  for (const [id, revision] of Object.entries(r.revisions)) {
+    if (!SHA.test(id) || revision.revisionId !== id || revisionId(revision) !== id || !["staged", "approved", "active", "superseded", "rejected"].includes(revision.status)) throw new Error("Corrupt cover revision");
+  }
+  for (const [bookId, id] of Object.entries(r.activeRevisionByBook)) if (r.revisions[id]?.bookId !== bookId || r.revisions[id]?.status !== "active") throw new Error("Corrupt active cover pointer");
+  return r;
+}
+export function activeCoverForBook(registry: CoverRegistry, book: CoverBook, display: CoverDisplay): CoverRevision | null {
+  const r = registry.revisions[registry.activeRevisionByBook[book.id]];
+  return r?.status === "active" && r.bookId === book.id && r.displaySha === displaySha(display) && r.coverInputSha === coverInputSha(book, display) ? r : null;
+}
+export type Transition = { action: "approve" | "reject" | "activate" | "rollback"; revisionIds: string[]; expectedActive?: Record<string, string | null> };
+export function transitionRegistry(registry: CoverRegistry, transition: Transition): CoverRegistry {
+  const next: CoverRegistry = structuredClone(assertRegistry(registry));
+  if (!transition.revisionIds.length || new Set(transition.revisionIds).size !== transition.revisionIds.length) throw new Error("Invalid revision selection");
+  for (const id of transition.revisionIds) {
+    const revision = next.revisions[id];
+    if (!revision) throw new Error("Unknown revision");
+    const active = next.activeRevisionByBook[revision.bookId] ?? null;
+    if ((transition.action === "activate" || transition.action === "rollback") && transition.expectedActive?.[revision.bookId] !== active) throw new Error("Active cover conflict");
+    if (transition.action === "approve" && revision.status !== "staged") throw new Error("Only staged can be approved");
+    if (transition.action === "reject" && !["staged", "approved"].includes(revision.status)) throw new Error("Only unactivated can be rejected");
+    if (transition.action === "activate" && revision.status !== "approved") throw new Error("Only approved can be activated");
+    if (transition.action === "activate" && revision.parentRevision !== active) throw new Error("Source active revision is stale");
+    if (transition.action === "rollback" && revision.status !== "superseded") throw new Error("Only historical active can be restored");
+  }
+  if (["activate", "rollback"].includes(transition.action) && new Set(transition.revisionIds.map(id => next.revisions[id].bookId)).size !== transition.revisionIds.length) throw new Error("Multiple revisions for one book");
+  for (const id of transition.revisionIds) {
+    const revision = next.revisions[id];
+    if (transition.action === "approve") revision.status = "approved";
+    if (transition.action === "reject") revision.status = "rejected";
+    if (transition.action === "activate" || transition.action === "rollback") {
+      const current = next.activeRevisionByBook[revision.bookId];
+      if (current) next.revisions[current].status = "superseded";
+      revision.status = "active";
+      next.activeRevisionByBook[revision.bookId] = id;
+    }
+  }
+  return next;
+}

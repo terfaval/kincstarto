@@ -1,0 +1,496 @@
+{
+  "description": "Exact compact sorted UTF-8 JSON; SHA-256. From offline-pilot; not an eligible live export.",
+  "startupSha": "e9d50e22c37a96ae608e7e68c9210d8a6266222315b4229a21bf19f0f677c107",
+  "styleSpecSha": "6490d5fc55ba0a3cee5d15324c23978ee43a8170a88e31edf99f6c6f2bbd0a76",
+  "vectors": [
+    {
+      "slotId": "s001",
+      "bookId": "tao_te_king_weores",
+      "input": {
+        "book": {
+          "id": "tao_te_king_weores",
+          "title": "Tao Te King",
+          "author": "Lao-ce (Weöres ford.)",
+          "translator": "Weöres Sándor (Tőkei Ferenc prózafordítása alapján)",
+          "original_title": "Daodejing (道德經)",
+          "tradition": "taoizmus",
+          "level": "halado",
+          "language": "hu",
+          "format": "konyv",
+          "summary_short": "Lao-ce Tao Te Kingje Weöres Sándor tömör, költői magyar megszólaltatásában, Tőkei Ferenc prózafordítása alapján.",
+          "summary_long": "A Tao Te King rövid fejezetei az Út (tao), az erény (te), a nem-erőltető cselekvés és a hatalomhoz való viszony kérdéseit járják körül. Weöres Sándor magyar szövege Tőkei Ferenc prózafordításán alapul, de önálló költői formálással ad ritmust és hangot a gondolatoknak. A nyelvi tömörség miatt egy-egy sor többféle olvasatot enged, ezért különösen termékeny más fordításokkal összevetni. A könyv nem pusztán magánéleti bölcsességeket, hanem közösségi és kormányzási kérdéseket is érint.",
+          "recommendation": "A versszerű, tömör megfogalmazásokat kedvelőknek jó választás, akik szívesen térnek vissza ugyanahhoz a néhány sorhoz. Karátson Gábor változata és egy értelmező kommentár mellé téve jobban láthatók a fordításból fakadó hangsúlyeltérések.",
+          "themes": [
+            "tao_alapok",
+            "wu_wei",
+            "nem_kettosseg",
+            "klasszikus_szoveg"
+          ],
+          "tags": [
+            "lao_ce",
+            "vers"
+          ],
+          "related": [
+            "tao_te_king_karatson",
+            "imigyen_szola_laozi"
+          ],
+          "cautions": "Weöres Sándor szövege Tőkei Ferenc prózafordítására épülő költői magyarítás. A tömör mondatokhoz több értelmezés is kapcsolódhat; a fordítói hangsúlyok Karátson Gábor változatával összevetve válnak különösen érzékelhetővé."
+        },
+        "display": {
+          "title": "Tao Te King",
+          "author": "Lao-ce (Weöres ford.)",
+          "translator": null
+        }
+      },
+      "expectedSha256": "7f97bcb289a8fa941276f8aef56aa5017cdf5fdb97f6818184364e00c52d3afa"
+    },
+    {
+      "slotId": "s002",
+      "bookId": "tao_te_king_karatson",
+      "input": {
+        "book": {
+          "id": "tao_te_king_karatson",
+          "title": "Tao Te King",
+          "author": "Lao-ce (Karátson ford.)",
+          "translator": "Karátson Gábor",
+          "original_title": "Daodejing (道德經)",
+          "tradition": "taoizmus",
+          "level": "halado",
+          "language": "hu",
+          "format": "konyv",
+          "summary_short": "Lao-ce Tao Te Kingje Karátson Gábor önálló fordítói és értelmezői megközelítésében.",
+          "summary_long": "Karátson Gábor Tao Te King-változata ugyanazokat a rövid, sűrű fejezeteket más magyar szóválasztásokkal és értelmező hangsúlyokkal közelíti meg, mint Weöres Sándor költői szövege. Az Út megnevezhetősége, a nem-cselekvés, a vágyak és az emberi rend kérdései ebben az olvasatban is többféle értelmezésre nyitottak. Karátson fordítói munkája nem csupán kicseréli a szavakat: arra hív, hogy figyeljük, milyen gondolati lehetőségeket nyit meg egy-egy kifejezés. A mellékelt magyarázatok és a szövegváltozat részletei a konkrét kiadástól függhetnek.",
+          "recommendation": "Karátson magyarítását azoknak érdemes a kezükbe venniük, akik már találkoztak a Tao Te Kinggel, és szívesen mérlegelik a fordítások közötti árnyalatokat. Weöressel párhuzamosan olvasva a szöveg sokértelműsége kifejezetten termékennyé válik.",
+          "themes": [
+            "tao_alapok",
+            "wu_wei",
+            "nem_kettosseg",
+            "klasszikus_szoveg"
+          ],
+          "tags": [
+            "lao_ce",
+            "forditas"
+          ],
+          "related": [
+            "tao_te_king_weores",
+            "imigyen_szola_laozi"
+          ],
+          "cautions": "A Tao Te King többértelmű fogalmait Karátson saját fordítói döntései formálják. A Weöres-változattól eltérő szóhasználatot nem érdemes automatikusan tartalmi ellentmondásnak tekinteni; a szöveg és a kísérő magyarázatok kiadásonként is eltérhetnek."
+        },
+        "display": {
+          "title": "Tao Te King",
+          "author": "Lao-ce (Karátson ford.)",
+          "translator": null
+        }
+      },
+      "expectedSha256": "491670eb16a068b4ffc2d6d7af95f181ffe29ab8d6fbdedffa7f2e2c571a9632"
+    },
+    {
+      "slotId": "s003",
+      "bookId": "aranyvirag_titka",
+      "input": {
+        "book": {
+          "id": "aranyvirag_titka",
+          "title": "Az aranyvirág titka",
+          "author": "Ismeretlen",
+          "original_title": "Taiyi jinhua zongzhi (太乙金華宗旨)",
+          "tradition": "taoizmus",
+          "level": "halado",
+          "language": "hu",
+          "format": "konyv",
+          "summary_short": "Taoista meditációs szöveg a „fény körbeforgatásáról”, a figyelem befelé fordításáról és a belső átalakulásról.",
+          "summary_long": "Az aranyvirág titka a taoista belső művelés egyik szimbolikus nyelven megfogalmazott szövege. Központi képe a fény visszafordítása, illetve körbeforgatása: a gyakorló a kifelé irányuló figyelem helyett saját tudatának működését kezdi szemlélni. A fény, a középpont és a belső változás képei nem egyszerű anatómiai leírások, hanem egy meditációs hagyomány fogalmai. A mű különösen izgalmas ott, ahol a rövid instrukciók és a hozzájuk kapcsolódó taoista világkép egymást értelmezik.",
+          "recommendation": "A belső alkímia és a taoista meditáció iránt érdeklődőknek adhat sokat, főleg ha már van tapasztalatuk elmélyült figyelmi gyakorlásban. Eva Wong áttekintő könyve segíthet a hagyománybeli elhelyezésében; önálló, modern meditációs tanfolyamként viszont nem érdemes használni.",
+          "themes": [
+            "belso_alkimia",
+            "meditacio",
+            "klasszikus_szoveg"
+          ],
+          "tags": [
+            "neidan",
+            "belso_feny"
+          ],
+          "related": [
+            "belso_alkimia",
+            "tao_longevity_mind_body",
+            "utmutato_a_taoizmushoz"
+          ],
+          "prerequisites": [
+            "meditacio",
+            "tao_alapok"
+          ],
+          "cautions": "A „fény” és az „alkímia” itt hagyományos, szimbolikus fogalmak. Az instrukciók értelmezését a fordítás és az esetleges kommentárok is befolyásolhatják; nem tekinthetők mindenki számára egyformán alkalmazható technikai vagy élettani útmutatónak."
+        },
+        "display": {
+          "title": "Az aranyvirág titka",
+          "author": null,
+          "translator": null
+        }
+      },
+      "expectedSha256": "7ab9e182d8eb503a7b5224e31de73c0a8caac9692bd2227c911b073c2f27f890"
+    },
+    {
+      "slotId": "s004",
+      "bookId": "csuang_ce_bolcsessege_brelich",
+      "input": {
+        "book": {
+          "id": "csuang_ce_bolcsessege_brelich",
+          "title": "Csuang-ce bölcsessége",
+          "author": "Csuang-ce",
+          "translator": "Brelich Angelo",
+          "tradition": "taoizmus",
+          "level": "kezdo",
+          "language": "hu",
+          "format": "kommentar",
+          "summary_short": "Csuang-ce válogatott szövegei Brelich Angelo fordításában, bevezetőjével és kommentárjával.",
+          "summary_long": "A kötet Csuang-ce klasszikus taoista gondolkodásába enged betekintést Brelich Angelo fordításával, bevezető tanulmányával és kommentárjaival. A történetek, párbeszédek és példázatok a rögzült nézőpontokat, a megkülönböztetés határait és a természetesség kérdését járják körül. Fontos, hogy nem Brelich önálló filozófiai művéről van szó: a hangsúly az eredeti kínai szövegrészleteken és azok értelmezésén van.",
+          "recommendation": "Brelich kommentált válogatása abban segít, hogy Csuang-ce történeteit ne csak szellemes meseként olvasd. A fordítói és értelmezői réteg miatt jó párja a Csuang-ce és Lie-ce bölcsessége című kötetnek; teljes Csuang-ce-kiadásra azonban ne számíts.",
+          "themes": [
+            "tao_alapok",
+            "termeszetes_elet",
+            "kommentar",
+            "klasszikus_szoveg"
+          ],
+          "tags": [
+            "csuang_ce_ertelmezes"
+          ],
+          "related": [
+            "csuang_ce_lie_ce_fli",
+            "tao_viragzo_delvidek"
+          ],
+          "cautions": "Válogatás és kommentált fordítás, nem a teljes Csuang-ce. A fordítói és értelmezői réteget érdemes megkülönböztetni az alapműtől."
+        },
+        "display": {
+          "title": "Csuang-ce bölcsessége",
+          "author": "Csuang-ce",
+          "translator": null
+        }
+      },
+      "expectedSha256": "811b6540b8ccbe80f6a75e95f901a63d78e59626d646e617e7928db154b7b1ef"
+    },
+    {
+      "slotId": "s005",
+      "bookId": "kapujanincs_atjaro",
+      "input": {
+        "book": {
+          "id": "kapujanincs_atjaro",
+          "title": "Kapujanincs átjáró",
+          "author": "Miklós Pál (válogatta, fordította)",
+          "tradition": "buddhizmus",
+          "level": "halado",
+          "language": "hu",
+          "format": "valogatas",
+          "summary_short": "Kínai csan-buddhista forrásválogatás Miklós Pál fordításában: Lin-csi feljegyzéseiből, a Vumen-kuanból és más klasszikus kóangyűjteményekből.",
+          "summary_long": "A Kapujanincs átjáró – Kínai csan-buddhista példázatok Miklós Pál válogatásában, fordításában, jegyzeteivel és utószavával közreadott antológia. Nem kizárólag a Vumen-kuan (Kapujanincs átjáró) önálló szövegét tartalmazza: helyet kapnak benne a Lin-csi-lu (Feljegyzések Lin-csiről), a Vumen-kuan és a Pi-jen-lu (Nefrit szirt) részletei is. A klasszikus mester–tanítvány találkozások, kóanok és párbeszédek több kínai csan hagyományba engednek betekintést. A fordító jegyzetei segítenek elkülöníteni a szövegek forrásait és történeti közegét. A Shiori Sári László-féle Feljegyzések Lin-csiről című könyve modern irodalmi feldolgozás, nem azonos az itt közölt klasszikus Lin-csi-szöveggel.",
+          "recommendation": "A kóanokkal való komolyabb találkozáshoz jó választás, amikor már nem pusztán szellemes paradoxonokat keresel. A rövid esetek és kommentárok türelmes, visszatérő olvasást kívánnak; a zen gyakorlásról szóló bevezetők mellé érdemes tenni.",
+          "themes": [
+            "zen_gyakorlat",
+            "nem_kettosseg",
+            "klasszikus_szoveg"
+          ],
+          "tags": [
+            "koan"
+          ],
+          "related": [
+            "folyik_a_hid",
+            "suzuki_dt_manual_zen",
+            "zen_levelek_szung_szan",
+            "lin_csi_feljegyzesek"
+          ],
+          "prerequisites": [
+            "zen_gyakorlat"
+          ],
+          "cautions": "Több klasszikus forrást tartalmazó magyar antológia, nem pusztán a Vumen-kuan önálló kiadása. A rövid esetek történeti és gyakorlási összefüggését a fordítói jegyzetek is megvilágítják; a kötetben szereplő Lin-csi-lu részletei nem tévesztendők össze Sári László kortárs fikciójával."
+        },
+        "display": {
+          "title": "Kapujanincs átjáró",
+          "author": "Miklós Pál (válogatta, fordította)",
+          "translator": null
+        }
+      },
+      "expectedSha256": "c688fa9e52f3320e5adaef1a7d20f927d6be225ccac29fc2f0efea3f9b16c160"
+    },
+    {
+      "slotId": "s006",
+      "bookId": "tisztan_ragyogo_forras",
+      "input": {
+        "book": {
+          "id": "tisztan_ragyogo_forras",
+          "title": "Tisztán ragyogó forrás",
+          "author": "Shunryu Suzuki",
+          "tradition": "buddhizmus",
+          "level": "kozep-halado",
+          "language": "hu",
+          "format": "kommentar",
+          "summary_short": "Sunrjú Szuzuki zen tanításai a Szandókairól, az azonosság és a különbözőség kapcsolatáról.",
+          "summary_long": "A könyvben Sunrjú Szuzuki a Szandókai, vagyis Az azonosság és a különbözőség harmóniája című zen szöveghez kapcsolódó beszédeiben vizsgálja, miként fér meg egymással az egység és a sokféleség, az üresség és a hétköznapi világ. A tanítványok kérdéseire adott válaszok megmutatják, hogyan válik egy hagyományos vers a mindennapi gyakorlás eleven útmutatójává. Nem általános kezdőkézikönyv, hanem egy meghatározott zen alapszöveg köré rendeződő tanításkötet.",
+          "recommendation": "Suzuki közvetlen tanítói hangjával már ismerkedőknek különösen gazdag folytatás. A Szandókai versének részletes kibontása segít elmélyülni az egység és különbözőség kérdésében; kezdő meditációs gyakorlatlistát viszont ne itt keress.",
+          "themes": [
+            "zen_gyakorlat",
+            "nem_kettosseg",
+            "kommentar",
+            "meditacio"
+          ],
+          "tags": [
+            "kezdo_tudat"
+          ],
+          "related": [
+            "uton_onmagadhoz",
+            "dogen_zuimonki",
+            "zen_levelek_szung_szan"
+          ],
+          "cautions": "A Szandókai képei és az ellentétek egységéről szóló megfogalmazások nem egyszerűen logikai tételek. Érdemes a szöveget a zen gyakorlási kontextusában olvasni."
+        },
+        "display": {
+          "title": "Tisztán ragyogó forrás",
+          "author": "Shunryu Suzuki",
+          "translator": null
+        }
+      },
+      "expectedSha256": "a8c44f2efef22c59b8b0cc63234501225f004aaedab836802505b6a0945649c0"
+    },
+    {
+      "slotId": "s007",
+      "bookId": "tibeti_halottaskonyv_helikon",
+      "input": {
+        "book": {
+          "id": "tibeti_halottaskonyv_helikon",
+          "title": "Tibeti halottaskönyv",
+          "author": "Ismeretlen",
+          "tradition": "buddhizmus",
+          "level": "halado",
+          "language": "hu",
+          "format": "konyv",
+          "summary_short": "Tibeti buddhista rituális szöveghagyomány a halálhoz és a köztes léthez kapcsolódó felismerésekről és útmutatásokról.",
+          "summary_long": "A Tibeti halottaskönyv a tibeti buddhizmus halállal és köztes állapotokkal kapcsolatos rituális szöveghagyományához tartozik. A bardó-leírások a felismerés, a félelem és a tudat természetének kérdéseit szimbolikus képekben tárgyalják; a szövegeknek hagyományosan felolvasási és vallási szerepük is van. Ez nem modern beszámoló a halál utáni életről és nem általános pszichológiai kézikönyv. A katalógus másik Tibeti halottaskönyv-rekordjával együtt olvasva a fordítások és szerkesztői keretek eltéréseire is figyelhetünk, a pontos kiadásazonosítás azonban külön feladat.",
+          "recommendation": "A bardó-hagyomány vallási és szimbolikus nyelvének tanulmányozásához fontos szöveg. Tibeti buddhista alapokkal és a másik magyar kiadással összevetve olvasható termékenyen; első buddhista könyvként vagy szó szerinti halálleírásként félrevezető lehet.",
+          "themes": [
+            "tibeti_buddhizmus",
+            "halal_es_atmenet",
+            "klasszikus_szoveg"
+          ],
+          "tags": [
+            "bardo"
+          ],
+          "related": [
+            "tibeti_halottaskonyv_fli",
+            "koztes_let_konyvei",
+            "tibeti_halalmeditaciok",
+            "tibeti_konyv_eletrol_halalrol"
+          ],
+          "prerequisites": [
+            "tibeti_buddhizmus"
+          ],
+          "cautions": "A képek és leírások könnyen szó szerint értelmezhetők, miközben szimbolikus és tudatállapotokra vonatkozó jelzések."
+        },
+        "display": {
+          "title": "Tibeti halottaskönyv",
+          "author": null,
+          "translator": null
+        }
+      },
+      "expectedSha256": "48382f06b11839e319c8967fd03d090b447d7a38161cf735b2c181e932f91216"
+    },
+    {
+      "slotId": "s008",
+      "bookId": "feher_felhok_utja_govinda",
+      "input": {
+        "book": {
+          "id": "feher_felhok_utja_govinda",
+          "title": "A fehér felhők útja",
+          "author": "Láma Anagarika Govinda",
+          "tradition": "buddhizmus",
+          "level": "kozep-halado",
+          "language": "hu",
+          "format": "konyv",
+          "summary_short": "Személyes és spirituális utazás Tibet világában és a tibeti buddhizmus hagyományában.",
+          "summary_long": "Govinda Tibethez és a tibeti buddhizmushoz fűződő személyes útját írja meg, összekapcsolva utazást, önéletrajzi élményt és spirituális reflexiót. A könyv ereje nem egy tanításrendszer részletes bemutatásában, hanem egy hagyománnyal való élő találkozás közvetítésében rejlik. A tibeti táj, kultúra és vallási gyakorlat egy belső út részeként jelenik meg.",
+          "recommendation": "Govinda Tibethez kötődő személyes útleírása azoknak szól, akik a tanítások mellett tájakon, találkozásokon és élményeken keresztül is szeretnének közel kerülni egy hagyományhoz. Nem semleges Tibet-történet, hanem vallási nézőpontú emlékezés.",
+          "themes": [
+            "tibeti_buddhizmus",
+            "irodalmi_spiritualitas",
+            "meditacio"
+          ],
+          "tags": [
+            "utazas",
+            "govinda"
+          ],
+          "related": [
+            "meditacios_gondolatok",
+            "tibeti_buddhizmus_gyongyszemei",
+            "tibeti_miszteriumok"
+          ],
+          "cautions": "Személyes beszámoló és spirituális interpretáció, ezért nem semleges történeti vagy néprajzi forrás Tibetről. Érdemes saját korának és a szerző nézőpontjának kontextusában olvasni."
+        },
+        "display": {
+          "title": "A fehér felhők útja",
+          "author": "Láma Anagarika Govinda",
+          "translator": null
+        }
+      },
+      "expectedSha256": "0d1d29ccd2ec38334ee1f7408e02cc27ac69787d51a40db654424316befbaf1c"
+    },
+    {
+      "slotId": "s009",
+      "bookId": "sziddhartha_hesse",
+      "input": {
+        "book": {
+          "id": "sziddhartha_hesse",
+          "title": "Sziddhárta",
+          "author": "Hermann Hesse",
+          "tradition": "vegyes",
+          "level": "kezdo",
+          "language": "hu",
+          "format": "konyv",
+          "summary_short": "Irodalmi történet egy belső útról, a megértés és közvetlen tapasztalás kereséséről.",
+          "summary_long": "A regény egy fiatal kereső útját követi végig, aki különböző tanítókon, élethelyzeteken és tapasztalatokon keresztül próbálja megérteni a létezés természetét. A hangsúly nem a tanítások átvételén, hanem a saját közvetlen felismerésen van. A történet finoman mutat rá arra, hogy a megértés nem átadható, hanem megélt tapasztalatként születik meg.",
+          "recommendation": "Hesse tömör regénye jó társ, ha a tanítók követése és a saját tapasztalat közötti feszültség foglalkoztat. Inkább irodalmi kereséstörténet, mint hiteles beszámoló a történeti Buddháról vagy buddhista tankönyv.",
+          "themes": [
+            "irodalmi_spiritualitas",
+            "ontudat_es_en",
+            "nem_kettosseg"
+          ],
+          "tags": [
+            "regeny",
+            "belsout",
+            "klasszikus"
+          ],
+          "related": [
+            "upanisadok_1_brihadaranjaka_helikon",
+            "uveggyongyjatek_hesse",
+            "teljesség_felé"
+          ],
+          "cautions": "Könnyű konkrét buddhista tanításként olvasni, miközben inkább egy nyugati, irodalmi értelmezés. Egyszerűsége miatt felszínesnek tűnhet, ha nem hagysz időt a rétegek kibontására."
+        },
+        "display": {
+          "title": "Sziddhárta",
+          "author": "Hermann Hesse",
+          "translator": null
+        }
+      },
+      "expectedSha256": "608d2b9344d7fd20a804b25cbfbe20b13e6fa1638fa1b7b352603a683b22ce1a"
+    },
+    {
+      "slotId": "s010",
+      "bookId": "az_ember_es_szimbolumai_jung",
+      "input": {
+        "book": {
+          "id": "az_ember_es_szimbolumai_jung",
+          "title": "Az ember és szimbólumai",
+          "author": "Carl Gustav Jung",
+          "tradition": "vegyes",
+          "level": "kozep-halado",
+          "language": "hu",
+          "format": "konyv",
+          "summary_short": "Bevezetés Jung szimbolikus gondolkodásába és a tudattalan működésébe.",
+          "summary_long": "A könyv Jung gondolkodásának egyik legközérthetőbb összefoglalása, amely a tudattalan működését a szimbólumokon keresztül mutatja be. Külön hangsúlyt kapnak az álmok, a mítoszok és az archetipikus képek, amelyek nemcsak személyes, hanem kollektív jelentéssel is bírnak. A szöveg segít megérteni, hogy a tudat nem kizárólag racionális módon működik, hanem képi és szimbolikus struktúrákon keresztül is.",
+          "recommendation": "Álmok, mítoszok és visszatérő képek jelentése foglalkoztat? Jung és munkatársai könyve könnyen megközelíthető kiindulópont az analitikus pszichológiához. A szimbólumokat ne kezeld merev jelentésszótárként.",
+          "themes": [
+            "pszichologia",
+            "ontudat_es_en",
+            "mitologia",
+            "tudomany"
+          ],
+          "tags": [
+            "jung",
+            "szimbolum",
+            "tudattalan"
+          ],
+          "related": [
+            "tartalmas_elet_hollis",
+            "ami_igazan_fontos_hollis",
+            "belso_utak_konyve_popper",
+            "teljesség_felé"
+          ],
+          "cautions": "Pszichológiai keretben mozog, ezért nem spirituális tanításként értelmezendő. A szimbólumok jelentése nem rögzített, így könnyű túl leegyszerűsíteni vagy félreérteni őket."
+        },
+        "display": {
+          "title": "Az ember és szimbólumai",
+          "author": "Carl Gustav Jung",
+          "translator": null
+        }
+      },
+      "expectedSha256": "c2d84bdd18138788ee13677d166800391ce90d7bd571e98fdf6d7f63bc4f9e01"
+    },
+    {
+      "slotId": "s011",
+      "bookId": "konyv_taburól",
+      "input": {
+        "book": {
+          "id": "konyv_taburól",
+          "title": "Az önmagad megismerését tiltó taburól",
+          "author": "Alan Watts",
+          "tradition": "vegyes",
+          "level": "kezdo",
+          "language": "hu",
+          "format": "konyv",
+          "summary_short": "Az én illúziójáról és a nyugati identitásfelfogás kritikájáról.",
+          "summary_long": "Alan Watts azt a magától értetődőnek hitt elképzelést bontja ki és kérdőjelezi meg, hogy az ember zárt, elkülönült énként áll szemben a külvilággal. A nyugati identitásképhez kapcsolódó szorongást, önvédelmet és kontrolligényt a keleti gondolkodásból vett párhuzamokkal vizsgálja. A könyv nem pszichológiai diagnózisokat kínál, hanem szemléletváltásra hív: mi történik, ha az én és a környezet közötti határt nem tekintjük abszolútnak? Watts összehasonlító, közérthető nyelve erősség és korlát is: a különböző hagyományok nem olvadnak egyetlen tanítássá.",
+          "recommendation": "Watts egyik legközvetlenebb meghívása arra, hogy újragondold a különálló, mindent irányítani akaró én képzetét. A bizonytalanság bölcsessége és a Járj túl az eszeden mellett jól mutatja, hogyan közelít a szerző ugyanahhoz a problémához különböző hangokon.",
+          "themes": [
+            "ontudat_es_en",
+            "nem_kettosseg",
+            "modern_spiritualitas",
+            "pszichologia"
+          ],
+          "tags": [
+            "ego",
+            "identitas"
+          ],
+          "related": [
+            "jard_tul_eszeden",
+            "bizonytalansag_bolcsessege",
+            "zen_utja"
+          ],
+          "cautions": "Egyszerű stílusa miatt könnyen “túl gyorsan” olvasható."
+        },
+        "display": {
+          "title": "Az önmagad megismerését tiltó taburól",
+          "author": "Alan Watts",
+          "translator": null
+        }
+      },
+      "expectedSha256": "e477645db8cc32394e68a1f607c19dfba4085e7817e8d2acb6832316b9727681"
+    },
+    {
+      "slotId": "s012",
+      "bookId": "teljesség_felé",
+      "input": {
+        "book": {
+          "id": "teljesség_felé",
+          "title": "A teljesség felé",
+          "author": "Weöres Sándor",
+          "tradition": "vegyes",
+          "level": "kozep-halado",
+          "language": "hu",
+          "format": "essze",
+          "summary_short": "Weöres Sándor tömör, költői és filozófiai prózája az önismeret, az emberi élet és a teljesség kérdéseiről.",
+          "summary_long": "A teljesség felé rövid fejezetekben és aforisztikus formában fordul az emberi élet alapvető kérdéseihez: a figyelemhez, a belső rendezettséghez, a vágyakhoz és az ember világban elfoglalt helyéhez. Weöres nyelve egyszerre költői és gondolati; nem lépésről lépésre vezető önsegítő programot kínál, hanem olyan szövegeket, amelyekhez különböző élethelyzetekben másként lehet visszatérni. A mű önálló magyar irodalmi alkotás, nem valamelyik keleti hagyomány szent szövege.",
+          "recommendation": "Weöres rövid, sokszor aforisztikus szövegeihez akkor jó visszatérni, ha nem módszert keresel, hanem egy-egy gondolatnál szeretnél elidőzni. Hesse vagy Jung mellé téve más, sűrítettebb irodalmi nyelven szól az önvizsgálatról.",
+          "themes": [
+            "irodalmi_spiritualitas",
+            "nem_kettosseg",
+            "ontudat_es_en",
+            "pszichologia"
+          ],
+          "tags": [
+            "aforizma",
+            "intuicio"
+          ],
+          "related": [
+            "sziddhartha_hesse",
+            "uveggyongyjatek_hesse",
+            "az_ember_es_szimbolumai_jung"
+          ],
+          "cautions": "A töredékes forma miatt könnyű kiragadni és félreérteni egy-egy gondolatot."
+        },
+        "display": {
+          "title": "A teljesség felé",
+          "author": "Weöres Sándor",
+          "translator": null
+        }
+      },
+      "expectedSha256": "2e8bf131c716a2b5b14865c7f7e6aa1b9f9cb2ac57b7de6836f1e4adc485b1f9"
+    }
+  ]
+}

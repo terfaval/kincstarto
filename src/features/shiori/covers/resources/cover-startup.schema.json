@@ -1,0 +1,418 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shiori:cover-startup:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "shiori.cover-startup.v1"
+    },
+    "exportId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+    },
+    "baseSha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "styleVersion": {
+      "const": "shiori-cover-classic-v1"
+    },
+    "origin": {
+      "enum": [
+        "live",
+        "offline-pilot"
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "styleSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_/-]+\\.(png|webp|json|md)$",
+          "maxLength": 180
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20000000
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "bytes"
+      ]
+    },
+    "instructions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_/-]+\\.(png|webp|json|md)$",
+          "maxLength": 180
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20000000
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "bytes"
+      ]
+    },
+    "references": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_/-]+\\.(png|webp|json|md)$",
+            "maxLength": 180
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20000000
+          }
+        },
+        "required": [
+          "path",
+          "sha256",
+          "bytes"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 12
+    },
+    "books": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slotId": {
+            "type": "string",
+            "pattern": "^s[0-9]{3}$"
+          },
+          "book": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12000
+              },
+              "author": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12000
+              },
+              "author_display_short": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12000
+              },
+              "translator": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12000
+              },
+              "original_title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12000
+              },
+              "original_year": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12000
+              },
+              "publisher": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12000
+              },
+              "year": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12000
+              },
+              "edition": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12000
+              },
+              "isbn": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12000
+              },
+              "page_count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "tradition": {
+                "enum": [
+                  "taoizmus",
+                  "buddhizmus",
+                  "vegyes"
+                ]
+              },
+              "level": {
+                "enum": [
+                  "kezdo",
+                  "kozep-halado",
+                  "halado"
+                ]
+              },
+              "language": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12000
+              },
+              "format": {
+                "enum": [
+                  "konyv",
+                  "kommentar",
+                  "valogatas",
+                  "szutra",
+                  "essze"
+                ]
+              },
+              "summary_short": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12000
+              },
+              "summary_long": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12000
+              },
+              "recommendation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12000
+              },
+              "themes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "minItems": 1,
+                "maxItems": 500
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "minItems": 0,
+                "maxItems": 500
+              },
+              "related": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "minItems": 0,
+                "maxItems": 500
+              },
+              "prerequisites": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "minItems": 0,
+                "maxItems": 500
+              },
+              "cautions": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12000
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "author",
+              "tradition",
+              "level",
+              "language",
+              "format",
+              "summary_short",
+              "themes"
+            ]
+          },
+          "display": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "author": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "translator": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "title",
+              "author",
+              "translator"
+            ]
+          },
+          "coverInputSha": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "expectedActiveRevision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preferredLayout": {
+            "enum": [
+              "B",
+              "D"
+            ]
+          },
+          "preferredPalette": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "existingArtwork": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_/-]+\\.(png|webp|json|md)$",
+                    "maxLength": 180
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20000000
+                  }
+                },
+                "required": [
+                  "path",
+                  "sha256",
+                  "bytes"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visualBrief": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "slotId",
+          "book",
+          "display",
+          "coverInputSha",
+          "expectedActiveRevision",
+          "preferredLayout",
+          "preferredPalette",
+          "existingArtwork",
+          "visualBrief"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 101
+    }
+  },
+  "required": [
+    "format",
+    "exportId",
+    "baseSha",
+    "styleVersion",
+    "origin",
+    "createdAt",
+    "styleSpec",
+    "instructions",
+    "references",
+    "books"
+  ]
+}

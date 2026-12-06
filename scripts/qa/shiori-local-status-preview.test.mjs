@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-const admin = read('src/app/admin/page.tsx');
-const publicPage = read('src/app/library/page.tsx');
+const admin = read('src/app/admin/shiori/page.tsx');
+const publicPage = read('src/app/shiori/page.tsx');
 const app = read('src/components/spirit/SpiritLibraryApp.tsx');
 const shelf = read('src/components/spirit/ShioriShelf.tsx');
 const privateBlob = read('src/lib/shioriPrivateBlob.ts');

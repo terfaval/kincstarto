@@ -24,6 +24,7 @@ type Props = {
   onOpenBook: (book: SpiritBook) => void;
   canManagePrivate?: boolean;
   localStatusPreview?: boolean;
+  activeCovers?: Record<string, { revisionId: string; url: string }>;
   onBookSaved?: (id: string, status: SpiritStatus, notes: string) => void;
   onPathSaved?: (id: string, change: { progress?: number; comment?: { bookId: string; text: string } }) => void;
 };
@@ -129,8 +130,10 @@ function PrivateCoverStatus({ status }: { status: SpiritStatus }) {
   );
 }
 
-export default function ShioriShelf({ fullscreen = false, books, paths, themePills, tagLabels, onOpenBook, canManagePrivate = false, localStatusPreview = false, onBookSaved, onPathSaved }: Props) {
+export default function ShioriShelf({ fullscreen = false, books, paths, themePills, tagLabels, onOpenBook, canManagePrivate = false, localStatusPreview = false, activeCovers = {}, onBookSaved, onPathSaved }: Props) {
   const [mobile, setMobile] = useState(false);
+  const [loadedCover, setLoadedCover] = useState<string | null>(null);
+  const [failedCovers, setFailedCovers] = useState<string[]>([]);
   const [collection, setCollection] = useState<Collection>({ kind: "all", id: null });
   const [navTab, setNavTab] = useState<"categories" | "paths">("categories");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -489,15 +492,21 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
                     <span className={styles.visuallyHidden} aria-live="polite">{activeSpineStart + 1}–{Math.min(activeSpineStart + spinesPerPage, shownBooks.length)}. könyv a {shownBooks.length} közül</span>
                   </nav>}
                 </div>
-                <div className={styles.featured}>
+                <div className={`${styles.featured} ${current && activeCovers[current.id] && !failedCovers.includes(activeCovers[current.id].revisionId) ? styles.featuredActive : ""}`}>
                   {current ? (
-                    <button type="button" className={`${styles.bookCover} ${styles[`coverFamily${coverVariant(current)}`]}`} style={bookStyle(current, groupByBook.get(current.id) ?? null)} onClick={() => onOpenBook(current)} aria-label={`${COPY.detail}: ${current.title}${canManagePrivate ? ` · Olvasottság: ${STATUS_LABELS[current.status]}` : localStatusPreview ? " · Helyi státuszikon-minta, nem valódi olvasottság" : ""}`} title={canManagePrivate ? `Olvasottság: ${STATUS_LABELS[current.status]}` : localStatusPreview ? "Helyi státuszikon-minta, nem valódi olvasottság" : undefined}>
+                    <>
+                    <button type="button" className={`${styles.bookCover} ${activeCovers[current.id] && !failedCovers.includes(activeCovers[current.id].revisionId) ? styles.bookCoverActive : styles[`coverFamily${coverVariant(current)}`]}`} style={bookStyle(current, groupByBook.get(current.id) ?? null)} onClick={() => onOpenBook(current)} aria-label={`${COPY.detail}: ${current.title}${canManagePrivate ? ` · Olvasottság: ${STATUS_LABELS[current.status]}` : localStatusPreview ? " · Helyi státuszikon-minta, nem valódi olvasottság" : ""}`} title={canManagePrivate ? `Olvasottság: ${STATUS_LABELS[current.status]}` : localStatusPreview ? "Helyi státuszikon-minta, nem valódi olvasottság" : undefined}>
                       {currentCoverStatus && <PrivateCoverStatus status={currentCoverStatus} />}
-                      <span className={styles.coverArt} aria-hidden="true"><span className={styles.coverArtDetail}/></span>
-                      <span className={styles.coverAuthor}>{current.author_display_short ?? current.author}</span>
-                      <strong className={styles.coverTitle}>{current.title}</strong>
-                      <span className={styles.coverTagline}>{(current.cover_tag_ids?.length ? current.cover_tag_ids : current.tags ?? []).slice(0, 2).map((tag) => tagLabels[tag] ?? tag).join(" · ")}</span>
+                      {activeCovers[current.id] && !failedCovers.includes(activeCovers[current.id].revisionId) && <img className={`${styles.activeCoverImage} ${loadedCover === activeCovers[current.id].revisionId ? styles.activeCoverImageLoaded : ""}`} src={activeCovers[current.id].url} alt="" onLoad={() => setLoadedCover(activeCovers[current.id].revisionId)} onError={() => setFailedCovers(ids => [...ids, activeCovers[current.id].revisionId])} />}
+                      {(!activeCovers[current.id] || failedCovers.includes(activeCovers[current.id].revisionId) || loadedCover !== activeCovers[current.id].revisionId) && <>
+                        <span className={styles.coverArt} aria-hidden="true"><span className={styles.coverArtDetail}/></span>
+                        <span className={styles.coverAuthor}>{current.author_display_short ?? current.author}</span>
+                        <strong className={styles.coverTitle}>{current.title}</strong>
+                        <span className={styles.coverTagline}>{(current.cover_tag_ids?.length ? current.cover_tag_ids : current.tags ?? []).slice(0, 2).map((tag) => tagLabels[tag] ?? tag).join(" · ")}</span>
+                      </>}
                     </button>
+                    {activeCovers[current.id] && !failedCovers.includes(activeCovers[current.id].revisionId) && <small className={styles.interpretationNote}>Shiori-borítóértelmezés</small>}
+                    </>
                   ) : (
                     <div className={styles.stageRest} aria-label="Nincs kiválasztott könyv">
                       <BookOpen size={42} strokeWidth={1.2} aria-hidden="true" />

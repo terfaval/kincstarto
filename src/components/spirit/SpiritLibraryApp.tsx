@@ -14,10 +14,11 @@ type Props = {
   admin?: boolean;
   privateEnabled?: boolean;
   localStatusPreview?: boolean;
+  activeCovers?: Record<string, { revisionId: string; url: string }>;
 };
 
 /** Shared Shiori reading room; private controls exist only on the authenticated admin route. */
-export default function SpiritLibraryApp({ library, admin = false, privateEnabled = false, localStatusPreview = false }: Props) {
+export default function SpiritLibraryApp({ library, admin = false, privateEnabled = false, localStatusPreview = false, activeCovers = {} }: Props) {
   // Never reuse admin-private client state when the route switches to public.
   // A new server snapshot is used synchronously, before effects run.
   const [local, setLocal] = useState(() => ({ source: library, snapshot: library }));
@@ -72,6 +73,7 @@ export default function SpiritLibraryApp({ library, admin = false, privateEnable
         paths={viewLibrary.paths ?? []}
         themePills={viewLibrary.thematic_pills}
         tagLabels={viewLibrary.tag_labels ?? {}}
+        activeCovers={activeCovers}
         canManagePrivate={canManagePrivate}
         localStatusPreview={admin && !privateEnabled && localStatusPreview}
         onBookSaved={onBookSaved}
