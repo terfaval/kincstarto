@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { buildReviewZip, crc32, detectReviewImage, fitCanvas, inspectAlpha, jsonFile, sha256, textFile } from '../src/features/yasuragi/lib/asana-review-zip.ts';
+const read = p => readFile(new URL(`../${p}`, import.meta.url), 'utf8');
+test('CRC32 and SHA256 known vectors', async () => {
+  const data = new TextEncoder().encode('123456789');
+  assert.equal(crc32(data), 0xcbf43926);
+  assert.equal(await sha256(data), '15e2b0d3c33891ebb0f1ef609ec419420c20e320ce94c65fbc8c3312448eb225');
+});
+test('ZIP local headers, original bytes and central directory', async () => {
+  const files=[textFile('README.md','Ászanatár'),jsonFile('catalogue/poses.json', [{id:'test'}])];
+  const buf=Buffer.from(await buildReviewZip(files).arrayBuffer());
+  let off=0;
+  for(const file of files){
+    assert.equal(buf.readUInt32LE(off),0x04034b50); assert.equal(buf.readUInt16LE(off+8),0);
+    assert.equal(buf.readUInt32LE(off+14),crc32(file.bytes));
+    const n=buf.readUInt16LE(off+26); assert.equal(buf.toString('utf8',off+30,off+30+n),file.path);
+    assert.deepEqual(buf.subarray(off+30+n,off+30+n+file.bytes.length),Buffer.from(file.bytes));
+    off+=30+n+file.bytes.length;
+  }
+  assert.equal(buf.readUInt32LE(off),0x02014b50); assert.equal(buf.readUInt32LE(buf.length-22),0x06054b50); assert.equal(buf.readUInt32LE(buf.length-6),off);
+});
+test('ZIP rejects duplicate and unsafe names', () => {
+  for(const path of ['../x','a/../x','/root','a\\x','C:/x']) assert.throws(()=>buildReviewZip([textFile(path,'x')]));
+  assert.throws(()=>buildReviewZip([textFile('x','a'),textFile('x','b')]));
+});
+test('full canvas fit preserves relative scale and aspect ratio', () => {
+  assert.deepEqual(fitCanvas(1536,1536,300),{width:300,height:300,x:0,y:0});
+  assert.deepEqual(fitCanvas(1500,1000,300),{width:300,height:200,x:0,y:50});
+  assert.deepEqual(fitCanvas(1000,1500,300),{width:200,height:300,x:50,y:0});
+});
+test('alpha observations distinguish opaque, empty, edge contact and partial alpha', () => {
+  const pixels=new Uint8ClampedArray(3*3*4);
+  assert.equal(inspectAlpha(pixels,3,3).alphaState,'empty');
+  pixels[4*4+3]=128;
+  const m=inspectAlpha(pixels,3,3); assert.equal(m.edgeContact,false); assert.equal(m.partialAlphaPixels,1); assert.deepEqual(m.bounds,{x:1,y:1,width:1,height:1});
+  pixels[3]=255; assert.equal(inspectAlpha(pixels,3,3).edgeContact,true);
+  pixels.fill(255); assert.equal(inspectAlpha(pixels,3,3).alphaState,'opaque');
+});
+test('file type detection uses bytes not names', () => {
+  assert.equal(detectReviewImage(new Uint8Array([137,80,78,71,13,10,26,10,...Array(16).fill(0)])),'png');
+  assert.equal(detectReviewImage(new TextEncoder().encode('RIFF0000WEBP')),'webp');
+  assert.equal(detectReviewImage(new Uint8Array([255,216,255,1])),'jpg');
+  assert.equal(detectReviewImage(new TextEncoder().encode('<html>')) ,null);
+});
+test('read-only export uses canonical protected GET, rechecks snapshot and no crop', async () => {
+  const source=await read('src/features/yasuragi/lib/asana-review-export.ts');
+  assert.match(source,/\/api\/admin\/yogi-knowledge\/poses/); assert.match(source,/end\.revision !== start\.revision/);
+  assert.match(source,/fitCanvas\(bitmap\.width,bitmap\.height,CELL\)/); assert.match(source,/normalizeBoundingBox:false/);
+  assert.match(source,/mannequin_angled.*mannequin_front/); assert.doesNotMatch(source,/method:\s*["'](?:POST|PUT|DELETE|PATCH)/);
+  const page=await read('src/app/admin/yasuragi/asanas/page.tsx'); assert.match(page,/await isAdminRequest\(\)/); assert.match(page,/<YasuragiAsanaReviewExport/);
+});
+
+test('export orchestration: original bytes, missing/unavailable slots, manifest hashes and stale snapshot', async (t) => {
+  const {createAsanaReviewExport}=await import('../src/features/yasuragi/lib/asana-review-export.ts');
+  const png=new Uint8Array([137,80,78,71,13,10,26,10,...Array(16).fill(0)]);
+  const pose=(id,ref)=>({id,slug:id,name_hu:id,name_en:id,status:'active',content_status:'published',validated:false,mannequin_angled:{asset_ref:ref,status:ref?'verified':'missing'}});
+  const poses=[pose('ok','/yogi-images/ok.png'),pose('missing',null),pose('unavailable','https://invalid.example/a.png')];
+  let stale=false, reads=0;
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url==='/api/admin/yogi-knowledge/poses') return Response.json({poses,revision:stale&&++reads>1?'changed':'r1'});
+    if(url==='/yogi-images/ok.png') return new Response(png);
+    throw Error('unexpected network URL');
+  });
+  const previousDoc=globalThis.document, previousBitmap=globalThis.createImageBitmap;
+  globalThis.document={createElement(){const el={width:0,height:0,toBlob(fn){fn(new Blob([png],{type:'image/png'}));},getContext(){return {fillRect(){},strokeRect(){},drawImage(){},fillText(){},getImageData(){const data=new Uint8ClampedArray(el.width*el.height*4);data[3]=255;return {data};}};}};return el;}};
+  globalThis.createImageBitmap=async()=>({width:2,height:2,close(){}});
+  try {
+    const result=await createAsanaReviewExport(new AbortController().signal,()=>{},new File([png],'concept.png'));
+    assert.deepEqual(result.counts,{poses:3,slots:3,included:1,missing:1,unavailable:1,measurementPending:0});
+    const buf=Buffer.from(await result.blob.arrayBuffer()), entries=new Map();let off=0;
+    while(buf.readUInt32LE(off)===0x04034b50){const n=buf.readUInt16LE(off+26),size=buf.readUInt32LE(off+18);entries.set(buf.toString('utf8',off+30,off+30+n),buf.subarray(off+30+n,off+30+n+size));off+=30+n+size;}
+    const manifest=JSON.parse(entries.get('manifest.json'));assert.equal(manifest.catalogueRevision,'r1');
+    assert.equal(manifest.references.conceptAnchor.status,'operator_supplied_unverified_master');
+    assert.deepEqual(entries.get('images/published/0001-ok-mannequin_angled.png'),Buffer.from(png));
+    for(const f of manifest.files)assert.equal(await sha256(new Uint8Array(entries.get(f.path))),f.sha256);
+    stale=true;reads=0;await assert.rejects(createAsanaReviewExport(new AbortController().signal,()=>{}),/export közben megváltozott/);
+  } finally { if(previousDoc===undefined)delete globalThis.document;else globalThis.document=previousDoc;if(previousBitmap===undefined)delete globalThis.createImageBitmap;else globalThis.createImageBitmap=previousBitmap; }
+});

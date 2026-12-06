@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import YogiKnowledgeAdmin from "@/components/yogi/YogiKnowledgeAdmin";
 import YogiIllustrationManager from "@/components/yogi/YogiIllustrationManager";
+import YasuragiAsanaReviewExport from "@/features/yasuragi/components/YasuragiAsanaReviewExport";
 import YasuragiAsanaStudio from "@/features/yasuragi/components/YasuragiAsanaStudio";
 import YasuragiWorkshopNav from "@/features/yasuragi/components/YasuragiWorkshopNav";
 import styles from "@/features/yasuragi/styles/YasuragiAsanaWorkspace.module.css";
@@ -25,6 +26,7 @@ export default async function YasuragiAsanasPage({ searchParams }: Props) {
       <h1>Ászanák szerkesztése</h1>
       <p>Kereshető ászanakatalógus, képes adatlap, szövegfinomítás és képcsere egy helyen. A jóváhagyás és a publikálás külön folyamat.</p>
     </header>
+    {view === "studio" && <YasuragiAsanaReviewExport />}
     <details className={styles.advanced} open={view !== "studio"}>
       <summary>Haladó és korábbi szerkesztőeszközök</summary>
       <nav className={styles.tabs} aria-label="Ászanatár módok">
