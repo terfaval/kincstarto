@@ -5,10 +5,12 @@ import type { Pose } from "@/lib/yogiKnowledgeSchema";
 import { resolveYogiImageUrl } from "@/lib/yogiImageUrl";
 import { buildPoseFamilyReview, parsePoseFamilyPilot, POSE_FAMILY_RELATION_KINDS, type PoseFamily, type PoseFamilyPilot, type PoseFamilyRelationKind } from "../lib/pose-families";
 import { assertFamilySnapshot, exportFamilyProposal, newFamilyId, type PoseFamilyReview } from "../lib/pose-family-workspace";
+import type { FamilyRegistryView } from "../lib/pose-family-registry";
 import { normalizeAsanaSearch } from "../lib/asana-studio";
 import styles from "../styles/YasuragiPoseFamilyWorkspace.module.css";
 
-const MAX_FILE_BYTES = 8 * 1024 * 1024;
+const MAX_FILE_BYTES = 1_000_000;
+const REGISTRY_ENDPOINT = "/api/admin/yasuragi/asanas/families/registry";
 const relationLabels: Record<PoseFamilyRelationKind, string> = {
   related_movement: "Rokon mozgás", functional_relative: "Rokon cél, eltérő terhelés",
   functional_alternative: "Mérlegelhető alternatíva", movement_from_base: "Alaphelyzetből indított mozgás", sequence_component: "Mozgássor összetevője",
@@ -19,15 +21,27 @@ function rowsOf(poses: Pose[]) {
 }
 async function readContext() {
   const [a, b] = await Promise.all([
-    fetch("/api/admin/yasuragi/asanas/families", { cache: "no-store", credentials: "same-origin" }),
+    fetch(REGISTRY_ENDPOINT, { cache: "no-store", credentials: "same-origin" }),
     fetch("/api/admin/yogi-knowledge/poses", { cache: "no-store", credentials: "same-origin" }),
   ]);
-  if (!a.ok || !b.ok) throw new Error("Nem sikerült betölteni a privát családnézetet és az ászanatárat.");
-  const review = await a.json() as PoseFamilyReview;
+  if (!a.ok) {
+    const failure = await a.json().catch(() => null);
+    throw new Error(typeof failure?.error === "string" ? failure.error : "A privát családregiszter nem olvasható.");
+  }
+  if (!b.ok) throw new Error("Az ászanatár nem olvasható.");
+  const registry = await a.json() as FamilyRegistryView;
+  if (registry.format !== "yasuragi.pose-families.registry-review.v1" || !registry.registryRevision ||
+      !/^[a-f0-9]{64}$/.test(registry.catalogueFingerprint) ||
+      !["local", "private_blob"].includes(registry.storage) || !["repo_pilot", "stored"].includes(registry.source) ||
+      (registry.source === "stored" ? typeof registry.savedAt !== "string" || !Number.isFinite(Date.parse(registry.savedAt)) : registry.savedAt !== null)) {
+    throw new Error("Érvénytelen családregiszter-válasz.");
+  }
+  const review = registry.review;
   const list = await b.json() as { poses: Pose[]; revision: string };
   if (!Array.isArray(list.poses) || typeof list.revision !== "string") throw new Error("Érvénytelen ászanatár-válasz.");
   const pilot = assertFamilySnapshot(review, list.revision, rowsOf(list.poses));
-  return { pilot, poses: list.poses, revision: list.revision };
+  return { pilot, poses: list.poses, revision: list.revision, registryRevision: registry.registryRevision,
+    catalogueFingerprint: registry.catalogueFingerprint, source: registry.source, storage: registry.storage, savedAt: registry.savedAt };
 }
 function Picture({ pose }: { pose?: Pose }) {
   const src = resolveYogiImageUrl(pose?.mannequin_angled?.asset_ref);
@@ -35,7 +49,7 @@ function Picture({ pose }: { pose?: Pose }) {
   return <div className={styles.picture}>{src && failedSrc !== src ? <img key={src} src={src} alt={pose?.name_hu ?? ""} loading="lazy" onError={() => setFailedSrc(src)} /> : <span>Nincs megjeleníthető kép</span>}</div>;
 }
 
-/** AK03/2: editing and file export of proposals only. No live write or runtime alternative. */
+/** AK03/2b: private catalogue-only editing, explicit revision-guarded save and file backup. */
 export default function YasuragiPoseFamilyWorkspace() {
   const [context, setContext] = useState<Awaited<ReturnType<typeof readContext>> | null>(null);
   const [draft, setDraft] = useState<PoseFamilyPilot | null>(null);
@@ -51,9 +65,9 @@ export default function YasuragiPoseFamilyWorkspace() {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [baseline, setBaseline] = useState("");
+  const [saveBlocked, setSaveBlocked] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const dirty = Boolean(draft && JSON.stringify(draft) !== baseline);
+  const dirty = Boolean(draft && context && JSON.stringify(draft) !== JSON.stringify(context.pilot));
   const poses = context?.poses ?? [];
   const byId = new Map(poses.map(p => [p.id, p]));
   const name = (id: string) => byId.get(id)?.name_hu ?? `Hiányzó: ${id}`;
@@ -73,13 +87,13 @@ export default function YasuragiPoseFamilyWorkspace() {
     setSelectedId(family?.familyId ?? ""); setShownId(family?.representativePoseId ?? ""); setMemberId("");
   }
   function adopt(pilot: PoseFamilyPilot) {
-    setDraft(pilot); setBaseline(JSON.stringify(pilot)); selectFamily(pilot.families[0]);
+    setDraft(pilot); selectFamily(pilot.families[0]);
   }
   useEffect(() => {
     let active = true;
     void readContext().then(next => {
       if (!active) return;
-      setContext(next); setDraft(next.pilot); setBaseline(JSON.stringify(next.pilot));
+      setContext(next); setDraft(next.pilot);
       setSelectedId(next.pilot.families[0]?.familyId ?? ""); setShownId(next.pilot.families[0]?.representativePoseId ?? "");
     }).catch(e => { if (active) setError(e instanceof Error ? e.message : "Betöltési hiba."); })
       .finally(() => { if (active) setBusy(false); });
@@ -93,7 +107,7 @@ export default function YasuragiPoseFamilyWorkspace() {
     const guard = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
-      if (link instanceof HTMLAnchorElement && !link.download && (!link.target || link.target === "_self") && !window.confirm("A helyi családjavaslat nincs exportálva. Elhagyod a nézetet?")) {
+      if (link instanceof HTMLAnchorElement && !link.download && (!link.target || link.target === "_self") && !window.confirm("A családjavaslat nincs elmentve a regiszterbe. Elhagyod a nézetet?")) {
         event.preventDefault(); event.stopPropagation();
       }
     };
@@ -104,11 +118,21 @@ export default function YasuragiPoseFamilyWorkspace() {
     setBusy(true); setError(""); setMessage("");
     try {
       const next = await readContext();
-      if (context && JSON.stringify(next.pilot) !== JSON.stringify(context.pilot) && draft && !window.confirm("A repó család-pilotja megváltozott. Megtartod a helyi javaslatot az új alap ellenőrzéséhez?")) return;
-      setContext(next);
-      if (!draft) adopt(next.pilot);
-      setMessage("Katalógus frissítve. A helyi javaslat nem íródott felül.");
-    } catch (e) { setError(e instanceof Error ? e.message : "Frissítési hiba."); }
+      if (dirty && context && draft) {
+        if (next.registryRevision !== context.registryRevision || next.storage !== context.storage) {
+          setSaveBlocked(true);
+          if (!window.confirm("A tárolt családregiszter megváltozott. Elveted a helyi vázlatot és betöltöd az aktuális állapotot? A Mégse megőrzi a vázlatot; JSON-ként külön elmentheted.")) {
+            setError("A helyi vázlat megmaradt. Mentés előtt töltsd be az aktuális regisztert; nincs automatikus összeolvasztás."); return;
+          }
+          adopt(next.pilot);
+        } else if (next.revision !== context.revision || next.catalogueFingerprint !== context.catalogueFingerprint) {
+          setSaveBlocked(true);
+          if (!window.confirm("Az ászanatár változott. Megtartod a helyi vázlatot, és ellenőrzöd a tagokat az új katalógus alapján?")) return;
+        }
+      } else adopt(next.pilot);
+      setContext(next); setSaveBlocked(false);
+      setMessage("Katalógus frissítve. Ellenőrizd a tagokat és a kapcsolatokat mentés előtt.");
+    } catch (e) { setSaveBlocked(true); setError(e instanceof Error ? e.message : "Frissítési hiba."); }
     finally { setBusy(false); }
   }
   function changeFamily(fn: (family: PoseFamily) => PoseFamily) {
@@ -130,42 +154,70 @@ export default function YasuragiPoseFamilyWorkspace() {
     if (!file || busy) return;
     setBusy(true); setError(""); setMessage("");
     try {
-      if (file.size < 1 || file.size > MAX_FILE_BYTES) throw new Error("A családjavaslat legfeljebb 8 MB-os JSON lehet.");
+      if (file.size < 1 || file.size > MAX_FILE_BYTES) throw new Error("A családjavaslat legfeljebb 1 MB-os JSON lehet.");
       const next = parsePoseFamilyPilot(JSON.parse(await file.text()));
-      if (dirty && !window.confirm("Felülírod a nem exportált helyi családjavaslatot?")) return;
-      adopt(next); setMessage("Javaslat beolvasva, nem mentve. A hivatkozásokat az aktuális katalógus alapján ellenőrizd.");
+      if (dirty && !window.confirm("Felülírod a nem mentett helyi családjavaslatot?")) return;
+      setDraft(next); selectFamily(next.families[0]); setMessage("Javaslat beolvasva, nem mentve. A hivatkozásokat az aktuális katalógus alapján ellenőrizd.");
     } catch (e) { setError(e instanceof Error ? e.message : "JSON beolvasási hiba."); }
     finally { if (inputRef.current) inputRef.current.value = ""; setBusy(false); }
   }
-  async function download() {
-    if (!draft || !context || busy) return;
+  function download() {
+    if (!draft || busy) return;
+    setError(""); setMessage("");
+    try {
+      // A backup is not a new verification or a server save, including after a conflict.
+      const next = parsePoseFamilyPilot(draft);
+      const payload = JSON.stringify(next) + "\n";
+      if (new Blob([payload]).size > MAX_FILE_BYTES) throw new Error("A családjavaslat túl nagy.");
+      const url = URL.createObjectURL(new Blob([payload], { type: "application/json" }));
+      const a = document.createElement("a"); a.href = url; a.download = "yasuragi-pose-families.proposal.json"; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setMessage("JSON biztonsági másolat letöltése elindítva. Nem történt szerveroldali mentés; a helyi módosítások állapota nem változott.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Exportálási hiba."); }
+  }
+  async function save() {
+    if (!draft || !context || busy || saveBlocked || !review?.referencesValid || (!dirty && context.source === "stored" && review.sourceRevisionMatches)) return;
     setBusy(true); setError(""); setMessage("");
     try {
       const latest = await readContext();
-      if (latest.revision !== context.revision || JSON.stringify(latest.pilot) !== JSON.stringify(context.pilot)) throw new Error("A katalógus vagy a repó-pilot időközben változott. Frissítsd a nézetet, majd ellenőrizd újra a javaslatot.");
-      const next = exportFamilyProposal(draft, rowsOf(latest.poses), latest.revision, new Date().toISOString());
-      if (!window.confirm("Exportálod a jelenlegi katalógushoz ellenőrzött családjavaslatot? Ez nem szakértői jóváhagyás, nem mentés az alkalmazásba és nem gyakorlási alternatíva.")) return;
-      const url = URL.createObjectURL(new Blob([JSON.stringify(next, null, 2) + "\n"], { type: "application/json" }));
-      const a = document.createElement("a"); a.href = url; a.download = "yasuragi-pose-families.proposal.json"; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setDraft(next); setBaseline(JSON.stringify(next)); setMessage("A javaslat exportálva. Nem történt szerveroldali mentés.");
-    } catch(e) { setError(e instanceof Error ? e.message : "Exportálási hiba."); }
+      if (latest.revision !== context.revision || latest.catalogueFingerprint !== context.catalogueFingerprint ||
+          latest.registryRevision !== context.registryRevision || latest.storage !== context.storage || JSON.stringify(latest.pilot) !== JSON.stringify(context.pilot)) {
+        throw new Error("A katalógus vagy a családregiszter közben megváltozott. Frissítsd a nézetet, majd ellenőrizd újra a javaslatot.");
+      }
+      const proposal = exportFamilyProposal(draft, rowsOf(latest.poses), latest.revision, new Date().toISOString());
+      if (!window.confirm(`Elmented a teljes családregisztert (${proposal.families.length} család, ${proposal.relations.length} kapcsolat) a ${latest.storage === "private_blob" ? "privát Yasuragi-tárolóba" : "helyi tárolóba"}? Az ászanák, a képek és a jóváhagyások változatlanok.`)) return;
+      const body = JSON.stringify({ confirm: true, expectedRegistryRevision: latest.registryRevision,
+        expectedCatalogueRevision: latest.revision, expectedCatalogueFingerprint: latest.catalogueFingerprint, proposal });
+      if (new Blob([body]).size > MAX_FILE_BYTES) throw new Error("A mentési kérés túl nagy.");
+      const response = await fetch(REGISTRY_ENDPOINT, { method: "POST", cache: "no-store", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" }, body });
+      const result = await response.json();
+      if (!response.ok || result.ok !== true || typeof result.registryRevision !== "string") throw new Error(result.error || "A mentés eredménye nem igazolható.");
+      const saved = await readContext();
+      if (saved.source !== "stored" || saved.registryRevision !== result.registryRevision || saved.storage !== latest.storage) throw new Error("A mentésre sikeres válasz érkezett, de az aktuális regiszter nem egyezik. Frissítsd a nézetet.");
+      setContext(saved); setDraft(saved.pilot); setSaveBlocked(false);
+      if (!saved.pilot.families.some(f => f.familyId === selectedId)) selectFamily(saved.pilot.families[0]);
+      setMessage("A családregiszter mentve és visszaolvasva. Nem történt ászana-, kép- vagy jóváhagyásmódosítás.");
+    } catch (e) { setSaveBlocked(true); setError(e instanceof Error ? e.message : "A mentés eredménye nem igazolható. Frissítsd a nézetet."); }
     finally { setBusy(false); }
   }
   return <section className={styles.workspace} aria-label="Pózcsaládok szerkesztői nézete">
     <header className={styles.panel}>
       <h2>Pózcsaládok és variációk</h2>
-      <p>Katalógusjavaslat · A családtagok önálló ászanák. A reprezentáns a megjelenítést szolgálja, nem a gyakorlás alapértelmezett póza.</p>
+      <p>Privát családregiszter · A családtagok önálló ászanák. A reprezentáns a megjelenítést szolgálja, nem a gyakorlás alapértelmezett póza.</p>
       <div className={styles.actions}>
         <button type="button" onClick={() => void refresh()} disabled={busy}>Katalógus frissítése</button>
         <button type="button" onClick={() => inputRef.current?.click()} disabled={busy || !context}>Javaslat beolvasása</button>
         <input ref={inputRef} type="file" accept=".json,application/json" hidden onChange={e => void loadFile(e.target.files?.[0])} />
-        <button type="button" className={styles.primary} onClick={() => void download()} disabled={busy || !review?.referencesValid}>Javaslat JSON exportja</button>
-        <button type="button" disabled={busy || !context} onClick={() => { if (context && (!dirty || window.confirm("Elveted a helyi módosításokat?"))) adopt(context.pilot); }}>Repó-pilot visszaállítása</button>
+        <button type="button" className={styles.primary} onClick={() => void save()} disabled={busy || saveBlocked || !review?.referencesValid || (!dirty && context?.source === "stored" && review.sourceRevisionMatches)}>Családok mentése</button>
+        <button type="button" onClick={download} disabled={busy || !draft || Boolean(validationIssue)}>JSON biztonsági másolat</button>
+        <button type="button" disabled={busy || !context} onClick={() => { if (context && (!dirty || window.confirm("Elveted a helyi módosításokat?"))) adopt(context.pilot); }}>Utolsó betöltött állapot visszaállítása</button>
       </div>
-      <p role="status">{busy ? "Ellenőrzés…" : dirty ? "Nem exportált helyi módosítások" : "Helyi javaslat, nincs élő mentés"} {draft && `· ${draft.families.length} család · ${assigned.size} tag · ${available.length} önálló ászana`}</p>
+      <p role="status">{busy ? "Ellenőrzés…" : !context ? "A családregiszter nem elérhető" : dirty ? "Nem mentett módosítások" : context?.source === "stored" ? "Mentett családregiszter" : "Repó-pilot, még nincs tartós mentés"} {draft && `· ${draft.families.length} család · ${assigned.size} tag · ${available.length} önálló ászana`}</p>
+      {context && <p>{context.storage === "private_blob" ? "Privát Yasuragi-tároló" : "Helyi, privát fájltároló"}{context.savedAt && ` · Utolsó mentés: ${new Date(context.savedAt).toLocaleString("hu-HU")}`}</p>}
+      {saveBlocked && <p className={styles.notice}>Mentés előtt frissítsd a nézetet. A helyi vázlat megmarad; érvényes JSON-ként külön letölthető.</p>}
       {error && <p role="alert" className={styles.notice}>{error}</p>}{message && <p role="status">{message}</p>}
       {validationIssue && <p role="alert" className={styles.notice}>A szerződés ellenőrzése: {validationIssue}</p>}
-      {review && !review.sourceRevisionMatches && <p className={styles.notice}>A javaslat korábbi ászanarevízióhoz készült. Az export előtt ellenőrizd az aktuális tagokat; ez nem automatikus szakmai jóváhagyás.</p>}
+      {review && !review.sourceRevisionMatches && <p className={styles.notice}>A javaslat korábbi ászanarevízióhoz készült. Mentés előtt ellenőrizd az aktuális tagokat; ez nem automatikus szakmai jóváhagyás.</p>}
       {review?.diagnostics.filter(d => d.severity === "error").map((d,i) => <p role="alert" className={styles.notice} key={`${d.code}-${i}`}>{d.code === "missing_family_member" ? "Hiányzó családtag" : "Hiányzó kapcsolatvégpont"}: {d.poseId}</p>)}
     </header>
     {draft && context && <div className={styles.layout}>

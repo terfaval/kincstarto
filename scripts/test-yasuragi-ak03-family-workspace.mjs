@@ -42,11 +42,13 @@ test('AK03/2: explicit new family IDs never collide and do not mutate source',()
   assert.match(newFamilyId(pilot,'../weird name'),/^family_[a-z0-9][a-z0-9_]{0,63}$/);
   assert.equal(pilot.families.length,7);
 });
-test('AK03/2: page stays private, workshop default and old tools remain; proposal editor has no mutation endpoint',async()=>{
+test('AK03/2: page stays private, workshop default and old tools remain; registry is the only mutation endpoint',async()=>{
   const page=await read('src/app/admin/yasuragi/asanas/page.tsx');
   const ui=await read('src/features/yasuragi/components/YasuragiPoseFamilyWorkspace.tsx');
   assert.match(page,/await isAdminRequest\(\)/); assert.match(page,/view=families/); assert.match(page,/view === "families" \? <YasuragiPoseFamilyWorkspace/); assert.match(page,/<YasuragiAsanaStudio initialPoseId/);
   assert.match(ui,/latest\.revision !== context\.revision/); assert.match(ui,/JSON\.stringify\(latest\.pilot\)/); assert.match(ui,/assertFamilySnapshot\(review, list\.revision/);
   assert.match(ui,/members: \[newFirstId, newSecondId\]/); assert.match(ui,/beforeunload/); assert.match(ui,/resolveYogiImageUrl/);
-  assert.doesNotMatch(ui,/method:\s*["'](?:POST|PUT|PATCH|DELETE)|localStorage|savePoses\(|\/publication/);
+  assert.match(ui,/fetch\(REGISTRY_ENDPOINT, \{ method: "POST"/);
+  assert.match(ui,/const REGISTRY_ENDPOINT = "\/api\/admin\/yasuragi\/asanas\/families\/registry"/);
+  assert.doesNotMatch(ui,/method:\s*["'](?:PUT|PATCH|DELETE)|localStorage|savePoses\(|\/publication/);
 });
