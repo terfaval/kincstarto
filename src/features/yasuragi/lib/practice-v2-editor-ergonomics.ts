@@ -85,8 +85,8 @@ export function replaceV2VisiblePose(
   if (previous === poseId) return fail("Ez az ászana már szerepel ezen a helyen.");
   if (current.guidance.cues.some(cue => cue.poseIds?.includes(previous)))
     return fail("Egy M-instrukció ehhez a pózhoz kötött. Előbb igazítsd a pózhoz kapcsolt instrukciót.");
-  if (current.type === "hold" && current.alternatives?.includes(poseId))
-    return fail("Ez az ászana már helyi alternatívaként szerepel.");
+  if (current.type === "hold" && current.alternatives?.length)
+    return fail("A tartáshoz helyi alternatívák tartoznak. Az alappóz cseréje előtt rendezd vagy távolítsd el őket.");
   if (current.type === "sequence") {
     if (current.poseIds.includes(poseId)) return fail("Egy mozgássorban nem szerepelhet kétszer ugyanaz az ászana.");
     if (current.substitutions?.some(group => group.atIndex === slot))

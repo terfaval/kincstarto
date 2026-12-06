@@ -237,3 +237,19 @@
 .featuredPoseMissing{display:grid;place-items:center;padding:5px;color:#6b5945;font-size:10px}
 .featuredPoseStrip figcaption{font-size:10px;line-height:1.3;color:var(--muted);overflow-wrap:anywhere;margin-top:3px}
 @media(max-width:420px){.featuredPoseStrip{grid-template-columns:repeat(3,minmax(0,1fr))}.coverIntake,.featuredPoseReview{padding:9px}}
+
+/* AK03/3: separate the editorial family suggestion from the explicitly authored alternatives. */
+.familyEditor{min-width:0;margin:0 12px 12px;gap:12px}
+.familyGroup{display:grid;gap:8px;min-width:0}
+.familyGroup>strong{font-size:12px;overflow-wrap:anywhere}
+.familyMembers{display:grid;gap:8px}
+.familyMember{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:start;gap:8px;padding:8px;border:1px solid var(--line);border-radius:8px;min-width:0}
+.familyMember>img{width:64px;height:64px;object-fit:contain;background:#f6ead7;border-radius:6px;grid-column:1}
+.familyMissing{font-size:10px;display:grid;place-items:center;min-height:56px;border:1px dashed var(--line);border-radius:6px;color:var(--muted);text-align:center;grid-column:1}
+.familyMember>div{grid-column:2;min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
+.familyMember>div strong{font-size:12px}.familyMember p,.familyMember small{font-size:11px;line-height:1.5;margin:0;color:var(--muted)}
+.familyMember>button{grid-column:1/-1;width:100%;min-height:36px;white-space:normal}
+.cueScope{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.cueScope button{white-space:normal;overflow-wrap:anywhere;max-width:100%;min-height:36px;text-align:left}
+.cueScope button[aria-pressed="true"]{border-color:#a65e4b;background:var(--surface-2)}
+@media(max-width:420px){.familyEditor{margin:0 8px 8px;padding:9px}.familyMember{grid-template-columns:56px minmax(0,1fr)}.familyMember>img{width:56px;height:56px}.familyMember>button,.cueScope button{min-height:44px}}

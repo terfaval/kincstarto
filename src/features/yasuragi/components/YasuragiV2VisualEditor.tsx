@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type ChangeEvent } from "react";
 import { AUTHORING_PROPS, EQUIPMENT_CATALOGUE } from "@/lib/yogiPropCatalog";
-import type { V2Practice, V2Node, V2Cue, V2Text, V2ChoiceOption } from "../lib/practice-v2-types";
+import type { V2Practice, V2Node, V2Cue, V2Text, V2ChoiceOption, V2HoldNode } from "../lib/practice-v2-types";
 import { getV2EditorRoute, cloneV2EditorScript, canSaveV2EditorScript } from "../lib/practice-v2-editor";
 import { getV2EditorNavigation } from "../lib/practice-v2-editor-navigation";
 import { getV2EditorChangeSummary } from "../lib/practice-v2-editor-changes";
@@ -13,6 +13,7 @@ import { applyV2BranchAction, getV2BranchPoseIds, getV2RejoinCandidates, type V2
 import { getV2EditorialBranchLanes, getV2CueWindows, replaceV2VisiblePose } from "../lib/practice-v2-editor-ergonomics";
 import { convertV2UnitToSelfPaced, type V2SelfPacedSetup } from "../lib/practice-v2-self-paced-editor";
 import { createV2SelfPacedUnit, type V2NewSelfPacedSetup } from "../lib/practice-v2-new-self-paced";
+import { V2_FAMILY_EDITOR_FORMAT, findV2HoldFamily, editV2HoldAlternative, editV2HoldCueScope, HOLD_ALTERNATIVE_LIMIT, type V2FamilyCatalogue } from "../lib/practice-v2-family-editor";
 import YasuragiWorkshopNav from "./YasuragiWorkshopNav";
 import { coverPrivatePreviewUrl } from "../lib/practice-cover-id";
 import styles from "../styles/YasuragiV2VisualEditor.module.css";
@@ -118,6 +119,76 @@ function PosePicker({ node, poses, disabled, onSwap, catalogueLoaded, catalogueL
       {matches.length === 0 && <p className={styles.hint}>Nincs ilyen ászana a betöltött képek között.</p>}
     </div>
   </fieldset>;
+}
+
+/** Saved family membership is a suggestion, not an instruction to switch the physical pose. */
+function HoldFamilyPicker({ node, poses, catalogue, loading, error, disabled, onLoad, onEdit }: {
+  node: V2HoldNode; poses: Record<string, PosePhoto>; catalogue: V2FamilyCatalogue | null;
+  loading: boolean; error: string; disabled: boolean; onLoad: () => void;
+  onEdit: (kind: "add" | "remove", poseId: string) => void;
+}) {
+  const family = findV2HoldFamily(catalogue, node.poseId);
+  const alternatives = node.alternatives ?? [];
+  const baseReady = Boolean(family?.members.find(member => member.poseId === node.poseId)?.photo);
+  return <fieldset className={`${styles.fieldset} ${styles.familyEditor}`}>
+    <legend>Pózcsalád · a tartás választható változatai</legend>
+    <p className={styles.hint}>A család nem automatikus helyettesítési lista. Csak az itt külön hozzáadott ászanák jelennek meg a gyakorlás változatválasztójában. Az alappóz és az időzítés nem változik.</p>
+    <button type="button" disabled={disabled || loading} onClick={onLoad}>{loading ? "Pózcsaládok betöltése…" : catalogue ? "Mentett pózcsaládok frissítése" : "Mentett pózcsaládok betöltése"}</button>
+    {error && <p role="alert" className={styles.catalogueError}>{error}</p>}
+    {catalogue && catalogue.source !== "stored" && <p role="status" className={styles.hint}>Még nincs elmentett családregiszter. A repó-pilot nem választható forrás.</p>}
+    {catalogue && !catalogue.referencesValid && <p role="alert" className={styles.catalogueError}>A mentett regiszterben feloldhatatlan hivatkozás van. Rendezd a Pózcsaládok adminnézetében; innen nem adható hozzá új változat.</p>}
+    {catalogue && catalogue.source === "stored" && catalogue.referencesValid && !family && <p className={styles.hint}>Az alappóz önálló ászana, nincs mentett családja.</p>}
+    {catalogue && !catalogue.sourceRevisionMatches && <p className={styles.hint}>Az ászanatár a családbesorolás mentése óta változott. A képek és állapotok az új olvasásból származnak; a szakmai egyezést ellenőrizd.</p>}
+    {family && <div className={styles.familyGroup}>
+      <strong>{family.labelHu}</strong><p className={styles.hint}>{family.rationaleHu}</p>
+      {!baseReady && <p role="alert" className={styles.catalogueError}>Az alappóz jelenleg nem választható aktív, közzétett, képpel rendelkező tagként.</p>}
+      <div className={styles.familyMembers}>
+        {family.members.filter(member => member.poseId !== node.poseId).map(member => <article key={member.poseId} className={styles.familyMember}>
+          {member.photo && <img src={member.photo.imageUrl} alt={member.nameHu} loading="lazy" />}
+          <div><strong>{member.nameHu}</strong><p>{member.differenceHu}</p>
+            <small>{member.unavailableReason ?? (member.photo?.validated ? "Validált ászana" : "Szakmai validáció nincs igazolva")}</small>
+          </div>
+          <button type="button" disabled={disabled || loading || !baseReady || !member.photo || alternatives.includes(member.poseId) || alternatives.length >= HOLD_ALTERNATIVE_LIMIT}
+            onClick={() => onEdit("add", member.poseId)}>{alternatives.includes(member.poseId) ? "Hozzáadva" : "Hozzáadás ehhez a tartáshoz"}</button>
+        </article>)}
+      </div>
+    </div>}
+    <div className={styles.familyGroup}>
+      <strong>Ebben a tartásban engedélyezett ({alternatives.length}/{HOLD_ALTERNATIVE_LIMIT})</strong>
+      {alternatives.length === 0 && <p className={styles.hint}>Csak az alappóz szerepel.</p>}
+      {alternatives.map(id => {
+        const linked = node.guidance.cues.some(cue => cue.poseIds?.includes(id));
+        const member = family?.members.find(item => item.poseId === id);
+        const availability = catalogue && (catalogue.source !== "stored" || !catalogue.referencesValid || !member?.photo);
+        return <article className={styles.familyMember} key={id}>
+          {poses[id]?.imageUrl ? <img src={poses[id].imageUrl!} alt={poses[id].name || id} loading="lazy" /> : <span className={styles.familyMissing}>Nincs kép</span>}
+          <div><strong>{poses[id]?.name || member?.nameHu || id}</strong>
+            {availability && <small>Nem elérhető a jelenlegi családi ajánlásban; a korábban szerkesztett hivatkozás megmaradt.</small>}
+            {linked && <small>Az M-instrukciók hivatkozását előbb rendezd.</small>}
+          </div>
+          <button type="button" disabled={disabled || linked} onClick={() => onEdit("remove", id)}>Változat eltávolítása</button>
+        </article>;
+      })}
+    </div>
+    <p className={styles.hint}>A T-alapvezetés, az eszköztippek, az időzítés és a saját ritmusú kilépés közös. A pózhoz kötött M nem garantált belépési útmutató: késői váltáskor a korábbi időablak nem indul újra. Csak összeegyeztethető változatokat adj hozzá; eltérő belépéshez, időhöz vagy kilépéshez külön választási ág szükséges.</p>
+  </fieldset>;
+}
+
+function HoldCueScope({ node, cue, poses, disabled, onEdit }: {
+  node: V2HoldNode; cue: V2Cue; poses: Record<string, PosePhoto>; disabled: boolean;
+  onEdit: (action: { kind: "all" } | { kind: "toggle"; poseId: string }) => void;
+}) {
+  const ids = [...new Set([node.poseId, ...(node.alternatives ?? []), ...(cue.poseIds ?? [])])];
+  return <div className={styles.familyGroup}>
+    <strong>M · alkalmazási kör</strong>
+    <div className={styles.cueScope} role="group" aria-label={`${cue.id} alkalmazási köre`}>
+      <button type="button" aria-pressed={cue.poseIds === undefined} disabled={disabled || cue.poseIds === undefined} onClick={() => onEdit({ kind: "all" })}>Minden változat</button>
+      {ids.map(id => <button key={id} type="button" aria-pressed={cue.poseIds?.includes(id) ?? false}
+        disabled={disabled || (cue.poseIds?.length === 1 && cue.poseIds.includes(id))}
+        onClick={() => onEdit({ kind: "toggle", poseId: id })}>{poses[id]?.name || id}{id === node.poseId ? " · alap" : ""}</button>)}
+    </div>
+    <p className={styles.hint}>{cue.poseIds === undefined ? "Közös M. Konkrét póz kijelölésével szűkítheted." : "Csak a kijelölt pózokra vonatkozik. A Minden változat gombbal teheted közössé."}</p>
+  </div>;
 }
 
 /** Explicit pose-first creation, separate from the existing post-creation pose swapper. */
@@ -282,6 +353,9 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   const [catalogueLoading, setCatalogueLoading] = useState(false);
   const [catalogueError, setCatalogueError] = useState("");
   const [catalogueCounts, setCatalogueCounts] = useState({ activeCount: 0, withoutImages: 0 });
+  const [familyCatalogue, setFamilyCatalogue] = useState<V2FamilyCatalogue | null>(null);
+  const [familyLoading, setFamilyLoading] = useState(false);
+  const [familyError, setFamilyError] = useState("");
   const [full, setFull] = useState(true);
   const [report, setReport] = useState<V2ValidationReport | null>(null);
   const [validated, setValidated] = useState("");
@@ -301,7 +375,8 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   const inspectorRef = useRef<HTMLElement | null>(null);
   const timelineRef = useRef<HTMLElement | null>(null);
   const previewRef = useRef<HTMLElement | null>(null);
-  const allPoses = useMemo(() => ({ ...poses, ...(catalogue ?? {}) }), [poses, catalogue]);
+  const familyPhotos = useMemo(() => Object.fromEntries((familyCatalogue?.families ?? []).flatMap(family => family.members.flatMap(member => member.photo ? [[member.poseId, member.photo] as const] : []))), [familyCatalogue]);
+  const allPoses = useMemo(() => ({ ...poses, ...familyPhotos, ...(catalogue ?? {}) }), [poses, familyPhotos, catalogue]);
   const serialized = script ? JSON.stringify(script) : "";
   const dirty = Boolean(script && serialized !== base);
   const changeSummary = useMemo(() => script ? getV2EditorChangeSummary(base, script) : null, [base, script]);
@@ -377,6 +452,20 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
       setCatalogueCounts({ activeCount: 0, withoutImages: 0 });
       setCatalogueError(cause instanceof Error ? cause.message : "A teljes ászanatár nem tölthető be.");
     } finally { setCatalogueLoading(false); }
+  }
+
+  async function loadFamilyCatalogue() {
+    if (busy || familyLoading) return;
+    setFamilyLoading(true); setFamilyError(""); setFamilyCatalogue(null);
+    try {
+      const response = await fetch(`${API}/pose-families`, { cache: "no-store", credentials: "same-origin" });
+      const value = await response.json() as { ok?: boolean; catalogue?: V2FamilyCatalogue; error?: string };
+      if (!response.ok || !value.ok || value.catalogue?.format !== V2_FAMILY_EDITOR_FORMAT || !Array.isArray(value.catalogue.families))
+        throw new Error(value.error || "A mentett pózcsaládok nem elérhetők.");
+      setFamilyCatalogue(value.catalogue);
+    } catch (cause) {
+      setFamilyError(cause instanceof Error ? cause.message : "A mentett pózcsaládok nem tölthetők be.");
+    } finally { setFamilyLoading(false); }
   }
 
   const change = useCallback((modify: (next: V2Practice) => void) => {
@@ -467,6 +556,22 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
     change(next => { next.nodes = result.script.nodes; });
     setError("");
     setNotice("Ászanakép cserélve a helyi másolatban. Ellenőrizd a vezetőszöveget és az anatómiai átvezetést; mentés előtt szerkezeti ellenőrzés szükséges.");
+  }
+
+  function familyAction(kind: "add" | "remove", poseId: string) {
+    if (!script || node?.type !== "hold" || busy || (kind === "add" && familyLoading)) return;
+    if (kind === "add" && !window.confirm("A változat hozzáadása valódi gyakorlásbeli választási lehetőség. A közös T/M, eszköztippek, időzítés és kilépés minden változathoz megfelelő, vagy a tervezetben még szerkeszteni fogod. Az M időablaka váltáskor nem indul újra. Hozzáadod?")) return;
+    const result = editV2HoldAlternative(script, node.id, { kind, poseId, confirmed: kind === "add" }, familyCatalogue);
+    if (!result.ok) { setError(result.error); return; }
+    change(next => { next.nodes = result.script.nodes; });
+    setNotice("A tartás helyi változatai módosultak. Ellenőrizd a közös és pózhoz kötött vezetést, majd végezd el a szerkezeti ellenőrzést és a lejátszópróbát.");
+  }
+
+  function cueScopeAction(cueId: string, action: Parameters<typeof editV2HoldCueScope>[3]) {
+    if (!script || node?.type !== "hold" || busy) return;
+    const result = editV2HoldCueScope(script, node.id, cueId, action);
+    if (!result.ok) { setError(result.error); return; }
+    change(next => { next.nodes = result.script.nodes; });
   }
 
   function structureAction(action: V2StructureAction, newPoseIds?: string[], newSelfPaced?: V2NewSelfPacedSetup) {
@@ -685,7 +790,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
             <h3>{node?.name ?? (selected === "entry" ? "Megérkezés" : script.title)}</h3>
             <p>{activeText || (selected === "catalogue" ? script.catalogue.summaryShort : "Nincs szerkesztett vezetőszöveg.")}</p>
             {node && node.type !== "choice" && <><p className={styles.previewMeta}>{node.timing.mode === "fixed" ? SECOND(node.timing.durationSec) : `Saját ritmus · max. ${SECOND(node.timing.maxActiveSec)} + kilépés`}</p>
-              {node.guidance.cues.length > 0 && <div className={styles.cuePreview}><strong>M-instrukciók</strong>{node.guidance.cues.map(cue => <p key={cue.id}><span>{SECOND(cue.atLocalSec)}</span> {editorText(cue.text)}</p>)}</div>}</>}
+              {node.guidance.cues.length > 0 && <div className={styles.cuePreview}><strong>M-instrukciók · szerkesztői áttekintés</strong>{node.guidance.cues.map(cue => <p key={cue.id}><span>{SECOND(cue.atLocalSec)}</span>{cue.poseIds && <small> · {cue.poseIds.map(id => allPoses[id]?.name || id).join(", ")}</small>} {editorText(cue.text)}</p>)}</div>}</>}
           </div>
         </div>
         <details className={styles.previewHelp}><summary>Az előnézetről</summary>
@@ -776,6 +881,8 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
               catalogueLoaded={catalogue !== null} catalogueLoading={catalogueLoading} catalogueError={catalogueError}
               onLoadCatalogue={() => void loadFullCatalogue()} activeCount={catalogueCounts.activeCount}
               withoutImages={catalogueCounts.withoutImages} />
+            {node.type === "hold" && <HoldFamilyPicker key={node.id} node={node} poses={allPoses} catalogue={familyCatalogue}
+              loading={familyLoading} error={familyError} disabled={busy} onLoad={() => void loadFamilyCatalogue()} onEdit={familyAction} />}
             </details>
             <details className={styles.editorFold} data-editor-section="t" key={`t-${node.id}`} open>
               <summary>T · Alapvezetés</summary>
@@ -805,6 +912,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
                   {([ ["atLocalSec", "Indul (mp)"], ["latestStartLocalSec", "Legkésőbb (mp)"], ["minVisibleSec", "Minimum (mp)"], ["maxVisibleSec", "Maximum (mp)"] ] as const).map(([key, title]) => <Numeric key={key} title={title} value={cue[key]} min={key === "atLocalSec" || key === "latestStartLocalSec" ? 0 : 1} max={14400} change={value => changeNode(item => { if (item.type !== "choice") item.guidance.cues[index][key] = value; })} />)}
                 </div>
                 <TextFields label="M-szöveg" value={cue.text} change={(key, value) => changeNode(item => { if (item.type !== "choice") changePair(item.guidance.cues[index].text, key, value); })} />
+                {node.type === "hold" && <HoldCueScope node={node} cue={cue} poses={allPoses} disabled={busy} onEdit={action => cueScopeAction(cue.id, action)} />}
               </div>)}
               <button type="button" onClick={() => changeNode(item => { if (item.type !== "choice") item.guidance.cues.push(emptyCue(item.guidance.cues)); })}>+ M-instrukció hozzáadása</button>
             </fieldset>
