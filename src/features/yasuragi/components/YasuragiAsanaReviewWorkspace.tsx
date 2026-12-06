@@ -5,6 +5,7 @@ import { imageUrl, readImage, snapshot } from "../lib/asana-review-export";
 import { detectReviewImage, inspectAlpha, sha256 } from "../lib/asana-review-zip";
 import { normalizeAsanaSearch } from "../lib/asana-studio";
 import { ACTIONS, DIMENSIONS, ROLES, VERDICTS, blankReview, parseReviewDraft, reviewRows, reviewState, validateReview, type Review, type ReviewRow } from "../lib/asana-review-workspace";
+import YasuragiAsanaScaleEditor from "./YasuragiAsanaScaleEditor";
 import styles from "../styles/YasuragiAsanaReviewWorkspace.module.css";
 
 const dimensionLabels = {identity:"Karakterazonosság",style:"Sumi-e stílus",anatomy:"Anatómia",scale:"Lépték",technical:"Technika"};
@@ -18,6 +19,7 @@ export default function YasuragiAsanaReviewWorkspace() {
   const [source,setSource] = useState<Awaited<ReturnType<typeof snapshot>> | null>(null);
   const [reviews,setReviews] = useState<Record<string,Review>>({});
   const [query,setQuery] = useState(""); const [filter,setFilter] = useState("all"); const [category,setCategory] = useState("all");
+  const [scaleOpen,setScaleOpen] = useState(false);
   const [selectedKey,setSelectedKey] = useState(""); const [loaded,setLoaded] = useState<Loaded|null>(null);
   const [loading,setLoading] = useState(true); const [imageError,setImageError] = useState(""); const [error,setError] = useState(""); const [notice,setNotice] = useState("");
   const [reference,setReference] = useState<File|null>(null); const [referenceUrl,setReferenceUrl] = useState(""); const [dark,setDark] = useState(false);
@@ -37,7 +39,7 @@ export default function YasuragiAsanaReviewWorkspace() {
     return ()=>task.abort();
   },[]);
   useEffect(()=>{
-    setLoaded(null); setImageError(""); if(!selected?.assetRef)return;
+    setLoaded(null); setImageError(""); setScaleOpen(false); if(!selected?.assetRef)return;
     const row = selected; const task = new AbortController(); let objectUrl = "";
     void (async()=>{
       const url = imageUrl(row.assetRef!); if(!url)throw new Error("Nem támogatott képhivatkozás.");
@@ -79,6 +81,7 @@ export default function YasuragiAsanaReviewWorkspace() {
     <div className={styles.layout}><div><p>{shown.length} képslot</p><div className={styles.gallery}>{shown.map(row=><button type="button" className={styles.tile} key={row.key} aria-pressed={selectedKey===row.key} onClick={()=>{setSelectedKey(row.key);if(window.matchMedia("(max-width: 850px)").matches)detailRef.current?.scrollIntoView({block:"start"});}}><div className={`${styles.paper} ${dark?styles.dark:""}`}>{row.assetRef&&imageUrl(row.assetRef)?<><img src={imageUrl(row.assetRef)} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true;}}/><span className={styles.imageFallback}>Nem elérhető kép</span></>:<span>Nincs megjeleníthető kép</span>}</div><strong>{row.nameHu}</strong><small>{row.slot==="mannequin_front"?"Elölnézet":"Elsődleges"} · {row.contentStatus}</small><small>{row.assetRef?stateLabels[reviewState(reviews[row.key])]:`Hiányzó kép · ${stateLabels[reviewState(reviews[row.key])]}`}</small></button>)}</div></div>
     {selected&&current&&<aside ref={detailRef} className={styles.detail}><h3>{selected.nameHu}</h3><p>{selected.nameEn} · {selected.slug} · {selected.slot==="mannequin_front"?"Elölnézet":"Elsődleges"}</p><p>Adatlap: {selected.contentStatus} · Kép: {selected.imageStatus}</p><div className={styles.compare}><div><small>Aktuális kép</small><div className={`${styles.paper} ${dark?styles.dark:""}`}>{verified?<img src={verified.url} alt={selected.nameHu}/>:<span>{selected.assetRef?imageError||"Kép ellenőrzése…":"Nincs kép"}</span>}</div></div><div><small>Összehasonlító referencia</small><div className={`${styles.paper} ${dark?styles.dark:""}`}>{referenceUrl?<img src={referenceUrl} alt="Helyi koncepcióreferencia"/>:<span>Nincs referencia csatolva</span>}</div></div></div><label>Helyi referencia (nem mesterjóváhagyás)<input type="file" accept="image/png,image/webp,image/jpeg" onChange={e=>{const file=e.target.files?.[0];if(file&&file.size<=8*1024*1024&&["image/png","image/webp","image/jpeg"].includes(file.type))setReference(file);else{setReference(null);if(file)setError("A referencia PNG, WebP vagy JPEG, legfeljebb 8 MiB lehet.");}}}/></label>
     {verified&&<p className={styles.metrics}>{verified.format.toUpperCase()} · {verified.technical?`${verified.technical.width} × ${verified.technical.height} · ${verified.technical.alphaState} · képszéli érintkezés: ${verified.technical.edgeContact?"igen":"nem"}`:"Pixelmérés nem elérhető"}. Ez nem automatikus QA-döntés.</p>}
+    {verified&&<><button type="button" disabled={busy||stale||current.role!=="illustration"||!verified.technical?.bounds||!verified.technical.transparentPixels} onClick={()=>setScaleOpen(v=>!v)}>{scaleOpen?"Léptékszerkesztő bezárása":"Lépték- és pozíciószerkesztő"}</button>{(current.role!=="illustration"||!verified.technical?.bounds||!verified.technical.transparentPixels)&&<p>Korrekcióhoz sorold a képet Yasuragi-illusztrációként, és ellenőrizd a valódi átlátszóságot.</p>}{scaleOpen&&!busy&&!stale&&current.role==="illustration"&&verified.technical?.bounds&&verified.technical.transparentPixels>0&&<YasuragiAsanaScaleEditor key={`${selected.key}:${verified.hash}`} row={selected} source={source} url={verified.url} hash={verified.hash} technical={verified.technical} referenceUrl={referenceUrl} dark={dark}/>}</>}
     {stale&&<p role="alert">A kép bájtjai megváltoztak. Töröld a régi döntést, és ellenőrizd újra.</p>}
     <fieldset disabled={!editable}><legend>Review-javaslat</legend>{selected.assetRef&&<><label>Képszerep<select value={current.role} onChange={e=>update({...current,role:e.target.value as Review["role"]})}>{ROLES.map(v=><option key={v} value={v}>{roleLabels[v]}</option>)}</select></label>{DIMENSIONS.map(k=><label key={k}>{dimensionLabels[k]}<select value={current.qa[k]} onChange={e=>update({...current,qa:{...current.qa,[k]:e.target.value as Review["qa"][typeof k]}})}>{VERDICTS.map(v=><option key={v} value={v}>{verdictLabels[v]}</option>)}</select></label>)}</>}
     <label>Javasolt művelet<select value={current.action} onChange={e=>update({...current,action:e.target.value as Review["action"]})}>{ACTIONS.filter(v=>selected.assetRef?v!=="create_missing":["pending","create_missing","manual_review"].includes(v)).map(v=><option key={v} value={v}>{actionLabels[v]}</option>)}</select></label><label>Javítási megjegyzés<textarea rows={4} maxLength={4000} value={current.notes} onChange={e=>update({...current,notes:e.target.value})}/></label></fieldset>
