@@ -36,6 +36,7 @@ export type YogiKnowledgeStore = {
   writeCollection<T>(key: YogiCollectionKey, items: T[]): Promise<void>;
   listPoses(): Promise<Pose[]>;
   readPoseSnapshot(): Promise<{ poses: Pose[]; revision: string }>;
+  readRawPoseSnapshot(): Promise<{ poses: Pose[]; revision: string }>;
   listAnatomy(): Promise<Anatomy[]>;
   listKnowledgeCards(): Promise<KnowledgeCard[]>;
   savePoses(items: Pose[], expectedRevision: string): Promise<string>;
@@ -88,6 +89,7 @@ function createJsonStore(): YogiKnowledgeStore {
     readCollection,
     writeCollection,
     readPoseSnapshot,
+    readRawPoseSnapshot,
     listPoses: async () => (await readPoseSnapshot()).poses,
     listAnatomy: () => readCollection<Anatomy>("anatomy", []),
     listKnowledgeCards: () => readCollection<KnowledgeCard>("knowledge_cards", []),
