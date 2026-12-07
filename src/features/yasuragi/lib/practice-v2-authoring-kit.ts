@@ -42,7 +42,15 @@ export function buildV2AuthoringKit(poses: readonly Pose[], equipment: readonly 
     entry: { type: "direct", nextNodeId: "H1" }, endNodeId: "END",
     nodes: [{ id: "H1", type: "hold", name: "Kényelmes megérkezés", poseId: examplePoseId,
       timing: { mode: "fixed", durationSec: 90 },
-      guidance: { t: { full: "Helyezkedj el kényelmesen, és figyeld meg a támaszaidat.", mini: "Helyezkedj el kényelmesen." }, cues: [] },
+      guidance: {
+        t: { full: "Helyezkedj el kényelmesen, és figyeld meg a támaszaidat.", mini: "Helyezkedj el kényelmesen." },
+        tFollowups: [
+          { id: "t2", atLocalSec: 25, text: { full: "Maradj a kényelmes helyzetben, vagy igazíts rajta. Hagyd a légzést a saját ritmusában.", mini: "Maradj vagy igazíts a helyzeteden." } },
+          { id: "t3", atLocalSec: 65, text: { full: "Figyeld a támaszok érzetét. Ha fáradsz, változtass a helyzeteden.", mini: "Figyeld a támaszaidat." } },
+        ],
+        cues: [{ id: "m1", atLocalSec: 15, latestStartLocalSec: 16, minVisibleSec: 10, maxVisibleSec: 14,
+          attentionSound: true, text: { full: "Csökkentsd a mozdulatot, ha kellemetlenséget érzel.", mini: "Kellemetlenségnél könnyíts." } }],
+      },
       nextNodeId: "END" }],
   };
   return {
@@ -66,8 +74,14 @@ export function buildV2AuthoringKit(poses: readonly Pose[], equipment: readonly 
       sequence: ["id", "type=sequence", "name", "presentation=standard|transition", "poseIds[] ordered", "timing", "guidance", "nextNodeId", "substitutions[] (optional: atIndex, poseIds[])"],
       choice: ["id", "type=choice", "name", "durationSec", "question.full", "question.mini", "defaultOptionId", "options[]"],
       timing: ["fixed: durationSec", "self_paced: typicalActiveSec, maxActiveSec, exit.durationSec, exit.text.full, exit.text.mini"],
-      guidance: ["t.full + t.mini", "cues[] with id, atLocalSec, latestStartLocalSec, minVisibleSec, maxVisibleSec, text.full + text.mini, optional poseIds[]", "equipment[] catalogKey + tip"],
+      guidance: ["t.full + t.mini", "tFollowups[] (optional: id, atLocalSec, text.full + text.mini)", "cues[] with id, atLocalSec, latestStartLocalSec, minVisibleSec, maxVisibleSec, text.full + text.mini, optional poseIds[], optional attentionSound boolean", "equipment[] catalogKey + tip"],
       entry: ["direct: nextNodeId", "prestart_choice: question, defaultOptionId, options (untimed)"],
+    },
+    guidanceContract: {
+      revision: "AK07/3",
+      tFollowups: "A t a 0. másodperc alapvezetése. A tFollowups opcionális 0–240 elemű lista, elemenként egyedi id, atLocalSec egész másodperc (1-től az aktív idő vége előttig), és text.full + text.mini. A kezdőidők szigorúan növekednek. Minden új T az előzőt váltja fel, és a következő T-ig érvényes, az M-ek alatt is halad a helyi aktív óra. Az M lejártakor az aktuális T tér vissza (a legutóbbi már elért folytatás, vagy a kezdő T, ha még nincs ilyen). A régi, tFollowups nélküli JSON-ok változatlanul működnek.",
+      attentionSound: "Opcionális boolean a cues[] elemein; csak true jelzi a fontos M-et. Csak a ténylegesen megjelenő új M kap csengőt, a normál T-váltás és M-lejárat csendes. A szakaszhatár, választás és biztonságos átvezetés saját jelzése elsőbbséget élvez. Szünet, némítás, lejárt vagy kihagyott M nem hoz létre utólagos hangsort.",
+      editorial: "Írd meg az új T-folytatásokat a fontos M-ek közötti időre, ne térj vissza fölöslegesen az eredeti belépési instrukcióhoz. Időzítsd a következő T-t legkésőbb az előző M szokásos lejáratára, és ellenőrizd a korábbi megszakítás vagy kihagyás lehetőségét. Minden T közös a variációkra; eltérő alapvezetéshez külön útvonal kell. Hangot csak ténylegesen fontos figyelmi ponthoz adj. A kötelező átvezetés maradjon a timing.exit vagy külön transition egység része; ne építs biztonságot opcionális M-re vagy hangra. A full és mini önálló, a mini legyen rövid és végrehajtható.",
     },
     variationContract: {
       status: "editorial_reference_only",
@@ -98,6 +112,7 @@ export function buildV2AuthoringKit(poses: readonly Pose[], equipment: readonly 
       "Az authoringReadiness csak a jelenlegi szerveroldali feloldás eredménye. Null = nem vizsgált, false = nem elérhető a vizsgált célra. A live import és böngésző ellenőrzése külön szükséges. A validated jelzőt és a képállapotot ne módosítsd.",
       "A Kész nem léphet át a szerző által megírt, pozitív időtartamú kilépési átvezetésen.",
       "Az időzített M útmutatások ne induljanak az aktív szakasz időablakán túl.",
+      "A guidance.tFollowups mezőben előre írd meg a belépést követő T-vezetéseket. Csak a fontos M-eket jelöld attentionSound: true értékkel; a hang nem helyettesíti a teljes instrukciót és nem garantált.",
       "A blokkolt opció nem lehet alapértelmezett, és az elágazások nem hozhatnak létre ciklust.",
       "Sem a draft, sem a validated jelző nem egyenlő szakmai jóváhagyással vagy publikálással.",
       ...EQUIPMENT_AUTHORING_RULES,

@@ -142,13 +142,38 @@ export function inspectPracticeV2(source: unknown, options: V2ValidationOptions 
     return null;
   };
   const guidance = (v: unknown, path: string, visibleIds: readonly string[], activeSec: number | null) => {
-    if (!shape(v, path, ["t", "cues", "equipment"])) return;
+    if (!shape(v, path, ["t", "tFollowups", "cues", "equipment"])) return;
     textPair(v.t, `${path}.t`);
+    if (v.tFollowups !== undefined) {
+      if (!Array.isArray(v.tFollowups) || v.tFollowups.length > 240) {
+        fail(`${path}.tFollowups`, "T_FOLLOWUPS", "Legfeljebb 240 T-folytatás használható.");
+      } else {
+        const followupIds = new Set<string>();
+        let lastStart = 0;
+        v.tFollowups.forEach((item: unknown, i: number) => {
+          const p = `${path}.tFollowups[${i}]`;
+          if (!shape(item, p, ["id", "atLocalSec", "text"])) return;
+          id(item.id, `${p}.id`);
+          if (str(item.id)) {
+            if (followupIds.has(item.id)) fail(`${p}.id`, "DUPLICATE_T", "Ismétlődő T-folytatás-azonosító.");
+            followupIds.add(item.id);
+          }
+          integer(item.atLocalSec, `${p}.atLocalSec`, 1, 14_399);
+          if (int(item.atLocalSec)) {
+            if (item.atLocalSec <= lastStart) fail(`${p}.atLocalSec`, "T_ORDER", "A T-folytatások kezdete szigorúan növekvő legyen.");
+            lastStart = item.atLocalSec;
+            if (activeSec !== null && item.atLocalSec >= activeSec)
+              fail(`${p}.atLocalSec`, "T_OUT_OF_RANGE", "A T-folytatásnak az aktív szakasz vége előtt kell kezdődnie.");
+          }
+          textPair(item.text, `${p}.text`);
+        });
+      }
+    }
     if (!Array.isArray(v.cues) || v.cues.length > 240) { fail(`${path}.cues`, "CUES", "Legfeljebb 240 M-instrukció használható."); return; }
     const seen = new Set<string>();
     v.cues.forEach((c: unknown, i: number) => {
       const p = `${path}.cues[${i}]`;
-      if (!shape(c, p, ["id", "atLocalSec", "latestStartLocalSec", "minVisibleSec", "maxVisibleSec", "text", "poseIds"])) return;
+      if (!shape(c, p, ["id", "atLocalSec", "latestStartLocalSec", "minVisibleSec", "maxVisibleSec", "text", "poseIds", "attentionSound"])) return;
       id(c.id, `${p}.id`);
       if (str(c.id)) { if (seen.has(c.id)) fail(`${p}.id`, "DUPLICATE_CUE", "Ismétlődő M-azonosító."); seen.add(c.id); }
       integer(c.atLocalSec, `${p}.atLocalSec`, 0, 14_400);
@@ -156,6 +181,8 @@ export function inspectPracticeV2(source: unknown, options: V2ValidationOptions 
       integer(c.minVisibleSec, `${p}.minVisibleSec`, 1, 14_400);
       integer(c.maxVisibleSec, `${p}.maxVisibleSec`, 1, 14_400);
       textPair(c.text, `${p}.text`);
+      if (c.attentionSound !== undefined && typeof c.attentionSound !== "boolean")
+        fail(`${p}.attentionSound`, "ATTENTION_SOUND", "A hangjelölés csak true vagy false lehet.");
       if (c.poseIds !== undefined) {
         const applies = idArray(c.poseIds, `${p}.poseIds`, 1, 12);
         for (const poseId of applies) if (!visibleIds.includes(poseId)) fail(`${p}.poseIds`, "CUE_POSE", "Az M csak a kiválasztható pózokra vonatkozhat.");

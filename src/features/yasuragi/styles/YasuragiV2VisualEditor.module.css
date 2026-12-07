@@ -253,3 +253,7 @@
 .cueScope button{white-space:normal;overflow-wrap:anywhere;max-width:100%;min-height:36px;text-align:left}
 .cueScope button[aria-pressed="true"]{border-color:#a65e4b;background:var(--surface-2)}
 @media(max-width:420px){.familyEditor{margin:0 8px 8px;padding:9px}.familyMember{grid-template-columns:56px minmax(0,1fr)}.familyMember>img{width:56px;height:56px}.familyMember>button,.cueScope button{min-height:44px}}
+
+/* AK07/3: explicit M attention marker; preserve readable narrow inspector. */
+.fields .attentionToggle,.fieldset .attentionToggle{flex-direction:row;align-items:center;min-height:44px;gap:10px;overflow-wrap:anywhere;cursor:pointer}
+.fields .attentionToggle input,.fieldset .attentionToggle input{width:18px;height:18px;flex:none;margin:0;padding:0;accent-color:var(--brand-ink)}

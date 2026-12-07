@@ -41,7 +41,7 @@ export type V2Event =
   | { type: "pause"; reason: V2PauseReason }
   | { type: "resume"; reason: V2PauseReason }
   | { type: "confirm_exit" };
-export type V2MainText = { kind: "T" | "M" | "D" | "exit"; text: V2Text; cueId?: string };
+export type V2MainText = { kind: "T" | "M" | "D" | "exit"; text: V2Text; cueId?: string; followupId?: string };
 export type V2View = {
   phase: V2Phase;
   nodeId: string | null;
@@ -214,7 +214,17 @@ export function viewV2Session(script: V2Practice, s: V2Session): V2View {
   else if (node && node.type !== "choice" && s.phase === "exit" && node.timing.mode === "self_paced") text = { kind: "exit", text: node.timing.exit.text };
   else if (node && node.type !== "choice" && s.phase === "active" && !s.pendingHoldSwitch) {
     const cue = node.guidance.cues.find(c => c.id === s.visibleCue?.id);
-    text = cue ? { kind: "M", text: cue.text, cueId: cue.id } : { kind: "T", text: node.guidance.t };
+    // M is an overlay, not a reset of the persistent T timeline. If an M
+    // is skipped, late or pose-scoped, the shared T still follows active time.
+    if (cue) text = { kind: "M", text: cue.text, cueId: cue.id };
+    else {
+      let followup: NonNullable<typeof node.guidance.tFollowups>[number] | undefined;
+      for (const candidate of node.guidance.tFollowups ?? []) {
+        if (candidate.atLocalSec * 1000 > s.localMs) break;
+        followup = candidate;
+      }
+      text = followup ? { kind: "T", text: followup.text, followupId: followup.id } : { kind: "T", text: node.guidance.t };
+    }
   }
   const options = s.phase === "prestart" && script.entry.type === "prestart_choice" ? script.entry.options.filter(active)
     : s.phase === "decision" && node?.type === "choice" ? node.options.filter(active) : [];

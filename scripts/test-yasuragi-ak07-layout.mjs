@@ -45,7 +45,7 @@ test("AK07/1: keyboard-reachable readers reset only at instruction/view identity
   assert.match(effect, /if \(info\) return/);
   assert.match(effect, /sceneRef\.current\.scrollTop = 0/);
   assert.match(effect, /textStageRef\.current\.scrollTop = 0/);
-  assert.match(effect, /\[view\.nodeId, view\.phase, view\.text\?\.kind, view\.text\?\.cueId, mini, miniWindow, info\]/);
+  assert.match(effect, /\[view\.nodeId, view\.phase, view\.text\?\.kind, view\.text\?\.cueId, view\.text\?\.followupId, mini, miniWindow, info\]/);
   assert.doesNotMatch(effect, /elapsed|localMs|setSession|send\(/);
 });
 

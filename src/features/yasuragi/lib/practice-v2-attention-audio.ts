@@ -10,8 +10,8 @@ export function allowsAttentionAudio(state: V2Session): boolean {
     state.pauseReasons.every(reason => reason === "pose_switch");
 }
 
-/** Only committed semantic boundaries, never T/M expiry, ticks, or view changes.
- * Explicit important-M markers belong to the subsequent authoring contract. */
+/** Committed semantic boundaries and newly visible, explicitly marked M cues.
+ * No audio on T changes, M expiry, repeated renders or skipped cues. */
 export function attentionBoundaryCue(script: V2Practice, previous: V2Session | null, next: V2Session): CustomCueId | null {
   if (next.phase === "completed") return previous && previous.phase !== "completed" && previous.phase !== "aborted" ? "singing-bowl-hit" : null;
   if (!allowsAttentionAudio(next)) return null;
@@ -20,7 +20,15 @@ export function attentionBoundaryCue(script: V2Practice, previous: V2Session | n
     return old?.nodeId === next.pendingHoldSwitch.nodeId && old.fromPoseId === next.pendingHoldSwitch.fromPoseId && old.toPoseId === next.pendingHoldSwitch.toPoseId
       ? null : "singing-bowl-hit";
   }
-  if (previous?.nodeId === next.nodeId && previous.phase === next.phase) return null;
+  if (previous?.nodeId === next.nodeId && previous.phase === next.phase) {
+    // The reducer owns cue scheduling. Never signal merely because a clock
+    // crossed atLocalSec: the cue must actually have won visibility.
+    const visibleId = next.visibleCue?.id;
+    if (next.phase !== "active" || !visibleId || previous.shownCueIds.includes(visibleId)) return null;
+    const node = script.nodes.find(item => item.id === next.nodeId);
+    return node && node.type !== "choice" && node.guidance.cues.some(cue => cue.id === visibleId && cue.attentionSound === true)
+      ? "bells" : null;
+  }
   if (next.phase === "exit") return "singing-bowl-hit";
   if (next.phase === "decision") return "windchime";
   const node = script.nodes.find(item => item.id === next.nodeId);

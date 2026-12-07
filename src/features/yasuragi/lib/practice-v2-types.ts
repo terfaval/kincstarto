@@ -15,9 +15,16 @@ export type V2Cue = {
   text: V2Text;
   /** Omitted = all visible poses. When present, only poses of this unit. */
   poseIds?: string[];
+  /** Optional, silent by default. Signal only when this M actually becomes visible. */
+  attentionSound?: boolean;
 };
+/** A persistent, shared T update on the unit's active clock, not a transient M. */
+export type V2TFollowup = { id: string; atLocalSec: number; text: V2Text };
 export type V2Guidance = {
+  /** Initial T at local second zero. */
   t: V2Text;
+  /** Strictly ordered starts inside the active window. Each replaces the prior T. */
+  tFollowups?: V2TFollowup[];
   cues: V2Cue[];
   equipment?: V2EquipmentTip[];
 };

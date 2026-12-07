@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type ChangeEvent } from "react";
 import { AUTHORING_PROPS, EQUIPMENT_CATALOGUE } from "@/lib/yogiPropCatalog";
-import type { V2Practice, V2Node, V2Cue, V2Text, V2ChoiceOption, V2HoldNode } from "../lib/practice-v2-types";
+import type { V2Practice, V2Node, V2Cue, V2Text, V2ChoiceOption, V2HoldNode, V2TFollowup } from "../lib/practice-v2-types";
 import { getV2EditorRoute, cloneV2EditorScript, canSaveV2EditorScript } from "../lib/practice-v2-editor";
 import { getV2EditorNavigation } from "../lib/practice-v2-editor-navigation";
 import { getV2EditorChangeSummary } from "../lib/practice-v2-editor-changes";
@@ -790,7 +790,12 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
             <h3>{node?.name ?? (selected === "entry" ? "Megérkezés" : script.title)}</h3>
             <p>{activeText || (selected === "catalogue" ? script.catalogue.summaryShort : "Nincs szerkesztett vezetőszöveg.")}</p>
             {node && node.type !== "choice" && <><p className={styles.previewMeta}>{node.timing.mode === "fixed" ? SECOND(node.timing.durationSec) : `Saját ritmus · max. ${SECOND(node.timing.maxActiveSec)} + kilépés`}</p>
-              {node.guidance.cues.length > 0 && <div className={styles.cuePreview}><strong>M-instrukciók · szerkesztői áttekintés</strong>{node.guidance.cues.map(cue => <p key={cue.id}><span>{SECOND(cue.atLocalSec)}</span>{cue.poseIds && <small> · {cue.poseIds.map(id => allPoses[id]?.name || id).join(", ")}</small>} {editorText(cue.text)}</p>)}</div>}</>}
+              {((node.guidance.tFollowups ?? []).length > 0 || node.guidance.cues.length > 0) && <div className={styles.cuePreview}>
+                <strong>T/M · szerkesztői időrend</strong>
+                {[...(node.guidance.tFollowups ?? []).map(item => ({ ...item, kind: "T" as const, attentionSound: false, poseIds: undefined })), ...node.guidance.cues.map(item => ({ ...item, kind: "M" as const }))]
+                  .sort((a, b) => a.atLocalSec - b.atLocalSec || a.kind.localeCompare(b.kind))
+                  .map(item => <p key={`${item.kind}-${item.id}`}><span>{item.kind} · {SECOND(item.atLocalSec)}</span>{item.attentionSound === true && <small> · hangjelzés</small>}{item.poseIds && <small> · {item.poseIds.map(id => allPoses[id]?.name || id).join(", ")}</small>} {editorText(item.text)}</p>)}
+              </div>}</>}
           </div>
         </div>
         <details className={styles.previewHelp}><summary>Az előnézetről</summary>
@@ -885,8 +890,25 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
               loading={familyLoading} error={familyError} disabled={busy} onLoad={() => void loadFamilyCatalogue()} onEdit={familyAction} />}
             </details>
             <details className={styles.editorFold} data-editor-section="t" key={`t-${node.id}`} open>
-              <summary>T · Alapvezetés</summary>
+              <summary>T · Alapvezetés és folytatások ({1 + (node.guidance.tFollowups?.length ?? 0)})</summary>
             <TextFields label="T · Alapvezetés" value={node.guidance.t} change={(key, value) => changeNode(item => { if (item.type !== "choice") changePair(item.guidance.t, key, value); })} />
+            <div className={styles.foldBody}><p className={styles.hint}>A kezdő T a 0. másodperctől érvényes. A T-folytatások helyi aktív idő szerint váltják az előző T-t. Egy M ideiglenesen eltakarhatja őket, de lejártakor az aktuális T jelenik meg. A szakasz minden változatára közösek.</p>
+            {(node.guidance.tFollowups ?? []).map((followup, index) => <div className={styles.cueEditor} key={followup.id}>
+              <div className={styles.cueHeader}><strong>{followup.id}</strong><button type="button" onClick={() => changeNode(item => { if (item.type !== "choice") item.guidance.tFollowups?.splice(index, 1); })}>Eltávolítás</button></div>
+              <Numeric title="T kezdete (mp)" value={followup.atLocalSec} min={1} max={(node.timing.mode === "fixed" ? node.timing.durationSec : node.timing.maxActiveSec) - 1} change={value => changeNode(item => { if (item.type !== "choice" && item.guidance.tFollowups) item.guidance.tFollowups[index].atLocalSec = value; })} />
+              <TextFields label="T-folytatás" value={followup.text} change={(key, value) => changeNode(item => { if (item.type !== "choice" && item.guidance.tFollowups) changePair(item.guidance.tFollowups[index].text, key, value); })} />
+            </div>)}
+            <button type="button" disabled={(node.guidance.tFollowups?.length ?? 0) >= 240 || Math.max(0, ...(node.guidance.tFollowups ?? []).map(item => item.atLocalSec)) + 1 >= (node.timing.mode === "fixed" ? node.timing.durationSec : node.timing.maxActiveSec)} onClick={() => changeNode(item => {
+              if (item.type === "choice") return;
+              const list = item.guidance.tFollowups ?? [];
+              const duration = item.timing.mode === "fixed" ? item.timing.durationSec : item.timing.maxActiveSec;
+              const latest = Math.max(0, ...list.map(part => part.atLocalSec));
+              if (list.length >= 240 || latest + 1 >= duration) return;
+              let index = list.length + 2;
+              while (list.some(part => part.id === `t_${index}`)) index++;
+              const next: V2TFollowup = { id: `t_${index}`, atLocalSec: Math.min(latest + 15, duration - 1), text: { full: "Szerkesztendő: a következő vezetőszöveg.", mini: "Szerkesztendő T-folytatás." } };
+              item.guidance.tFollowups = [...list, next];
+            })}>+ T-folytatás hozzáadása</button></div>
             </details>
             <details className={styles.editorFold} data-editor-section="m" key={`m-${node.id}`}>
               <summary>M · Időzített útmutatások ({node.guidance.cues.length})</summary>
@@ -912,6 +934,15 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
                   {([ ["atLocalSec", "Indul (mp)"], ["latestStartLocalSec", "Legkésőbb (mp)"], ["minVisibleSec", "Minimum (mp)"], ["maxVisibleSec", "Maximum (mp)"] ] as const).map(([key, title]) => <Numeric key={key} title={title} value={cue[key]} min={key === "atLocalSec" || key === "latestStartLocalSec" ? 0 : 1} max={14400} change={value => changeNode(item => { if (item.type !== "choice") item.guidance.cues[index][key] = value; })} />)}
                 </div>
                 <TextFields label="M-szöveg" value={cue.text} change={(key, value) => changeNode(item => { if (item.type !== "choice") changePair(item.guidance.cues[index].text, key, value); })} />
+                <label className={styles.attentionToggle}><input type="checkbox" checked={cue.attentionSound === true} onChange={event => {
+                  const marked = event.target.checked;
+                  changeNode(item => {
+                    if (item.type !== "choice") {
+                      if (marked) item.guidance.cues[index].attentionSound = true;
+                      else delete item.guidance.cues[index].attentionSound;
+                    }
+                  });
+                }} /> Fontos M · hangjelzés megjelenéskor</label>
                 {node.type === "hold" && <HoldCueScope node={node} cue={cue} poses={allPoses} disabled={busy} onEdit={action => cueScopeAction(cue.id, action)} />}
               </div>)}
               <button type="button" onClick={() => changeNode(item => { if (item.type !== "choice") item.guidance.cues.push(emptyCue(item.guidance.cues)); })}>+ M-instrukció hozzáadása</button>

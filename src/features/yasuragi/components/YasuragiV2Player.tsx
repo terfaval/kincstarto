@@ -230,7 +230,7 @@ export default function YasuragiV2Player({ script, poses, switchGuides, mode }: 
     if (info) return;
     if (sceneRef.current) sceneRef.current.scrollTop = 0;
     if (textStageRef.current) textStageRef.current.scrollTop = 0;
-  }, [view.nodeId, view.phase, view.text?.kind, view.text?.cueId, mini, miniWindow, info]);
+  }, [view.nodeId, view.phase, view.text?.kind, view.text?.cueId, view.text?.followupId, mini, miniWindow, info]);
 
   // Completion is a separate, calm screen. Focus its heading, not an old/removed decision button.
   useEffect(() => {
@@ -505,7 +505,7 @@ export default function YasuragiV2Player({ script, poses, switchGuides, mode }: 
             <span className={styles.eyebrow}>{guidanceLabel}</span>
             <h2>{view.name ?? script.title}</h2>
             <p id={view.phase === "decision" ? "yasuragi-decision-question" : undefined} className={`${styles.primaryText} ${view.text?.kind === "M" ? styles.activeCue : ""}`}
-              key={`${view.nodeId}-${view.phase}-${view.text?.kind}-${view.text?.cueId ?? ""}`} aria-live="polite" aria-atomic="true">{view.text ? (mini ? view.text.text.mini : view.text.text.full) : ""}</p>
+              key={`${view.nodeId}-${view.phase}-${view.text?.kind}-${view.text?.cueId ?? view.text?.followupId ?? ""}`} aria-live="polite" aria-atomic="true">{view.text ? (mini ? view.text.text.mini : view.text.text.full) : ""}</p>
             {view.phase === "decision" && defaultChoice && <p className={styles.decisionDefault}>Ha nem választasz, innen folytatódik: <strong>{mini ? defaultChoice.miniLabel : defaultChoice.label}</strong>.</p>}
           </>}
         </section>
