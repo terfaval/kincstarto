@@ -142,3 +142,13 @@ export function encodeLivingContrastReport(report:LivingContrastReport):StoredLi
   decodeLivingContrastReport(encoded);
   return encoded;
 }
+
+export const ILLUSTRATION_STYLE = "shiori-cover-living-v3";
+export const isLivingStyle = (version: unknown) => version === LIVING_STYLE || version === ILLUSTRATION_STYLE;
+export type IllustrationDesign = { scalePct:number; verticalAlign:"upper"|"center"|"lower"; ink:LivingTypography["ink"] };
+export const defaultIllustrationDesign:IllustrationDesign = {scalePct:72,verticalAlign:"center",ink:"auto"};
+export function validIllustrationDesign(value:unknown):value is IllustrationDesign {
+  if(!value || typeof value!=="object" || Array.isArray(value)) return false;
+  const v=value as Record<string,unknown>;
+  return Object.keys(v).length===3 && typeof v.scalePct==="number" && Number.isSafeInteger(v.scalePct) && v.scalePct>=45 && v.scalePct<=85 && ["upper","center","lower"].some(x=>x===v.verticalAlign) && ["auto",...textColors].some(x=>x===v.ink);
+}

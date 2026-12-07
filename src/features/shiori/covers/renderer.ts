@@ -27,7 +27,7 @@ export const RENDERER_VERSION = `shiori-render-v1-${sha256(latinBytes).slice(0, 
 
 // Use the official Hanko artwork, clipped by its own viewBox, not a generated glyph.
 const hankoSource = readFileSync(join(process.cwd(), "public/symbols/hanko-shiori.svg"), "utf8");
-const hanko = hankoSource.slice(hankoSource.indexOf("<svg")).replace(/#ED3E1A/gi, "#B44232");
+export const hanko = hankoSource.slice(hankoSource.indexOf("<svg")).replace(/#ED3E1A/gi, "#B44232");
 export const LIVING_RENDERER_VERSION = RENDERER_VERSION.replace("shiori-render-v1", "shiori-render-living-v2-4") + "-" + sha256(hanko).slice(0,12);
 
 function glyphFont(char: string) {
@@ -100,7 +100,7 @@ export async function inspectImportedPreview(bytes: Uint8Array) {
   await image.raw().toBuffer(); return meta;
 }
 // Living Cloth uses a title-led hierarchy with independently wrapped secondary lines.
-function livingText(display: CoverDisplay, z:ReturnType<typeof zone>) {
+export function livingText(display: CoverDisplay, z:ReturnType<typeof zone>) {
   const title=display.title?.trim(); if(!title) throw new Error("Missing cover title");
   const translator = display.translator ? `Fordította: ${display.translator}` : null;
   // Author/edition credit above the title, explicit translation credit below.

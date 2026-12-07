@@ -141,3 +141,5 @@
 .bibliography > div { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.5fr); gap:12px; }
 .bibliography dt { color:#75634d; }
 .bibliography dd { margin:0; color:#36342f; overflow-wrap:anywhere; }
+
+.detailFront {display:block;max-width:min(100%,180px);max-height:230px;object-fit:contain;margin:12px auto;border-radius:3px;box-shadow:1px 3px 8px #0003;}

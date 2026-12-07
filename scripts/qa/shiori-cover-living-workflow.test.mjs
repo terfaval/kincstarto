@@ -93,3 +93,24 @@ test('06: automatic single-book manifest uses authenticated ledger and cannot pu
  await applyTransition(out.store,live,reg.etag,'approve',ids);reg=await readRegistry(out.store);assert.deepEqual(activeView(reg.registry,live),{});
  await applyTransition(out.store,live,reg.etag,'activate',ids,{[choice.bookId]:null});reg=await readRegistry(out.store);assert.equal(activeView(reg.registry,live)[choice.bookId].revisionId,ids[0]);
 });
+
+test('08: v3 direct intake, source reuse, immutable revisions and explicit cross-style rollback',async()=>{
+ const {ILLUSTRATION_STYLE,defaultIllustrationDesign}=await import('../../src/features/shiori/covers/styles.ts');
+ const {singleIllustrationManifest}=await import('../../src/features/shiori/covers/direct-transport.ts');
+ const out=await setup(),choice=choose(library.books[0],0),store=out.store;
+ const legacy=await upload(store,await pack(manifest(out),[png('s001.png',master)]));
+ const legacyId=legacy.prepared[0].revision.revisionId;
+ async function activate(pre){const imported=await importPreflight(store,live,pre.id,pre.registryEtag);const ids=imported.receipt.revisionIds;let reg=await readRegistry(store);await applyTransition(store,live,reg.etag,'approve',ids);reg=await readRegistry(store);await applyTransition(store,live,reg.etag,'activate',ids,{[choice.bookId]:reg.registry.activeRevisionByBook[choice.bookId]??null});return ids[0];}
+ assert.equal(await activate(legacy),legacyId);
+ const art=await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="768" height="512"><circle cx="384" cy="256" r="190" fill="#8c9e88"/></svg>')).png().toBuffer();
+ const first=await createStartup(store,live,[choice],ILLUSTRATION_STYLE,true);assert.equal(first.startup.format,'shiori.cover-startup.v3');assert.equal(first.startup.books[0].existingArtwork,null);assert.equal(first.startup.books[0].expectedActiveRevision,legacyId);validateStartup(first.startup);
+ const doc=singleIllustrationManifest(first.startup,first.startupSha,choice,defaultIllustrationDesign);validateResult(doc);
+ for(const invalid of [{...defaultIllustrationDesign,scalePct:55.5},{...defaultIllustrationDesign,scalePct:86},{...defaultIllustrationDesign,approval:true}]){const bad=structuredClone(doc);bad.covers[0].illustrationDesign=invalid;assert.throws(()=>validateResult(bad),/schema/);}
+ const p=await upload(store,await pack(doc,[png('s001.png',art)]));assert.equal(p.prepared[0].revision.assets.master,sha256(art));assert.deepEqual(p.prepared[0].revision.illustrationDesign,defaultIllustrationDesign);
+ let reg=await readRegistry(store);assert.equal(activeView(reg.registry,live)[choice.bookId].revisionId,legacyId);assert.equal(await resolvePublicCover(store,live,reg.registry,choice.bookId,p.prepared[0].revision.revisionId,'cover'),null);
+ const newId=await activate(p);reg=await readRegistry(store);assert.equal(activeView(reg.registry,live)[choice.bookId].styleVersion,ILLUSTRATION_STYLE);
+ const front=await resolvePublicCover(store,live,reg.registry,choice.bookId,newId,'cover');assert.equal((await sharp(front.bytes).metadata()).height,1280);
+ const choice2={...choice,preferredPalette:'jade'};const next=await createStartup(store,live,[choice2],ILLUSTRATION_STYLE,true);assert.equal(next.startup.books[0].existingArtwork.sha256,sha256(art));
+ const doc2=singleIllustrationManifest(next.startup,next.startupSha,choice2,{scalePct:55,verticalAlign:'lower',ink:'auto'});const p2=await upload(store,await pack(doc2,[png('s001.png',art)]));assert.equal(p2.prepared[0].revision.artworkSha,p.prepared[0].revision.artworkSha);assert.notEqual(p2.prepared[0].revision.assets.composed,p.prepared[0].revision.assets.composed);
+ const second=await activate(p2);reg=await readRegistry(store);await applyTransition(store,live,reg.etag,'rollback',[legacyId],{[choice.bookId]:second});reg=await readRegistry(store);assert.equal(activeView(reg.registry,live)[choice.bookId].revisionId,legacyId);
+});

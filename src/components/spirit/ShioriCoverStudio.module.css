@@ -93,3 +93,11 @@
 .contrastInfo { display:grid; gap:4px; border:1px solid #b6ad98; border-radius:6px; padding:8px; font-size:.78rem; }
 .hashLine { overflow-wrap:anywhere; font-size:.75rem; }
 @media(max-width:600px) { .workbench,.reviewGrid {grid-template-columns:1fr;} .contactSheet {padding:8px;} }
+
+/* Illustration sources need not have the front-cover aspect ratio. */
+.stageCover {aspect-ratio:auto;max-height:30dvh;object-fit:contain;}
+.heroPreview img {aspect-ratio:auto;max-height:48dvh;object-fit:contain;}
+.mini img {height:auto;max-height:120px;}
+
+.alphaStage {background:conic-gradient(#d5d0c7 25%,#f6f2e9 0 50%,#d5d0c7 0 75%,#f6f2e9 0) 0 0/14px 14px;}
+.stagePlaceholder {aspect-ratio:4/5;}

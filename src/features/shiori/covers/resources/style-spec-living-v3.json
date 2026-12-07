@@ -1,0 +1,54 @@
+{
+  "styleVersion": "shiori-cover-living-v3",
+  "front": {
+    "width": 1024,
+    "height": 1280
+  },
+  "palettes": {
+    "jade": {
+      "cloth": "#3F8171",
+      "text": "#FFF9ED"
+    },
+    "indigo": {
+      "cloth": "#465B83",
+      "text": "#F4EFE4"
+    },
+    "night_blue": {
+      "cloth": "#303E58",
+      "text": "#F4EFE4"
+    },
+    "sage": {
+      "cloth": "#8C9E88",
+      "text": "#293330"
+    },
+    "terracotta": {
+      "cloth": "#B87659",
+      "text": "#293330"
+    },
+    "cinnabar": {
+      "cloth": "#AD5244",
+      "text": "#FFF9ED"
+    },
+    "plum": {
+      "cloth": "#79617D",
+      "text": "#F4EFE4"
+    },
+    "natural_linen": {
+      "cloth": "#E4DBCA",
+      "text": "#293330"
+    }
+  },
+  "illustration": {
+    "scalePct": {
+      "min": 45,
+      "max": 85,
+      "default": 72
+    },
+    "layouts": [
+      "B",
+      "D"
+    ],
+    "minSide": 512,
+    "maxSide": 2048
+  }
+}

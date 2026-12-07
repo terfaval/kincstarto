@@ -1,0 +1,1 @@
+Living Cloth v3 — illustration only. B: PNG with genuine transparent outer edge, no text. D: rectangular painting, RGB/RGBA PNG. 512–2048 px each side, aspect ratio 1:2–2:1, <=20 MB. No cover canvas, title, Hanko, mockup or typography. Shiori composes the book. One-book direct intake only.

@@ -3,6 +3,7 @@
 import { BIBLIOGRAPHY_FIELDS, bibliographyLine } from "@/lib/shioriBibliography";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ArrowLeft, X } from "lucide-react";
+import type { ActiveCoverView } from "@/features/shiori/covers/styles";
 import type { SpiritBook, SpiritPill, SpiritStatus } from "@/lib/spiritSchema";
 import ShioriPrivateBookPanel from "./ShioriPrivateBookPanel";
 import { explicitShioriRelated } from "@/lib/shioriDetail";
@@ -12,6 +13,7 @@ import styles from "./ShioriBookDetail.module.css";
 type Entry = { id: string; left: number; right: number; single: number };
 type Props = {
   initialBook: SpiritBook;
+  activeCovers?:Record<string,ActiveCoverView>;
   books: SpiritBook[];
   themePills: SpiritPill[];
   tagLabels: Record<string, string>;
@@ -37,7 +39,7 @@ function variantFor(id: string): number {
 }
 function emptyEntry(id: string): Entry { return { id, left: 0, right: 0, single: 0 }; }
 
-export default function ShioriBookDetail({ initialBook, books, themePills, tagLabels, onClose, embedded = false, canManagePrivate = false, onBookSaved, onEditCover }: Props) {
+export default function ShioriBookDetail({ initialBook, activeCovers, books, themePills, tagLabels, onClose, embedded = false, canManagePrivate = false, onBookSaved, onEditCover }: Props) {
   const [history, setHistory] = useState<Entry[]>(() => [emptyEntry(initialBook.id)]);
   const active = history[history.length - 1];
   const byId = useMemo(() => new Map(books.map((book) => [book.id, book])), [books]);
@@ -122,6 +124,7 @@ export default function ShioriBookDetail({ initialBook, books, themePills, tagLa
       <p className={styles.kicker}>Shiori · Könyvtár</p>
       <h2 id={titleId} className={styles.bookTitle}>{book.title}</h2>
       <p className={styles.author}>{book.author}</p>
+      {activeCovers?.[book.id]&&<img className={styles.detailFront} src={activeCovers[book.id].url} alt={`${book.title} borítója`}/>}
       {bibliographyLine(book) && <p className={styles.bibliographyLine}>{bibliographyLine(book)}</p>}
       <section className={styles.section}><h3>Rövid ismertető</h3><p>{book.summary_short}</p></section>
       <section className={styles.section}><h3>Kinek ajánlott?</h3><p>{book.recommendation}</p></section>

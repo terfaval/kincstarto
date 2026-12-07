@@ -52,6 +52,7 @@ export default function SpiritLibraryApp({ library, admin = false, privateEnable
   };
   const [roomPreview,setRoomPreview]=useState<RoomCoverPreview|null>(null);
   const preview=admin?roomPreview:null;
+  const [showPreviewFront,setShowPreviewFront]=useState(false);
   const [coverBookId,setCoverBookId]=useState<string|null>(null);
   function editCover(bookId:string){if(admin){setOpenedBookId(null);setCoverBookId(bookId);}}
   const [openedBookId, setOpenedBookId] = useState<string | null>(null);
@@ -68,7 +69,7 @@ export default function SpiritLibraryApp({ library, admin = false, privateEnable
 
       {admin && (
         <div className={styles.fabToolbar} role="group" aria-label="Könyvtár admin eszközök">
-          <SpiritJsonTransfer key={coverBookId??"library"} triggerClassName={styles.addFab} initialCoverBookId={coverBookId??undefined} onCloseRequest={()=>{setCoverBookId(null);setRoomPreview(null);}} roomPreviewActive={!!preview} onPreviewRoom={setRoomPreview} />
+          <SpiritJsonTransfer key={coverBookId??"library"} triggerClassName={styles.addFab} initialCoverBookId={coverBookId??undefined} onCloseRequest={()=>{setCoverBookId(null);setRoomPreview(null);}} roomPreviewActive={!!preview} onPreviewRoom={p=>{setShowPreviewFront(false);setRoomPreview(p);}} />
         </div>
       )}
 
@@ -88,12 +89,14 @@ export default function SpiritLibraryApp({ library, admin = false, privateEnable
         onEditCover={admin ? editCover : undefined}
       />
 
-      {preview && <div className={styles.coverPreviewBanner} role="status"><span>Polcpróba · nem aktivált borító</span><button type="button" onClick={()=>setRoomPreview(null)}>Vissza a Borítóműhelybe</button></div>}
+      {preview && <div className={styles.coverPreviewBanner} role="status"><span>Polcpróba · nem aktivált borító</span><button className={styles.mobileFrontToggle} type="button" onClick={()=>setShowPreviewFront(v=>!v)}>{showPreviewFront?"Gerinc":"Borító"}</button><button type="button" onClick={()=>{setShowPreviewFront(false);setRoomPreview(null);}}>Vissza a Borítóműhelybe</button></div>}
+      {preview&&showPreviewFront&&<div className={styles.mobileFrontPreview}><img src={preview.cover.url} alt="Nem aktivált borító előnézete"/></div>}
 
       {openedBook && !preview && (
         <ShioriBookDetail
           key={openedBook.id}
           initialBook={openedBook}
+          activeCovers={activeCovers}
           books={viewLibrary.books}
           themePills={viewLibrary.thematic_pills}
           tagLabels={viewLibrary.tag_labels ?? {}}

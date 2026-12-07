@@ -327,3 +327,7 @@ Single-book PNG-only workshop (server-issued ledger + client-derived direct mani
 ### SHIORI-COVER-07 — local candidate
 
 Prepared against the source snapshot after local COVER-06 commit `059ce49`. Artwork-preserving Living Cloth rendering, separate title/credit contrast guidance, manual/auto ink, optional wash, compact artwork-first workshop and a smaller default painting brief. Backward-compatible direct manifest option and revision identity; no catalogue, storage, publication or skill changes. See `docs/SHIORI_COVER_STUDIO_V2.md`. Full installed test/build and desktop/mobile browser acceptance remain operator-side. Re-render the original pilot PNG; old preflights/revisions stay immutable.
+
+### SHIORI-COVER-08 — illustration-first local candidate
+
+Operator confirmed COVER-07 R2 commit `135a91c`. New v3 single-illustration source and Shiori-composed cloth/typography/Hanko; integer scale, alignment, palette and ink are independent revision inputs. Wider 4:5 pilot front and restored mobile page edges; existing authenticated transport, explicit gates and v1/v2 paths preserved. No new dependencies, skill changes, production writes or migration. See `docs/SHIORI_COVER_STUDIO_V3.md`. Installed integration/build and real desktop/mobile acceptance remain pending; do not activate the synthetic QA illustration.

@@ -6,7 +6,7 @@ import { readLiveCoverCatalog } from "@/features/shiori/covers/server";
 import { activeView, applyTransition, createStartup, importPreflight, initRegistry, readPreflight, readRegistry, readLedger, startupZip, RegistryNotInitialized } from "@/features/shiori/covers/workflow";
 import { cancelUpload, completeUpload, createUpload, putChunk, readSession, sessionExpired, UploadSessionMissing, MAX_CHUNK } from "@/features/shiori/covers/upload";
 import { parseStrictJson } from "@/features/shiori/covers/package";
-import { LIVING_STYLE, livingEditionCredit } from "@/features/shiori/covers/styles";
+import { LIVING_STYLE, ILLUSTRATION_STYLE, livingEditionCredit } from "@/features/shiori/covers/styles";
 import { PREFIX, SHA, sha256 } from "@/features/shiori/covers/core";
 
 export const runtime = "nodejs";
@@ -40,7 +40,7 @@ export async function GET(request: Request) {
     }
     if (kind === "preflight") {
       const id = url.searchParams.get("id") ?? ""; const preflight = await readPreflight(store, id);
-      return json({ id: preflight.id, exportId: preflight.exportId, resultSha: preflight.resultSha, registryEtag: preflight.registryEtag, proposals: preflight.prepared.map(p => ({ slotId: p.slotId, bookId: p.bookId, revisionId: p.revision.revisionId, layout: p.revision.layout, palette: p.revision.palette, styleVersion:p.revision.styleVersion, visualFamily:p.revision.visualFamily, concept: p.revision.concept, typography:p.revision.typography, contrastReport:p.contrastReport, previewUrl: `/api/admin/spirit/covers?view=image&id=${id}&slot=${p.slotId}&role=preview`, externalUrl: p.revision.assets.importedPreview ? `/api/admin/spirit/covers?view=image&id=${id}&slot=${p.slotId}&role=importedPreview` : null, thumbnailUrl: `/api/admin/spirit/covers?view=image&id=${id}&slot=${p.slotId}&role=thumbnail`, masterUrl: `/api/admin/spirit/covers?view=image&id=${id}&slot=${p.slotId}&role=master` })), skipped: preflight.skipped });
+      return json({ id: preflight.id, exportId: preflight.exportId, resultSha: preflight.resultSha, registryEtag: preflight.registryEtag, proposals: preflight.prepared.map(p => ({ slotId: p.slotId, bookId: p.bookId, revisionId: p.revision.revisionId, layout: p.revision.layout, palette: p.revision.palette, styleVersion:p.revision.styleVersion, visualFamily:p.revision.visualFamily, concept: p.revision.concept, typography:p.revision.typography, illustrationDesign:p.revision.illustrationDesign, contrastReport:p.contrastReport, previewUrl: `/api/admin/spirit/covers?view=image&id=${id}&slot=${p.slotId}&role=preview`, externalUrl: p.revision.assets.importedPreview ? `/api/admin/spirit/covers?view=image&id=${id}&slot=${p.slotId}&role=importedPreview` : null, thumbnailUrl: `/api/admin/spirit/covers?view=image&id=${id}&slot=${p.slotId}&role=thumbnail`, masterUrl: `/api/admin/spirit/covers?view=image&id=${id}&slot=${p.slotId}&role=master` })), skipped: preflight.skipped });
     }
     if (kind === "image") {
       const id = url.searchParams.get("id") ?? "", slot = url.searchParams.get("slot") ?? "", role = url.searchParams.get("role") ?? "";
@@ -65,7 +65,7 @@ export async function GET(request: Request) {
     }
     if (kind !== "list") return json({ error: "Ismeretlen nézet." }, 400);
     const live = await readLiveCoverCatalog(), { registry, etag } = await readRegistry(store), active = activeView(registry, live);
-    return json({ enabled: true, etag, books: live.library.books.map(book => ({ id: book.id, title: book.title, author: book.author, coverAuthor: livingEditionCredit(book), summary: book.summary_short, tradition: book.tradition, state: active[book.id] ? "active" : registry.activeRevisionByBook[book.id] ? "stale" : Object.values(registry.revisions).some(r => r.bookId === book.id && r.status === "approved") ? "approved" : Object.values(registry.revisions).some(r => r.bookId === book.id && r.status === "staged") ? "staged" : "fallback", activeRevision: registry.activeRevisionByBook[book.id] ?? null, active: active[book.id] ?? null })), revisions: Object.values(registry.revisions).map(r => ({ revisionId: r.revisionId, bookId: r.bookId, status: r.status, layout: r.layout, palette: r.palette, styleVersion:r.styleVersion, visualFamily:r.visualFamily, concept: r.concept, sourceExportId: r.sourceExportId, parentRevision: r.parentRevision, createdAt: r.createdAt })) });
+    return json({ enabled: true, etag, books: live.library.books.map(book => ({ id: book.id, title: book.title, author: book.author, coverAuthor: livingEditionCredit(book), summary: book.summary_short, tradition: book.tradition, state: active[book.id] ? "active" : registry.activeRevisionByBook[book.id] ? "stale" : Object.values(registry.revisions).some(r => r.bookId === book.id && r.status === "approved") ? "approved" : Object.values(registry.revisions).some(r => r.bookId === book.id && r.status === "staged") ? "staged" : "fallback", activeRevision: registry.activeRevisionByBook[book.id] ?? null, active: active[book.id] ?? null })), revisions: Object.values(registry.revisions).map(r => ({ revisionId: r.revisionId, bookId: r.bookId, status: r.status, layout: r.layout, palette: r.palette, styleVersion:r.styleVersion, visualFamily:r.visualFamily, concept: r.concept, illustrationDesign:r.illustrationDesign, sourceExportId: r.sourceExportId, parentRevision: r.parentRevision, createdAt: r.createdAt })) });
   } catch (error) { if (error instanceof RegistryNotInitialized) return json({error:error.message},409); if (error instanceof UploadSessionMissing) return json({ error: error.message }, 404); console.error("[shiori-cover-admin-get]", error instanceof Error ? error.name : "unknown"); return json({ error: safeError(error) }, 503); }
 }
 export async function PUT(request: Request) {
@@ -97,7 +97,7 @@ export async function POST(request: Request) {
       const selection = payload.selection as Parameters<typeof createStartup>[2];
       if (!Array.isArray(selection) || selection.some(item => !item || Object.keys(item).some(k => !["bookId", "preferredLayout", "preferredPalette", "visualBrief", "preferredVisualFamily"].includes(k)))) throw new Error("Érvénytelen könyvválasztás.");
       const styleVersion=payload.styleVersion===undefined ? undefined : payload.styleVersion;
-      if(styleVersion!==undefined && styleVersion!==LIVING_STYLE && styleVersion!=="shiori-cover-classic-v1") throw new Error("Érvénytelen stílusverzió.");
+      if(styleVersion!==undefined && styleVersion!==LIVING_STYLE && styleVersion!==ILLUSTRATION_STYLE && styleVersion!=="shiori-cover-classic-v1") throw new Error("Érvénytelen stílusverzió.");
       if(payload.transport!==undefined && payload.transport!=="json" && payload.transport!=="zip") throw new Error("Érvénytelen exportformátum.");
       const result=await createStartup(store,live,selection,styleVersion,payload.transport==="json");
       if(!result.stream) return new Response(Uint8Array.from(result.startupBytes),{headers:{...headers,"Content-Type":"application/json","Content-Disposition":`attachment; filename="shiori-cover-${result.startup.exportId}.json"`,"X-Shiori-Export-Id":result.startup.exportId,"X-Shiori-Startup-Sha":result.startupSha}});

@@ -41,3 +41,13 @@ test('06: auto manifest binds exact single export identity and original image by
  const file=new File([JSON.stringify(result)],'result.json');const packed=await bytes(await directUploadFile(file,[a]));
  await local(packed,async path=>{const opened=await openDirectPayload(path);try{assert.deepEqual(await opened.read('covers/s001.png'),await bytes(a));assert.deepEqual(JSON.parse(await opened.read('result.json')),result);}finally{await opened.close();}});
 });
+
+test('08: illustration manifest reuses exact export identity and framing, with integer design',async()=>{
+ const {singleIllustrationManifest}=await import('../../src/features/shiori/covers/direct-transport.ts');
+ const choice={bookId:'árvíztűrő',preferredLayout:'B',preferredPalette:'jade',preferredVisualFamily:'taoist_classics',visualBrief:'Művészeti próba'};
+ const startup={format:'shiori.cover-startup.v3',styleVersion:'shiori-cover-living-v3',origin:'live',exportId:'export1',baseSha:'a'.repeat(64),books:[{slotId:'s001',book:{id:choice.bookId},coverInputSha:'b'.repeat(64),expectedActiveRevision:'c'.repeat(64),preferredLayout:'B',preferredPalette:'jade',preferredVisualFamily:'taoist_classics',visualBrief:choice.visualBrief}]};
+ const design={scalePct:72,verticalAlign:'center',ink:'auto'},digest='d'.repeat(64);
+ const doc=singleIllustrationManifest(startup,digest,choice,design);assert.equal(doc.format,'shiori.cover-direct.v2');assert.equal(doc.startupSha,digest);assert.equal(doc.covers[0].bookId,choice.bookId);assert.deepEqual(doc.covers[0].illustrationDesign,design);assert.equal(doc.covers[0].typography,undefined);
+ assert.throws(()=>singleIllustrationManifest(startup,digest,{...choice,bookId:'other'},design));assert.throws(()=>singleIllustrationManifest(startup,digest,choice,{...design,scalePct:72.5}));
+ const framed=await directUploadFile(new File([JSON.stringify(doc)],'result.json'),[new File([new Uint8Array([1,2,3])],'s001.png')]);assert.equal((await framed.slice(0,8).text()),'SHIORI2!');
+});
