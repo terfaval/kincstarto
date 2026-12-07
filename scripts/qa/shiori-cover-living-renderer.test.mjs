@@ -54,3 +54,48 @@ test('family contributes only to new style revision identity',()=>{
   assert.throws(()=>revisionId({...living,visualFamily:undefined}),/Unsupported/);
   assert.equal(sha256('shiori').length,64);
 });
+
+test('05E: unused title-zone highlights do not force correction, but a highlight under a glyph is rejected',async()=>{
+  const width=1024,height=1536,base=await makeMaster('#303E58');
+  const sample={title:'A hét taoista mester',author:null,translator:'Kiss Zoltán'};
+  const plain=await renderCover(base,sample,'B','night_blue',LIVING_STYLE);
+  const original=await raw(base), rendered=await raw(plain.composed);
+  const glyphs=[];let unused=-1;
+  for(let y=108;y<630;y++)for(let x=103;x<921;x++){
+    const i=(y*width+x)*3;
+    if(rendered[i]!==original[i]||rendered[i+1]!==original[i+1]||rendered[i+2]!==original[i+2])glyphs.push(i);
+    else if(unused<0)unused=i;
+  }
+  assert.ok(glyphs.length>1000&&unused>=0);
+  const encode=buf=>sharp(buf,{raw:{width,height,channels:3}}).png().toBuffer();
+  const outside=Buffer.from(original);outside.fill(255,unused,unused+3);
+  const out=await renderCover(await encode(outside),sample,'B','night_blue',LIVING_STYLE);
+  const expected=Buffer.from(rendered);expected.fill(255,unused,unused+3);
+  assert.deepEqual(await raw(out.composed),expected);
+  const inside=Buffer.from(original);const i=glyphs[Math.floor(glyphs.length/2)];inside.fill(255,i,i+3);
+  const insideMaster=await encode(inside);
+  await assert.rejects(()=>renderCover(insideMaster,sample,'B','night_blue',LIVING_STYLE),/kontraszt/);
+});
+
+test('05E: textured jade accepts bounded correction with full-width smooth wash and preserves B/D art',async()=>{
+  const width=1024,height=1536,source=Buffer.alloc(width*height*3);
+  // Deterministic woven-like pattern.
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const i=(y*width+x)*3,variation=((x%5)+(y%3)-3)*3;
+    source[i]=63+variation;source[i+1]=129+variation;source[i+2]=113+variation;
+  }
+  const master=await sharp(source,{raw:{width,height,channels:3}}).png().toBuffer();
+  const sample={title:'A hét taoista mester',author:null,translator:'Kiss Zoltán'};
+  for(const layout of ['B','D']){
+    const out=await renderCover(master,sample,layout,'jade',LIVING_STYLE),after=await raw(out.composed);
+    assert.deepEqual(out,await renderCover(master,sample,layout,'jade',LIVING_STYLE));
+    const cutoff=layout==='B'?660:614;
+    assert.deepEqual(after.subarray(cutoff*width*3,1350*width*3),source.subarray(cutoff*width*3,1350*width*3));
+    // The correction does not stop at an arbitrary title-zone side edge.
+    for(const y of [0,100,300]){
+      const a=(y*width+0)*3,b=(y*width+100)*3;
+      assert.deepEqual(after.subarray(a,a+3),after.subarray(b,b+3));
+    }
+    assert.notDeepEqual(after.subarray(0,3),source.subarray(0,3));
+  }
+});
