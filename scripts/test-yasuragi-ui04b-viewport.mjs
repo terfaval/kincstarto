@@ -44,7 +44,7 @@ test("UI-04b / UI-04c: viewport stays bounded with a responsive right footer",()
   assert.match(css,/grid-template-rows: var\(--chrome\) minmax\(0,1fr\) auto/);
   assert.match(css,/grid-template-areas: "time controls right"/);
   assert.match(css,/grid-template-areas: "time phase" "controls finish"/);
-  assert.match(player,/aria-label="Tovább a saját ritmusú egységből, biztonságos átvezetés">Tovább/);
+  assert.match(player,/aria-label=\{view\.exitStep \? [^}]*: "Tovább a saját ritmusú egységből, biztonságos átvezetés"\}>Tovább/);
   assert.match(css,/mask-image: url\('\/symbols\/mon-yasuragi-ink\.svg'\),url\('\/symbols\/mon-yasuragi-accent\.svg'\)/);
 });
 test("UI-04b: two arrival choices flank the full copy; decision copy is above images",()=>{
@@ -57,7 +57,7 @@ test("UI-04b: two arrival choices flank the full copy; decision copy is above im
 });
 test("UI-04b: shared equipment media and left pose tools do not change authored names or tips",()=>{
   assert.match(player,/styles\.poseTools[\s\S]*?styles\.poseOrder[\s\S]*?styles\.poseInfo/);
-  assert.match(player,/<figcaption className=\{styles\.srOnly\}/);
+  assert.match(player,/<figcaption className=\{view\.exitStep \? styles\.exitPoseCaption : styles\.srOnly\}/);
   assert.match(player,/alt=\{pose\.name\}/);
   assert.match(css,/\.poseTools \{[^}]*left: 0/);
   assert.match(player,/<YasuragiEquipmentImage label=\{equipment\.catalogKey\}/);

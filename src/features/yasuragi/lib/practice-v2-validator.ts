@@ -16,6 +16,8 @@ export type V2ValidationReport = {
   warnings: V2Issue[];
   practiceId: string;
   nodeCount: number;
+  /** An available route contains confirmation-gated exit steps. Extra wait is not clock time. */
+  hasGuidedExitWaits: boolean;
   /** Count of currently unblocked paths, capped at 256 and rejected above 255. */
   availableRouteCount: number;
   /** Min includes immediate Kesz + the mandatory positive-duration exit phase. */
@@ -48,7 +50,7 @@ export function inspectPracticeV2(source: unknown, options: V2ValidationOptions 
   const fail = (path: string, code: string, message: string) => { if (errors.length < MAX_ERRORS) errors.push({ path, code, message }); };
   const warn = (path: string, code: string, message: string) => { if (warnings.length < MAX_ERRORS) warnings.push({ path, code, message }); };
   const report: V2ValidationReport = {
-    ok: false, errors, warnings, practiceId: "", nodeCount: 0, availableRouteCount: 0,
+    ok: false, errors, warnings, practiceId: "", nodeCount: 0, availableRouteCount: 0, hasGuidedExitWaits: false,
     durationEstimate: null, requiredPoseIds: [], optionalPoseIds: [], previewImagesAvailable: null,
   };
   const finish = (): V2Validation => {
@@ -132,9 +134,32 @@ export function inspectPracticeV2(source: unknown, options: V2ValidationOptions 
       integer(v.typicalActiveSec, `${path}.typicalActiveSec`, 1, 7_200);
       if (int(v.maxActiveSec) && int(v.typicalActiveSec) && v.typicalActiveSec > v.maxActiveSec)
         fail(`${path}.typicalActiveSec`, "TYPICAL_OVER_CEILING", "A becsült aktív idő nem haladhatja meg a felső korlátot.");
-      if (shape(v.exit, `${path}.exit`, ["durationSec", "text"])) {
+      if (shape(v.exit, `${path}.exit`, ["durationSec", "text", "steps"])) {
         integer(v.exit.durationSec, `${path}.exit.durationSec`, 5, 300);
         textPair(v.exit.text, `${path}.exit.text`);
+        if (v.exit.steps !== undefined) {
+          const p = `${path}.exit.steps`;
+          if (!Array.isArray(v.exit.steps) || v.exit.steps.length < 1 || v.exit.steps.length > 8) {
+            fail(p, "EXIT_STEPS", "1–8 képes átvezetési lépés szükséges.");
+          } else {
+            const seen = new Set<string>();
+            let sum = 0;
+            v.exit.steps.forEach((step: unknown, i: number) => {
+              const at = `${p}[${i}]`;
+              if (!shape(step, at, ["id", "durationSec", "poseIds", "text"])) return;
+              id(step.id, `${at}.id`);
+              if (str(step.id)) {
+                if (seen.has(step.id)) fail(`${at}.id`, "DUPLICATE_EXIT_STEP", "Ismétlődő átvezetési lépés-azonosító.");
+                seen.add(step.id);
+              }
+              integer(step.durationSec, `${at}.durationSec`, 5, 300);
+              if (int(step.durationSec)) sum += step.durationSec;
+              idArray(step.poseIds, `${at}.poseIds`, 1, 2);
+              textPair(step.text, `${at}.text`);
+            });
+            if (sum !== v.exit.durationSec) fail(`${path}.exit.durationSec`, "EXIT_STEP_SUM", "Az átvezetés ideje a lépések minimumidejének összege legyen.");
+          }
+        }
       }
       return int(v.maxActiveSec) && v.maxActiveSec >= 1 && v.maxActiveSec <= 7200 ? v.maxActiveSec : null;
     }
@@ -398,6 +423,10 @@ export function inspectPracticeV2(source: unknown, options: V2ValidationOptions 
     else for (const option of node.options.filter(active)) {
       addRequired(option.imagePoseId);
       option.requiresPoseIds?.forEach(addRequired);
+    }
+    if (node.type !== "choice" && node.timing.mode === "self_paced" && node.timing.exit.steps) {
+      report.hasGuidedExitWaits = true;
+      for (const step of node.timing.exit.steps) step.poseIds.forEach(addRequired);
     }
   }
   for (const poseId of script.catalogue.featuredPoseIds ?? []) addOptional(poseId);

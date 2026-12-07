@@ -18,7 +18,7 @@ test('UX03 / UI-04c: demo and saved drafts share the final layout, with original
 test('UX03 / UI-04c: one finish event, no centre track, accessible disabled state', async () => {
   const player = await read('src/features/yasuragi/components/YasuragiV2Player.tsx');
   const css = await read('src/features/yasuragi/styles/YasuragiV2Player.module.css');
-  assert.match(player, /finishSlot && <button type="button" className=\{styles\.finishButton\} disabled=\{!canFinishNow\} onClick=\{\(\) => send\(\{ type: "finish" \}\)\}/);
+  assert.match(player, /finishSlot && <button type="button" className=\{styles\.finishButton\} disabled=\{!canFinishNow\} onClick=\{finishUnitOrStep\}/);
   assert.equal((player.match(/type: "finish"/g) ?? []).length, 1);
   assert.doesNotMatch(css, /\.sceneCenterFinish|\.centerFinishButton/);
   assert.match(css, /\.footer \.finishButton:disabled/);

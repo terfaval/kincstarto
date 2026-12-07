@@ -37,10 +37,16 @@ export function privateDetailFacts(script: V2Practice, report: V2ValidationRepor
     flowNotes.push("Egyes egységekhez alternatív pózok tartozhatnak, az elérhető ászanáktól függően.");
   }
   if (script.nodes.some(node => node.type !== "choice" && node.timing.mode === "self_paced")) flowNotes.push("A gyakorlás saját ritmusban végezhető szakaszokat is tartalmazhat.");
+  const duration = detailDuration(report.durationEstimate);
+  if (report.hasGuidedExitWaits) {
+    duration.label += " · becsült idő";
+    duration.note = [duration.note, "A becslés a gyakorlás órájára vonatkozik. A képes átvezetések saját tempójú megerősítése miatt a valós idő hosszabb is lehet."].filter(Boolean).join(" ");
+    flowNotes.push("A képes átvezetések lépésenként követhetők. A minimumidő után csak akkor folytatódnak, ha megerősíted.");
+  }
   return {
     title: script.title,
     summary: catalogue.summaryShort,
-    duration: detailDuration(report.durationEstimate),
+    duration,
     intensity: intensityLabels[catalogue.intensity],
     times: [catalogue.primaryTimeOfDay, ...(catalogue.secondaryTimes ?? [])].map(time => timeLabels[time]),
     focusTags: [...(catalogue.focusTags ?? [])],

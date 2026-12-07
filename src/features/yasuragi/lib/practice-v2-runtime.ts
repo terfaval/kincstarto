@@ -3,7 +3,7 @@
  * Use ONLY with the exact, immutable draft accepted by inspectPracticeV2.
  * All tick deltas are monotonic milliseconds, capped at one second; do not catch up background time.
  */
-import type { V2ChoiceOption, V2Cue, V2Node, V2Practice, V2Text } from "./practice-v2-types";
+import type { V2ChoiceOption, V2Cue, V2ExitStep, V2Node, V2Practice, V2Text } from "./practice-v2-types";
 import { inspectPracticeV2 } from "./practice-v2-validator.ts";
 
 export type V2PauseReason = "manual" | "pose_info" | "exit_confirm" | "background" | "pose_switch";
@@ -26,12 +26,15 @@ export type V2Session = {
   shownCueIds: string[];
   visibleCue: { id: string; startedAtMs: number } | null;
   pendingHoldSwitch: V2HoldSwitch | null;
+  /** Index of the confirmed-progress exit step, not derived solely from elapsed time. */
+  exitStepIndex: number | null;
 };
 export type V2Event =
   | { type: "pick_entry"; optionId: string }
   | { type: "start" }
   | { type: "tick"; deltaMs: number }
   | { type: "finish" }
+  | { type: "advance_exit_step"; nodeId: string; stepId: string }
   | { type: "choose_option"; optionId: string }
   /** Sequence image-slot substitution only. Holds use an explicit paused transition. */
   | { type: "select_pose"; poseId: string; atIndex: number }
@@ -42,6 +45,7 @@ export type V2Event =
   | { type: "resume"; reason: V2PauseReason }
   | { type: "confirm_exit" };
 export type V2MainText = { kind: "T" | "M" | "D" | "exit"; text: V2Text; cueId?: string; followupId?: string };
+export type V2ExitStepView = { id: string; index: number; count: number; ready: boolean; remainingSec: number };
 export type V2View = {
   phase: V2Phase;
   nodeId: string | null;
@@ -55,6 +59,8 @@ export type V2View = {
   entryOptionId: string | null;
   canStart: boolean;
   canFinish: boolean;
+  exitStep: V2ExitStepView | null;
+  canAdvanceExitStep: boolean;
 };
 const active = (option: V2ChoiceOption) => option.availability !== "blocked_missing_pose";
 
@@ -66,6 +72,22 @@ function currentNode(script: V2Practice, id: string | null): V2Node | null {
 }
 function isRunning(s: V2Session) {
   return (s.phase === "active" || s.phase === "decision" || s.phase === "exit") && s.pauseReasons.length === 0;
+}
+function guidedExit(node: V2Node | null, s: V2Session): { step: V2ExitStep; index: number; count: number; endMs: number } | null {
+  if (s.phase !== "exit" || s.exitStepIndex === null || !node || node.type === "choice" || node.timing.mode !== "self_paced") return null;
+  const steps = node.timing.exit.steps;
+  const index = s.exitStepIndex;
+  if (!steps || !steps[index]) return null;
+  return { step: steps[index], index, count: steps.length, endMs: steps.slice(0, index + 1).reduce((sum, item) => sum + item.durationSec * 1000, 0) };
+}
+/** The authored clock stops at a step's minimum until the user confirms. */
+export function isV2ExitWaiting(script: V2Practice, s: V2Session): boolean {
+  const current = guidedExit(currentNode(script, s.nodeId), s);
+  return current !== null && s.localMs >= current.endMs;
+}
+function enterExit(state: V2Session, node: V2Node): V2Session {
+  return { ...state, phase: "exit", localMs: 0, visibleCue: null,
+    exitStepIndex: node.type !== "choice" && node.timing.mode === "self_paced" && node.timing.exit.steps ? 0 : null };
 }
 function initialPoses(node: V2Node): string[] {
   return node.type === "hold" ? [node.poseId] : node.type === "sequence" ? [...node.poseIds] : [];
@@ -97,11 +119,11 @@ function refreshCue(s: V2Session, node: V2Node): V2Session {
   return { ...s, visibleCue: { id: next.id, startedAtMs: s.localMs }, shownCueIds: [...s.shownCueIds, next.id] };
 }
 function enterNode(script: V2Practice, state: V2Session, nodeId: string): V2Session {
-  if (nodeId === script.endNodeId) return { ...state, phase: "completed", nodeId: null, localMs: 0, visiblePoseIds: [], visibleCue: null, shownCueIds: [], pauseReasons: [], pendingHoldSwitch: null };
+  if (nodeId === script.endNodeId) return { ...state, phase: "completed", nodeId: null, localMs: 0, visiblePoseIds: [], visibleCue: null, shownCueIds: [], pauseReasons: [], pendingHoldSwitch: null, exitStepIndex: null };
   const node = currentNode(script, nodeId);
   if (!node) throw new Error(`v2 runtime: missing node ${nodeId}`);
   const s: V2Session = { ...state, nodeId, phase: node.type === "choice" ? "decision" : "active", localMs: 0,
-    visiblePoseIds: initialPoses(node), visibleCue: null, shownCueIds: [], pendingHoldSwitch: null };
+    visiblePoseIds: initialPoses(node), visibleCue: null, shownCueIds: [], pendingHoldSwitch: null, exitStepIndex: null };
   return refreshCue(s, node);
 }
 function takeOption(script: V2Practice, state: V2Session, node: V2Node, optionId: string): V2Session {
@@ -115,7 +137,7 @@ export function createV2Session(script: V2Practice): V2Session {
   const checked = inspectPracticeV2(script);
   if (!checked.report.ok) throw new Error(`v2 runtime requires a structurally valid draft: ${checked.report.errors[0]?.code ?? "invalid"}`);
   return { phase: "prestart", nodeId: null, localMs: 0, elapsedMs: 0, pauseReasons: [], entryOptionId: null,
-    chosenOptions: {}, visiblePoseIds: [], visibleCue: null, shownCueIds: [], pendingHoldSwitch: null };
+    chosenOptions: {}, visiblePoseIds: [], visibleCue: null, shownCueIds: [], pendingHoldSwitch: null, exitStepIndex: null };
 }
 /** Pure transition: ignores invalid user actions and does not mutate input. */
 export function reduceV2Session(script: V2Practice, state: V2Session, event: V2Event): V2Session {
@@ -130,7 +152,7 @@ export function reduceV2Session(script: V2Practice, state: V2Session, event: V2E
   }
   if (event.type === "confirm_exit") {
     if (!state.pauseReasons.includes("exit_confirm")) return state;
-    return { ...state, phase: "aborted", nodeId: null, localMs: 0, pauseReasons: [], visiblePoseIds: [], visibleCue: null, shownCueIds: [], pendingHoldSwitch: null };
+    return { ...state, phase: "aborted", nodeId: null, localMs: 0, pauseReasons: [], visiblePoseIds: [], visibleCue: null, shownCueIds: [], pendingHoldSwitch: null, exitStepIndex: null };
   }
   if (state.pauseReasons.includes("exit_confirm")) return state;
   if (event.type === "pick_entry") {
@@ -177,11 +199,21 @@ export function reduceV2Session(script: V2Practice, state: V2Session, event: V2E
   if (event.type === "choose_option") return state.phase === "decision" ? takeOption(script, state, node, event.optionId) : state;
   if (event.type === "finish") {
     if (state.phase !== "active" || node.type === "choice" || node.timing.mode !== "self_paced") return state;
-    return { ...state, phase: "exit", localMs: 0, visibleCue: null };
+    return enterExit(state, node);
+  }
+  const currentExit = guidedExit(node, state);
+  if (event.type === "advance_exit_step") {
+    if (!currentExit || node.type === "choice" || event.nodeId !== node.id || event.stepId !== currentExit.step.id || state.localMs < currentExit.endMs) return state;
+    return currentExit.index + 1 < currentExit.count ? { ...state, exitStepIndex: currentExit.index + 1 } : enterNode(script, state, node.nextNodeId);
   }
   if (event.type !== "tick") return state;
   if (!Number.isSafeInteger(event.deltaMs) || event.deltaMs < 1 || event.deltaMs > 1000) {
     throw new RangeError("v2 runtime: tick delta must be 1..1000 ms; never replay background elapsed time");
+  }
+  if (currentExit) {
+    const consumed = Math.min(event.deltaMs, Math.max(0, currentExit.endMs - state.localMs));
+    // Never auto-advance, including when a browser callback crosses the minimum.
+    return consumed === 0 ? state : { ...state, localMs: state.localMs + consumed, elapsedMs: state.elapsedMs + consumed };
   }
   const durationMs = state.phase === "decision" ? (node.type === "choice" ? node.durationSec * 1000 : 0)
     : state.phase === "exit" ? (node.type !== "choice" && node.timing.mode === "self_paced" ? node.timing.exit.durationSec * 1000 : 0)
@@ -196,7 +228,7 @@ export function reduceV2Session(script: V2Practice, state: V2Session, event: V2E
     return takeOption(script, next, node, node.defaultOptionId);
   }
   if (state.phase === "active" && node.type !== "choice" && node.timing.mode === "self_paced") {
-    return { ...next, phase: "exit", localMs: 0, visibleCue: null };
+    return enterExit(next, node);
   }
   if (node.type === "choice") throw new Error("v2 runtime: invalid node");
   return enterNode(script, next, node.nextNodeId);
@@ -208,10 +240,11 @@ export function cancelV2Exit(state: V2Session): V2Session {
 /** UI-facing read-only projection; never resolves public image URLs or authorizes preview. */
 export function viewV2Session(script: V2Practice, s: V2Session): V2View {
   const node = currentNode(script, s.nodeId);
+  const currentExit = guidedExit(node, s);
   let text: V2MainText | null = null;
   if (s.phase === "prestart" && script.entry.type === "prestart_choice") text = { kind: "D", text: script.entry.question };
   else if (node?.type === "choice" && s.phase === "decision") text = { kind: "D", text: node.question };
-  else if (node && node.type !== "choice" && s.phase === "exit" && node.timing.mode === "self_paced") text = { kind: "exit", text: node.timing.exit.text };
+  else if (node && node.type !== "choice" && s.phase === "exit" && node.timing.mode === "self_paced") text = { kind: "exit", text: currentExit?.step.text ?? node.timing.exit.text };
   else if (node && node.type !== "choice" && s.phase === "active" && !s.pendingHoldSwitch) {
     const cue = node.guidance.cues.find(c => c.id === s.visibleCue?.id);
     // M is an overlay, not a reset of the persistent T timeline. If an M
@@ -229,8 +262,11 @@ export function viewV2Session(script: V2Practice, s: V2Session): V2View {
   const options = s.phase === "prestart" && script.entry.type === "prestart_choice" ? script.entry.options.filter(active)
     : s.phase === "decision" && node?.type === "choice" ? node.options.filter(active) : [];
   return { phase: s.phase, nodeId: s.nodeId, name: node?.name ?? null, paused: s.pauseReasons.length > 0,
-    localSec: s.localMs / 1000, elapsedSec: s.elapsedMs / 1000, visiblePoseIds: [...s.visiblePoseIds],
+    localSec: s.localMs / 1000, elapsedSec: s.elapsedMs / 1000, visiblePoseIds: [...(currentExit?.step.poseIds ?? s.visiblePoseIds)],
     text, options, entryOptionId: s.entryOptionId,
+    exitStep: currentExit ? { id: currentExit.step.id, index: currentExit.index, count: currentExit.count,
+      ready: s.localMs >= currentExit.endMs, remainingSec: Math.max(0, Math.ceil((currentExit.endMs - s.localMs) / 1000)) } : null,
+    canAdvanceExitStep: currentExit !== null && isRunning(s) && s.localMs >= currentExit.endMs,
     canStart: s.phase === "prestart" && s.pauseReasons.length === 0 && (script.entry.type === "direct" || s.entryOptionId !== null),
     canFinish: isRunning(s) && s.phase === "active" && node !== null && node.type !== "choice" && node.timing.mode === "self_paced" };
 }

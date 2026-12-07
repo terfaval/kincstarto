@@ -605,3 +605,10 @@
   .compactPlayer .topBar .rehearsal { flex: 1 1 0; font-size: 8px; overflow-wrap: normal; }
   .compactPlayer .topBar .miniToggle { white-space: normal; }
 }
+
+/* AK07/4: illustrated exit guidance keeps the same scene and single footer. */
+.poseFigure .exitPoseCaption { flex-shrink: 0; max-width: 100%; color: var(--ink); margin-top: 3px; }
+.textStage > .exitStepStatus { flex-shrink: 0; max-width: 100%; margin: 8px 0 0; font-size: clamp(12px,1.15vw,14px); line-height: 1.4; color: var(--faint); overflow-wrap: anywhere; }
+.compactPlayer .textStage > .exitStepStatus { font-size: 12px; margin-top: 5px; }
+
+.guidedExitScene .picture, .compactPlayer .guidedExitScene .picture { padding-top: 0; }

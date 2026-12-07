@@ -45,8 +45,8 @@ test("UI-04: right-footer finish is stable, disabled while paused, and uses the 
   assert.match(slot, /view\.phase === "exit"/);
   assert.match(slot, /node\.timing\.mode === "self_paced"/);
   assert.doesNotMatch(slot, /canFinish|paused|info|exitDialog/);
-  assert.match(player, /const canFinishNow = view\.canFinish && !info && !exitDialog/);
-  assert.match(player, /finishSlot && <button type="button" className=\{styles\.finishButton\} disabled=\{!canFinishNow\} onClick=\{\(\) => send\(\{ type: "finish" \}\)\}/);
+  assert.match(player, /const canFinishNow = \(view\.canFinish \|\| \(view\.canAdvanceExitStep && stepImagesReady\)\) && !info && !exitDialog/);
+  assert.match(player, /finishSlot && <button type="button" className=\{styles\.finishButton\} disabled=\{!canFinishNow\} onClick=\{finishUnitOrStep\}/);
   assert.match(css, /\.footerRight \{[^}]*justify-content: flex-end/);
   assert.doesNotMatch(css, /\.centerFinishButton|\.sceneCenterFinish/);
   let state = step(createV2Session(YASURAGI_V2_UX_DEMO), { type: "pick_entry", optionId: "seated" });

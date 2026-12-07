@@ -217,7 +217,9 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
       const initialNode = current.nodeId;
       for (let i = 0; i < seconds; i++) {
         if (next.phase !== initialPhase || next.nodeId !== initialNode || next.pauseReasons.length) break;
-        next = reduceV2Session(activeScript, next, { type: "tick", deltaMs: 1000 });
+        const advanced = reduceV2Session(activeScript, next, { type: "tick", deltaMs: 1000 });
+        if (advanced === next) break;
+        next = advanced;
       }
       return next;
     });
@@ -276,6 +278,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
           <h3>{report.ok ? "Szerkezetileg érvényes gyakorlás" : "Szerkezeti hibák"}</h3>
           <p>{report.practiceId || "—"} · {report.nodeCount} egység · {report.availableRouteCount} aktív útvonal</p>
           {report.durationEstimate && <p>Időtartam: {minutes(report.durationEstimate.minSec)} – {minutes(report.durationEstimate.maxSec)} · tipikusan {minutes(report.durationEstimate.typicalSec)}</p>}
+          {report.hasGuidedExitWaits && <p className={styles.hint}>A becsült idő a gyakorlás órájára vonatkozik. A képes átvezetések minimumidején túli saját tempójú várakozás hozzáadódhat.</p>}
           <p>Aktív képek: {report.previewImagesAvailable === true ? "rendelkezésre állnak" : report.previewImagesAvailable === false ? "hiányoznak" : "nem ellenőrizhetők"}</p>
           {report.errors.length > 0 && <ul>{report.errors.map((issue, i) => <li key={`e-${i}`}><code>{issue.path}</code>: {issue.message}</li>)}</ul>}
           {report.warnings.length > 0 && <details><summary>Figyelmeztetések ({report.warnings.length})</summary><ul>{report.warnings.map((issue, i) => <li key={`w-${i}`}><code>{issue.path}</code>: {issue.message}</li>)}</ul></details>}
@@ -341,7 +344,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
             </figure>;
           })}</div>
           <div className={styles.textArea}>
-            <strong>{view.text?.kind ?? "—"}</strong>
+            <strong>{view.text?.kind ?? "—"}{view.exitStep && ` · ${view.exitStep.index + 1}/${view.exitStep.count} · ${view.exitStep.ready ? "megerősítésre vár" : `még ${view.exitStep.remainingSec} mp minimumidő`}`}</strong>
             <p>{view.text ? (previewFull ? view.text.text.full : view.text.text.mini) : view.phase === "completed" ? "A gyakorlás véget ért." : view.phase === "aborted" ? "A próba megszakítva." : "Válassz indulási lehetőséget vagy indítsd a gyakorlást."}</p>
             <label className={styles.check}><input type="checkbox" checked={previewFull} onChange={event => setPreviewFull(event.target.checked)} /> Teljes szövegváltozat</label>
             {view.options.map(option => <button key={option.id} type="button" className={styles.option} disabled={view.paused} onClick={() => send(view.phase === "prestart" ? { type: "pick_entry", optionId: option.id } : { type: "choose_option", optionId: option.id })}>
@@ -353,11 +356,14 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
         <div className={styles.actions}>
           {view.phase === "prestart" && <button type="button" disabled={!view.canStart} onClick={() => send({ type: "start" })}>Gyakorlás indítása</button>}
           {view.canFinish && <button type="button" onClick={() => send({ type: "finish" })}>Kész · biztonságos átvezetés</button>}
+          {view.exitStep && view.nodeId && <button type="button" disabled={!view.canAdvanceExitStep} onClick={() => {
+            if (view.exitStep && view.nodeId) send({ type: "advance_exit_step", nodeId: view.nodeId, stepId: view.exitStep.id });
+          }}>Tovább · következő átvezetési lépés</button>}
           {(["active", "exit", "decision"] as string[]).includes(view.phase) && <>
             <button type="button" onClick={() => send({ type: view.paused ? "resume" : "pause", reason: "manual" })}>{view.paused ? "Folytatás" : "Szünet"}</button>
-            <button type="button" disabled={view.paused} onClick={() => step(1)}>+1 s</button>
-            <button type="button" disabled={view.paused} onClick={() => step(10)}>+10 s</button>
-            <button type="button" disabled={view.paused} onClick={() => step(60)}>+60 s (határig)</button>
+            <button type="button" disabled={view.paused || view.exitStep?.ready === true} onClick={() => step(1)}>+1 s</button>
+            <button type="button" disabled={view.paused || view.exitStep?.ready === true} onClick={() => step(10)}>+10 s</button>
+            <button type="button" disabled={view.paused || view.exitStep?.ready === true} onClick={() => step(60)}>+60 s (határig)</button>
           </>}
           {view.phase !== "completed" && view.phase !== "aborted" && <button type="button" onClick={() => { setSession(null); }}>Próba bezárása</button>}
         </div>

@@ -21,6 +21,7 @@ export function attentionBoundaryCue(script: V2Practice, previous: V2Session | n
       ? null : "singing-bowl-hit";
   }
   if (previous?.nodeId === next.nodeId && previous.phase === next.phase) {
+    if (next.phase === "exit" && next.exitStepIndex !== null && previous.exitStepIndex !== next.exitStepIndex) return "singing-bowl-hit";
     // The reducer owns cue scheduling. Never signal merely because a clock
     // crossed atLocalSec: the cue must actually have won visibility.
     const visibleId = next.visibleCue?.id;

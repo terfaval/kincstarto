@@ -795,6 +795,14 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
                 {[...(node.guidance.tFollowups ?? []).map(item => ({ ...item, kind: "T" as const, attentionSound: false, poseIds: undefined })), ...node.guidance.cues.map(item => ({ ...item, kind: "M" as const }))]
                   .sort((a, b) => a.atLocalSec - b.atLocalSec || a.kind.localeCompare(b.kind))
                   .map(item => <p key={`${item.kind}-${item.id}`}><span>{item.kind} · {SECOND(item.atLocalSec)}</span>{item.attentionSound === true && <small> · hangjelzés</small>}{item.poseIds && <small> · {item.poseIds.map(id => allPoses[id]?.name || id).join(", ")}</small>} {editorText(item.text)}</p>)}
+              </div>}
+              {node.timing.mode === "self_paced" && node.timing.exit.steps && <div className={styles.exitPreview}>
+                <strong>Képes átvezetés · {node.timing.exit.durationSec} mp minimum + saját tempó</strong>
+                {node.timing.exit.steps.map((step, index) => <section key={step.id} className={styles.exitPreviewStep}>
+                  <small>{index + 1}. lépés · legalább {SECOND(step.durationSec)} · Tovább</small>
+                  <div className={styles.exitPreviewImages}>{step.poseIds.map(id => <PoseImage key={id} id={id} poses={allPoses} />)}</div>
+                  <p>{editorText(step.text)}</p>
+                </section>)}
               </div>}</>}
           </div>
         </div>
@@ -875,8 +883,22 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
               {node.timing.mode === "fixed" ? <Numeric title="Tartam (mp)" value={node.timing.durationSec} min={1} max={14400} change={value => changeNode(item => { if (item.type !== "choice" && item.timing.mode === "fixed") item.timing.durationSec = value; })} /> : <>
                 <Numeric title="Maximum aktív idő (mp)" value={node.timing.maxActiveSec} min={1} max={7200} change={value => changeNode(item => { if (item.type !== "choice" && item.timing.mode === "self_paced") item.timing.maxActiveSec = value; })} />
                 <Numeric title="Tipikus aktív idő (mp)" value={node.timing.typicalActiveSec} min={1} max={7200} change={value => changeNode(item => { if (item.type !== "choice" && item.timing.mode === "self_paced") item.timing.typicalActiveSec = value; })} />
-                <Numeric title="Kilépési átvezetés (mp)" value={node.timing.exit.durationSec} min={5} max={300} change={value => changeNode(item => { if (item.type !== "choice" && item.timing.mode === "self_paced") item.timing.exit.durationSec = value; })} />
-                <TextFields label="Kilépési vezetőszöveg" value={node.timing.exit.text} change={(key, value) => changeNode(item => { if (item.type !== "choice" && item.timing.mode === "self_paced") changePair(item.timing.exit.text, key, value); })} />
+                {node.timing.exit.steps ? <>
+                  <p className={styles.hint}>Képes átvezetés · {node.timing.exit.durationSec} mp összes minimumidő. Minden lépés külön megerősítést igényel. A várakozás nem része a becsült időnek. A képeket és a lépések sorrendjét a GPT JSON határozza meg.</p>
+                  {node.timing.exit.steps.map((step, index) => <div key={step.id} className={styles.cueEditor}>
+                    <strong>{index + 1}. átvezetési lépés</strong>
+                    <p className={styles.hint}>{step.poseIds.map(id => allPoses[id]?.name || id).join(" → ")}</p>
+                    <Numeric title="Minimum olvasási és mozgási idő (mp)" value={step.durationSec} min={5} max={300} change={value => changeNode(item => {
+                      if (item.type === "choice" || item.timing.mode !== "self_paced" || !item.timing.exit.steps) return;
+                      item.timing.exit.steps[index].durationSec = value;
+                      item.timing.exit.durationSec = item.timing.exit.steps.reduce((sum, step) => sum + step.durationSec, 0);
+                    })} />
+                    <TextFields label="Lépés vezetőszövege" value={step.text} change={(key, value) => changeNode(item => {
+                      if (item.type !== "choice" && item.timing.mode === "self_paced" && item.timing.exit.steps) changePair(item.timing.exit.steps[index].text, key, value);
+                    })} />
+                  </div>)}
+                </> : <Numeric title="Kilépési átvezetés (mp)" value={node.timing.exit.durationSec} min={5} max={300} change={value => changeNode(item => { if (item.type !== "choice" && item.timing.mode === "self_paced") item.timing.exit.durationSec = value; })} />}
+                <TextFields label={node.timing.exit.steps ? "Kilépési összefoglaló · szerkesztői referencia" : "Kilépési vezetőszöveg"} value={node.timing.exit.text} change={(key, value) => changeNode(item => { if (item.type !== "choice" && item.timing.mode === "self_paced") changePair(item.timing.exit.text, key, value); })} />
               </>}
             </fieldset>
             </details>

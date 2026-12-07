@@ -29,6 +29,17 @@ export type V2Guidance = {
   equipment?: V2EquipmentTip[];
 };
 
+/** An authored exit step shows these actual catalogue images in order.
+ * durationSec is minimum reading/movement time; a deliberate confirmation ends the step. */
+export type V2ExitStep = { id: string; durationSec: number; poseIds: string[]; text: V2Text };
+export type V2Exit = {
+  /** With steps: sum of step minima, excluding extra confirmation wait. */
+  durationSec: number;
+  /** Legacy exit copy; an editorial summary when steps are present. */
+  text: V2Text;
+  steps?: V2ExitStep[];
+};
+
 export type V2Timing =
   | { mode: "fixed"; durationSec: number }
   | {
@@ -38,7 +49,7 @@ export type V2Timing =
       /** Editorial estimate, NOT a minimum before the Kesz action is enabled. */
       typicalActiveSec: number;
       /** One positive-time exit phase reached by either Kesz or the ceiling. */
-      exit: { durationSec: number; text: V2Text };
+      exit: V2Exit;
     };
 
 export type V2HoldNode = {
