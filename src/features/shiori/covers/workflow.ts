@@ -11,7 +11,7 @@ import { LIVING_STYLE, ILLUSTRATION_STYLE, isLivingStyle, validIllustrationDesig
 import { openDirectPayload } from "./direct-reader.ts";
 import { defaultLivingTypography, encodeLivingContrastReport, decodeLivingContrastReport, type LivingTypography, type LivingContrastReport, type StoredLivingContrastReport } from "./styles.ts";
 import { inspectImportedPreview, inspectMaster, renderCover, RENDERER_VERSION, LIVING_RENDERER_VERSION } from "./renderer.ts";
-import { inspectIllustration, renderIllustrationCover, ILLUSTRATION_RENDERER_VERSION } from "./illustration-renderer.ts";
+import { inspectIllustration, renderIllustrationCover, illustrationRendererVersion } from "./illustration-renderer.ts";
 import { saveImmutable, type CoverStore } from "./store.ts";
 
 const resources = join(process.cwd(), "src/features/shiori/covers/resources");
@@ -54,7 +54,7 @@ export async function readLedger(store: CoverStore, id: string): Promise<Ledger>
   if (ledger.version !== 1 || ledger.startup?.exportId !== id || ledger.startup.origin !== "live" || !SHA.test(ledger.startupSha)) throw new Error("Corrupt export ledger");
   const bytes = Buffer.from(JSON.stringify(ledger.startup));
   validateStartup(ledger.startup);
-  if(isLivingStyle(ledger.startup.styleVersion) && ledger.startup.books.some(slot=>!validFamilyPalette(slot.preferredVisualFamily,slot.preferredPalette))) throw new Error("Invalid ledger family/palette");
+  if(isLivingStyle(ledger.startup.styleVersion) && ledger.startup.books.some(slot=>!validFamilyPalette(slot.preferredVisualFamily,slot.preferredPalette,ledger.startup.styleVersion))) throw new Error("Invalid ledger family/palette");
   if (requireHash(bytes) !== ledger.startupSha) throw new Error("Corrupt export ledger hash");
   return ledger;
 }
@@ -69,7 +69,7 @@ export async function createStartup(store: CoverStore, live: LiveCatalog, select
   const books: StartupSlot[] = [];
   for (const [index, choice] of selection.entries()) {
     if (!choice || !["B", "D"].includes(choice.preferredLayout) || !Object.hasOwn(style.palettes, choice.preferredPalette) || typeof choice.visualBrief !== "string" || choice.visualBrief.length > 2000) throw new Error("Érvénytelen layout, paletta vagy brief.");
-    if(living && !validFamilyPalette(choice.preferredVisualFamily,choice.preferredPalette)) throw new Error("Érvénytelen vizuális család/paletta.");
+    if(living && !validFamilyPalette(choice.preferredVisualFamily,choice.preferredPalette,styleVersion)) throw new Error("Érvénytelen vizuális család/paletta.");
     const source = byId.get(choice.bookId); if (!source) throw new Error(`Ismeretlen könyv: ${choice.bookId}`);
     const { book, display } = projectCoverBook(source as unknown as Record<string, unknown>, styleVersion);
     const slotId = `s${String(index + 1).padStart(3, "0")}`;
@@ -163,7 +163,7 @@ export async function preflightResult(store: CoverStore, live: LiveCatalog, zipP
       seen.add(item.slotId);
       if (item.outcome === "skipped") { skipped.push({ slotId: item.slotId, reason: item.reason }); continue; }
       const artPath = `covers/${item.slotId}.png`, previewPath = `previews/${item.slotId}.webp`;
-      if(living && !validFamilyPalette(item.visualFamily,item.palette)) throw new Error(`Invalid visual family/palette: ${item.slotId}`);
+      if(living && !validFamilyPalette(item.visualFamily,item.palette,manifest.styleVersion)) throw new Error(`Invalid visual family/palette: ${item.slotId}`);
       if(direct ? !("filename" in item.artwork) || item.artwork.filename!==`${item.slotId}.png` : !("path" in item.artwork) || item.artwork.path!==artPath || item.preview?.path!==previewPath) throw new Error(`Result asset path mismatch: ${item.slotId}`);
       expectedFiles.add(artPath);
       if(!direct) expectedFiles.add(previewPath);
@@ -189,7 +189,7 @@ export async function preflightResult(store: CoverStore, live: LiveCatalog, zipP
         preview: await saveImmutable(store, "preview", rendered.preview, "webp", "image/webp"),
         thumbnail: await saveImmutable(store, "thumbnail", rendered.thumbnail, "webp", "image/webp"),
       };
-      const immutable = { bookId: slot.book.id, artworkSha: saved.master.hash, coverInputSha: slot.coverInputSha, displaySha: displaySha(slot.display), layout: item.layout, palette: item.palette, styleVersion:manifest.styleVersion, rendererVersion:illustration ? ILLUSTRATION_RENDERER_VERSION : living ? LIVING_RENDERER_VERSION : RENDERER_VERSION, ...(illustration ? {visualFamily:item.visualFamily,illustrationDesign:item.illustrationDesign} : living ? {visualFamily:item.visualFamily,typography:item.typography??defaultLivingTypography} : {}) };
+      const immutable = { bookId: slot.book.id, artworkSha: saved.master.hash, coverInputSha: slot.coverInputSha, displaySha: displaySha(slot.display), layout: item.layout, palette: item.palette, styleVersion:manifest.styleVersion, rendererVersion:illustration ? illustrationRendererVersion(item.illustrationDesign!) : living ? LIVING_RENDERER_VERSION : RENDERER_VERSION, ...(illustration ? {visualFamily:item.visualFamily,illustrationDesign:item.illustrationDesign} : living ? {visualFamily:item.visualFamily,typography:item.typography??defaultLivingTypography} : {}) };
       const revision: CoverRevision = { ...immutable, revisionId: revisionId(immutable), status: "staged", parentRevision: slot.expectedActiveRevision, sourceExportId: manifest.exportId, createdAt: new Date().toISOString(), concept: item.concept, assets: { master: saved.master.hash, ...(saved.importedPreview ? {importedPreview:saved.importedPreview.hash} : {}), composed: saved.composed.hash, preview: saved.preview.hash, thumbnail: saved.thumbnail.hash } };
       prepared.push({ slotId: item.slotId, bookId: item.bookId, revision, ...("contrastReport" in rendered && rendered.contrastReport ? {contrastReport:rendered.contrastReport}:{}), paths: Object.fromEntries(Object.entries(saved).map(([role, asset]) => [role, asset.path])) });
     }

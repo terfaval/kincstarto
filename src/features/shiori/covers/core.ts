@@ -58,7 +58,7 @@ export function assertRegistry(value: unknown): CoverRegistry {
     if (revision.styleVersion===ILLUSTRATION_STYLE ? (!validIllustrationDesign(revision.illustrationDesign)||revision.typography!==undefined) : revision.illustrationDesign!==undefined) throw new Error("Invalid illustration design");
     if (isLivingStyle(revision.styleVersion)) {
       if (revision.typography!==undefined && !validLivingTypography(revision.typography)) throw new Error("Invalid typography");
-      if (!validFamilyPalette(revision.visualFamily, revision.palette) || !revision.rendererVersion.startsWith(revision.styleVersion===ILLUSTRATION_STYLE?"shiori-render-living-v3-":"shiori-render-living-v2-")) throw new Error("Invalid Living Cloth family/palette/renderer");
+      if (!validFamilyPalette(revision.visualFamily, revision.palette, revision.styleVersion) || !revision.rendererVersion.startsWith(revision.styleVersion===ILLUSTRATION_STYLE?"shiori-render-living-v3-":"shiori-render-living-v2-")) throw new Error("Invalid Living Cloth family/palette/renderer");
       if (!revision.assets || revision.assets.master !== revision.artworkSha || [revision.assets.master,revision.assets.composed,revision.assets.preview,revision.assets.thumbnail].some(x=>typeof x!=="string"||!SHA.test(x)) || (revision.assets.importedPreview!==undefined&&!SHA.test(revision.assets.importedPreview))) throw new Error("Invalid Living Cloth assets");
     }
     if (!SHA.test(id) || revision.revisionId !== id || revisionId(revision) !== id || !["staged", "approved", "active", "superseded", "rejected"].includes(revision.status)) throw new Error("Corrupt cover revision");

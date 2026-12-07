@@ -1,1 +1,2 @@
 Living Cloth v3 — illustration only. B: PNG with genuine transparent outer edge, no text. D: rectangular painting, RGB/RGBA PNG. 512–2048 px each side, aspect ratio 1:2–2:1, <=20 MB. No cover canvas, title, Hanko, mockup or typography. Shiori composes the book. One-book direct intake only.
+Editorial collage direction: 3–5 book-specific motifs, cut painted paper, deliberate asymmetry and overlaps. No text, cloth, Hanko or decorative title strips in the asset; Shiori composes these. Natural linen is a shared neutral option for every v3 family.

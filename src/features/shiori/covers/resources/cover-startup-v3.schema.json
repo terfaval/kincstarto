@@ -456,7 +456,8 @@
                   "enum": [
                     "night_blue",
                     "jade",
-                    "cinnabar"
+                    "cinnabar",
+                    "natural_linen"
                   ]
                 }
               }
@@ -502,7 +503,8 @@
                   "enum": [
                     "cinnabar",
                     "indigo",
-                    "plum"
+                    "plum",
+                    "natural_linen"
                   ]
                 }
               }
@@ -571,7 +573,8 @@
                   "enum": [
                     "plum",
                     "night_blue",
-                    "sage"
+                    "sage",
+                    "natural_linen"
                   ]
                 }
               }
@@ -594,7 +597,8 @@
                   "enum": [
                     "night_blue",
                     "terracotta",
-                    "plum"
+                    "plum",
+                    "natural_linen"
                   ]
                 }
               }

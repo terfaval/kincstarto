@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { BookOpen, Bookmark, Check, Circle, Search, SlidersHorizontal, X, ChevronLeft, ChevronRight, ChevronDown, ArrowLeft } from "lucide-react";
-import { ILLUSTRATION_STYLE, isLivingStyle, livingEditionCredit, type ActiveCoverView } from "@/features/shiori/covers/styles";
+import { ILLUSTRATION_STYLE, isLivingStyle, livingEditionCredit, visibleSpineCredit, type ActiveCoverView } from "@/features/shiori/covers/styles";
 import type { SpiritBook, SpiritPath, SpiritPill, SpiritStatus } from "@/lib/spiritSchema";
 import ShioriPrivatePathPanel from "./ShioriPrivatePathPanel";
 import { orderShioriBooks } from "@/lib/shioriCatalog";
@@ -496,9 +496,10 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
                     const active = current?.id === book.id;
                     const cover=activeCovers[book.id];
                     const living=cover && isLivingStyle(cover.styleVersion) && !failedCovers.includes(cover.revisionId) ? cover : undefined;
+              const spineCredit=visibleSpineCredit(cover && !living ? book.author_display_short ?? book.author : livingEditionCredit(book),living?.styleVersion);
                     return (
                       <button key={book.id} data-cover-preview={previewBookId===book.id?"true":undefined} type="button" className={`${styles.spine} ${active ? styles.spineSelected : ""} ${living ? styles.livingSpine : styles[`spineFamily${spineVariant(book)}`]}`} style={bookStyle(book, groupByBook.get(book.id) ?? null,living)} aria-pressed={active} aria-label={`${book.author} - ${book.title}`} title={`${book.author}: ${book.title}`} onClick={() => selectBook(book)} onDoubleClick={() => onOpenBook(book)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); onOpenBook(book); } }}>
-                        <span className={styles.spineAuthor}>{cover && !living ? book.author_display_short ?? book.author : livingEditionCredit(book)}</span><span className={styles.spineTitle}>{book.title}</span>{living && <span className={styles.livingSpineMark} aria-hidden="true"/>}
+                        {spineCredit&&<span className={styles.spineAuthor}>{spineCredit}</span>}<span className={styles.spineTitle}>{book.title}</span>{living && <span className={styles.livingSpineMark} aria-hidden="true"/>}
                       </button>
                     );
                   })}
@@ -576,6 +577,7 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
               const status = coverStatusForBook(book, canManagePrivate, localStatusPreview);
               const cover=activeCovers[book.id];
               const living=cover && isLivingStyle(cover.styleVersion) && !failedCovers.includes(cover.revisionId) ? cover : undefined;
+              const spineCredit=visibleSpineCredit(cover && !living ? book.author_display_short ?? book.author : livingEditionCredit(book),living?.styleVersion);
               return (
                 <div className={styles.mobileBookItem} role="listitem" key={book.id}>
                   <button
@@ -588,7 +590,7 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
                     aria-label={`${COPY.detail}: ${book.author} – ${book.title}${canManagePrivate ? ` · Olvasottság: ${STATUS_LABELS[book.status]}` : status ? " · Helyi státuszikon-minta, nem valódi olvasottság" : ""}`}
                     title={`${book.author}: ${book.title}`}
                   >
-                    <span className={styles.spineAuthor}>{cover && !living ? book.author_display_short ?? book.author : livingEditionCredit(book)}</span>
+                    {spineCredit&&<span className={styles.spineAuthor}>{spineCredit}</span>}
                     <span className={styles.spineTitle}>{book.title}</span>{living && <span className={styles.livingSpineMark} aria-hidden="true"/>}
                     {status && !previewBookId && <PrivateCoverStatus status={status} />}
                   </button>

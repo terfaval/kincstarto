@@ -134,13 +134,26 @@
                   "#FFF9ED",
                   "#293330"
                 ]
+              },
+              "titleLayout": {
+                "const": "editorial"
+              },
+              "emphasisWord": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 127
               }
             },
             "required": [
               "scalePct",
               "verticalAlign",
               "ink"
-            ]
+            ],
+            "dependentRequired": {
+              "emphasisWord": [
+                "titleLayout"
+              ]
+            }
           }
         },
         "required": [
@@ -197,7 +210,8 @@
                   "enum": [
                     "night_blue",
                     "jade",
-                    "cinnabar"
+                    "cinnabar",
+                    "natural_linen"
                   ]
                 }
               }
@@ -243,7 +257,8 @@
                   "enum": [
                     "cinnabar",
                     "indigo",
-                    "plum"
+                    "plum",
+                    "natural_linen"
                   ]
                 }
               }
@@ -312,7 +327,8 @@
                   "enum": [
                     "plum",
                     "night_blue",
-                    "sage"
+                    "sage",
+                    "natural_linen"
                   ]
                 }
               }
@@ -335,7 +351,8 @@
                   "enum": [
                     "night_blue",
                     "terracotta",
-                    "plum"
+                    "plum",
+                    "natural_linen"
                   ]
                 }
               }

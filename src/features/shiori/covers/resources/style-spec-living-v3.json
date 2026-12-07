@@ -49,6 +49,16 @@
       "D"
     ],
     "minSide": 512,
-    "maxSide": 2048
+    "maxSide": 2048,
+    "titleLayouts": [
+      "centered (omitted)",
+      "editorial"
+    ],
+    "editorial": {
+      "defaultScalePct": 85,
+      "emphasisWord": "optional zero-based integer, 0–127, within title words",
+      "cloth": "deterministic woven texture",
+      "sharedNeutralPalette": "natural_linen"
+    }
   }
 }

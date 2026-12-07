@@ -76,8 +76,13 @@ export const livingFamilies: Record<string, string[]> = {
     "plum"
   ]
 };
-export function validFamilyPalette(family: unknown, palette: unknown): boolean {
-  return typeof family === "string" && typeof palette === "string" && Object.hasOwn(livingFamilies, family) && livingFamilies[family].includes(palette);
+// Natural linen is a shared neutral option in the illustration-first style only.
+export function familyPalettes(family:string, styleVersion:string=LIVING_STYLE): string[] {
+  const values=Object.hasOwn(livingFamilies,family)?livingFamilies[family]:[];
+  return styleVersion===ILLUSTRATION_STYLE && values.length && !values.includes("natural_linen")?[...values,"natural_linen"]:values;
+}
+export function validFamilyPalette(family: unknown, palette: unknown, styleVersion:string=LIVING_STYLE): boolean {
+  return typeof family === "string" && typeof palette === "string" && familyPalettes(family,styleVersion).includes(palette);
 }
 // Edition credit is presentation-only; never change the historical author or
 // translator in the editorial catalogue. The scoped ISBN guard prevents reuse
@@ -86,6 +91,10 @@ export function livingEditionCredit(book: {id:string; author:string; author_disp
   if (typeof book.author_display_short === "string" && book.author_display_short.trim()) return book.author_display_short;
   if (book.id === "a_het_taoista_mester" && typeof book.isbn === "string" && ["9638683902", "9789638683908"].includes(book.isbn.replace(/[-\s]/g, ""))) return "Eva Wong";
   return book.author;
+}
+// A known edition credit can still be displayed for an anonymous original.
+export function visibleSpineCredit(credit:string,styleVersion?:string):string {
+  return styleVersion===ILLUSTRATION_STYLE && /^(ismeretlen|unknown)( szerző| author)?$/iu.test(credit.trim())?"":credit;
 }
 export type ActiveCoverView = { revisionId: string; url: string; cloth?: string; text?: string; spineTone?: string; styleVersion?: string };
 export type RoomCoverPreview = { bookId:string; cover:ActiveCoverView };
@@ -145,10 +154,12 @@ export function encodeLivingContrastReport(report:LivingContrastReport):StoredLi
 
 export const ILLUSTRATION_STYLE = "shiori-cover-living-v3";
 export const isLivingStyle = (version: unknown) => version === LIVING_STYLE || version === ILLUSTRATION_STYLE;
-export type IllustrationDesign = { scalePct:number; verticalAlign:"upper"|"center"|"lower"; ink:LivingTypography["ink"] };
+export type IllustrationDesign = { scalePct:number; verticalAlign:"upper"|"center"|"lower"; ink:LivingTypography["ink"]; titleLayout?:"editorial"; emphasisWord?:number };
 export const defaultIllustrationDesign:IllustrationDesign = {scalePct:72,verticalAlign:"center",ink:"auto"};
+// Omission deliberately preserves the original v3 renderer and revision identity.
+export const defaultEditorialIllustrationDesign:IllustrationDesign = {scalePct:85,verticalAlign:"center",ink:"auto",titleLayout:"editorial"};
 export function validIllustrationDesign(value:unknown):value is IllustrationDesign {
   if(!value || typeof value!=="object" || Array.isArray(value)) return false;
   const v=value as Record<string,unknown>;
-  return Object.keys(v).length===3 && typeof v.scalePct==="number" && Number.isSafeInteger(v.scalePct) && v.scalePct>=45 && v.scalePct<=85 && ["upper","center","lower"].some(x=>x===v.verticalAlign) && ["auto",...textColors].some(x=>x===v.ink);
+  return Object.keys(v).every(k=>["scalePct","verticalAlign","ink","titleLayout","emphasisWord"].includes(k)) && (!Object.hasOwn(v,"titleLayout") || v.titleLayout==="editorial") && (!Object.hasOwn(v,"emphasisWord") || (v.titleLayout==="editorial" && typeof v.emphasisWord==="number" && Number.isSafeInteger(v.emphasisWord) && v.emphasisWord>=0 && v.emphasisWord<=127)) && typeof v.scalePct==="number" && Number.isSafeInteger(v.scalePct) && v.scalePct>=45 && v.scalePct<=85 && ["upper","center","lower"].some(x=>x===v.verticalAlign) && ["auto",...textColors].some(x=>x===v.ink);
 }

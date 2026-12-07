@@ -231,3 +231,52 @@ export async function renderCover(master: Uint8Array, display: CoverDisplay, lay
   const thumbnail = await sharp(composed).resize(160, 240).webp({ quality: 84 }).toBuffer();
   return { composed, preview, thumbnail };
 }
+
+// COVER-09: editorial type, using the same bundled Hungarian-safe glyphs.
+// This helper is independent of the legacy centered renderers.
+export function editorialText(display: CoverDisplay, emphasisWord?: number) {
+  const words=display.title.trim().split(/\s+/u);
+  if(!display.title.trim()) throw new Error("Missing cover title");
+  if(emphasisWord!==undefined && (!Number.isSafeInteger(emphasisWord)||emphasisWord<0||emphasisWord>=words.length)) throw new Error("A kiemelt címszó nem található a címben.");
+  const focus=emphasisWord??words.reduce((best,w,i)=>Array.from(w).length>Array.from(words[best]).length?i:best,0);
+  const author=display.author && !/^(ismeretlen|unknown)( szerző| author)?$/iu.test(display.author.trim())?display.author:null;
+  const translator=display.translator?`Fordította: ${display.translator}`:null;
+  // Fit to a bounded upper region; even long titles retain a separate art region.
+  for(let pct=100;pct>=35;pct-=5) {
+    const factor=pct/100;
+    let cursor=46,title="",secondary="",ribbon="",dash="";
+    function block(text:string,size:number,align:"left"|"right",kind:"title"|"secondary",width=864) {
+      if(!text)return;
+      const lines=wrap(text,size,width);
+      for(const line of lines){const shape=glyphs(line,size),x=align==="left"?78:946-shape.width;cursor+=size;
+        const svg=`<g transform="translate(${x.toFixed(3)},${cursor.toFixed(3)})">${shape.paths}</g>`;
+        if(kind==="title")title+=svg;else secondary+=svg;
+        cursor+=size*.23;
+      }
+    }
+    if(author){block(author,Math.max(24,36*factor),"left","secondary",720);dash=`<path d="M78 ${cursor+4}h76v7h-76Z"/>`;cursor+=25;}
+    block(words.slice(0,focus).join(" "),74*factor,"left","title");
+    // The feature word is intentionally oblique and stepped relative to the other lines.
+    // Use existing font outlines (no platform font lookup or new dependency).
+    const nominal=205*factor;
+    const size=Math.min(nominal,790/Math.max(1,measure(words[focus],1)));
+    if(size<22)continue;
+    const shape=glyphs(words[focus],size),x=100;
+    const rise=Math.min(24,shape.width*.025);
+    cursor+=size+rise;
+    const baseline=cursor;
+    const angle=-Math.atan2(rise,Math.max(1,shape.width))*180/Math.PI;
+    title+=`<g transform="translate(${x},${baseline.toFixed(3)}) rotate(${angle.toFixed(3)}) skewX(-11)">${shape.paths}</g>`;
+    // Cut paper is a separate, colour-adaptive graphic accent, not part of the PNG master.
+    const right=Math.min(970,x+shape.width+68),top=baseline-size*.92-rise,bottom=baseline+size*.23;
+    ribbon=`<path d="M42 ${bottom+13} L65 ${top+size*.35} Q${right*.43} ${top-8} ${right} ${top-2} L${right-35} ${top+size*.72} Q${right*.5} ${bottom+16} 42 ${bottom+13}Z"/>`;
+    cursor+=size*.14+4;
+    block(words.slice(focus+1).join(" "),88*factor,"right","title");
+    if(translator){cursor+=7;block(translator,Math.max(24,32*factor),"left","secondary");}
+    if(cursor<=528)return {title,secondary,ribbon,dash,artTop:Math.max(410,Math.ceil(cursor+24))};
+  }
+  // Very long or unusually segmented titles use the established fitting rule;
+  // never drop words or silently invent abbreviations.
+  const fitted=livingText({...display,author},{left:78,top:36,width:868,height:492});
+  return {...fitted,ribbon:"",dash:"",artTop:552};
+}
