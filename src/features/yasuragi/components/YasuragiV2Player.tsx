@@ -70,6 +70,8 @@ export default function YasuragiV2Player({ script, poses, switchGuides, mode }: 
   const knowledgeTabRef = useRef<HTMLButtonElement>(null);
   const alignmentTabRef = useRef<HTMLButtonElement>(null);
   const endHeadingRef = useRef<HTMLHeadingElement>(null);
+  const sceneRef = useRef<HTMLElement>(null);
+  const textStageRef = useRef<HTMLElement>(null);
   const view = viewV2Session(script, session);
   const node: V2Node | null = useMemo(() => script.nodes.find(item => item.id === session.nodeId) ?? null, [script, session.nodeId]);
   const isTransition = node?.type === "sequence" && node.presentation === "transition";
@@ -180,6 +182,14 @@ export default function YasuragiV2Player({ script, poses, switchGuides, mode }: 
 
   // A new node invalidates its previous popover; no focus/traversal state survives a transition.
   useEffect(() => { setEquipment(null); setInfo(null); }, [session.nodeId, session.phase]);
+
+  // An overflowing reader must start each new instruction at its beginning.
+  // The clock ticks do not reset scrolling; nor do they remount images or controls.
+  useEffect(() => {
+    if (info) return;
+    if (sceneRef.current) sceneRef.current.scrollTop = 0;
+    if (textStageRef.current) textStageRef.current.scrollTop = 0;
+  }, [view.nodeId, view.phase, view.text?.kind, view.text?.cueId, mini, miniWindow, info]);
 
   // Completion is a separate, calm screen. Focus its heading, not an old/removed decision button.
   useEffect(() => {
@@ -370,7 +380,7 @@ export default function YasuragiV2Player({ script, poses, switchGuides, mode }: 
           </div>
           <p>Csak akkor folytasd az eredeti pózzal, ha kényelmesen visszatértél abba. Ha egyik tartás sem megfelelő, helyezkedj el kényelmes, tehermentes helyzetben, és fejezd be a gyakorlást a Kilépés gombbal.</p>
         </div>
-      </section> : <section className={`${styles.playerScene} ${isTransition ? styles.transition : ""} ${view.phase === "decision" ? styles.decisionScene : ""} ${miniInfoOpen ? styles.compactInfoScene : ""}`} aria-label="V2 gyakorlás lejátszása" inert={exitDialog}>
+      </section> : <section ref={sceneRef} tabIndex={0} className={`${styles.playerScene} ${isTransition ? styles.transition : ""} ${view.phase === "decision" ? styles.decisionScene : ""} ${miniInfoOpen ? styles.compactInfoScene : ""}`} aria-label="V2 gyakorlás lejátszása" inert={exitDialog}>
         <div className={styles.visualStage} aria-label="Gyakorlás képei">
           {view.phase === "decision" ? <div className={styles.decisionChoiceStage} aria-describedby="yasuragi-decision-question">
             <span className={styles.eyebrow}>LEHETSÉGES FOLYTATÁSOK</span>
@@ -418,7 +428,7 @@ export default function YasuragiV2Player({ script, poses, switchGuides, mode }: 
             {visibleEquipment.length > 1 && <div className={styles.tipChoices}>{visibleEquipment.map(item => <button type="button" key={item.catalogKey} onClick={() => setEquipment(item)} aria-pressed={equipment.catalogKey === item.catalogKey}>{item.catalogKey}</button>)}</div>}
           </aside>}
         </div>
-        <section className={styles.textStage} aria-label="Gyakorlási útmutatás">
+        <section ref={textStageRef} tabIndex={0} className={styles.textStage} aria-label="Gyakorlási útmutatás">
           {info && infoPaused ? <div className={styles.infoPanel}>
             <p className={styles.infoPauseNotice}>Pózinformáció · a gyakorlás ideje szünetel</p>
             <div className={styles.tabRow} role="tablist" aria-label="Pózinformáció">
