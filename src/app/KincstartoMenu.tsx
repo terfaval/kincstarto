@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import styles from "./wreath.module.css";
 import HiddenAdminEntry from "./HiddenAdminEntry";
+import HomeCompass from "@/components/guide/HomeCompass";
 
 type RoomKey = "shiori" | "tamayura" | "yasuragi" | "kagami" | "kaori";
 type Room = {
@@ -121,6 +122,7 @@ export default function KincstartoMenu({ adminMode = false }: { adminMode?: bool
         </span>
       )}
       <h1 className={styles.visuallyHidden}>Kincstartó</h1>
+      {!adminMode && <HomeCompass rooms={rooms} />}
 
       <section className={styles.mainSection} aria-label={adminMode ? "Kincstartó admin főmenü" : "Kincstartó főmenü"}>
         <div className={styles.wreath}>
