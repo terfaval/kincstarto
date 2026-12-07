@@ -57,3 +57,39 @@
 .spineSample i { flex:none; width:10px; height:10px; background:#B44232; mask:url('/symbols/hanko-shiori.svg') center/contain no-repeat; }
 .mini { flex-wrap:wrap; }
 @media(max-width:600px) { .singleSettings {grid-template-columns:1fr;} }
+
+/* COVER-07: artwork-first workspace, bounded previews and compact controls. */
+.inventory { font-size:.8rem; color:#655848; }
+.inventory summary,.studio details summary { cursor:pointer; }
+.inventory .counts { margin:8px 0; }
+.bookHeading { display:grid; gap:4px; }
+.bookHeading p { font-size:.83rem; color:#625b4b; }
+.workbench { display:grid; grid-template-columns:minmax(0, .9fr) minmax(0,1.1fr); gap:18px; align-items:start; }
+.artStage { min-width:0; display:grid; gap:8px; justify-items:center; padding:12px; background:#eee8dc; border-radius:8px; }
+.stageCover,.stagePlaceholder { width:min(100%, 210px, 30dvh); aspect-ratio:2/3; object-fit:contain; border-radius:2px; }
+.stagePlaceholder { display:grid; place-content:center; text-align:center; color:#fff9ed; padding:12px; text-shadow:0 1px 3px #293330; font:600 1rem Georgia,serif; }
+.stagePlaceholder small { font:400 .72rem system-ui; margin-top:8px; }
+.artStage .filePick,.artStage .primary { width:100%; }
+.studio .primary { background:#294849; color:#fff9ed; }
+.controls,.reviewAside { display:grid; gap:9px; min-width:0; }
+.controls small { color:#625b4b; font-size:.75rem; }
+.choiceField { border:0; padding:0; margin:0; min-width:0; }
+.choiceField legend { font-size:.81rem; margin-bottom:4px; }
+.choices { display:flex; gap:6px; }
+.choices button { flex:1; min-width:0; display:grid; justify-items:center; align-content:start; gap:4px; font-size:.72rem; padding:5px; }
+.choices button[aria-pressed="true"] { outline:2px solid #3f8171; outline-offset:-2px; background:#e9f0e7; }
+.colorTile { display:block; width:100%; height:24px; border-radius:3px; border:1px solid #0002; }
+.layoutTile { display:block; position:relative; width:34px; height:51px; border-radius:2px; }
+.layoutTile::before { content:""; position:absolute; top:9px; left:8px; right:8px; height:2px; background:#eee8d6; box-shadow:0 4px #eee8d6; }
+.layoutTile i { position:absolute; display:block; background:#e4dbca; }
+.layoutB i { inset:23px 4px 8px; border-radius:60% 35% 45% 20%; }
+.layoutD i { inset:21px 5px 6px; }
+.studio .checkLine { display:flex; align-items:center; gap:7px; }
+.reviewGrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; align-items:start; }
+.heroPreview { margin:0; display:grid; justify-items:center; gap:5px; font-size:.74rem; }
+.studio .heroPreview button { padding:0; border:0; background:none; cursor:zoom-in; width:min(100%, 250px, 34dvh); }
+.heroPreview img { width:100%; aspect-ratio:2/3; display:block; object-fit:contain; }
+.reviewAside .images img { max-height:140px; }
+.contrastInfo { display:grid; gap:4px; border:1px solid #b6ad98; border-radius:6px; padding:8px; font-size:.78rem; }
+.hashLine { overflow-wrap:anywhere; font-size:.75rem; }
+@media(max-width:600px) { .workbench,.reviewGrid {grid-template-columns:1fr;} .contactSheet {padding:8px;} }

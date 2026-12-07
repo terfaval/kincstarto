@@ -107,3 +107,38 @@ export function livingSpinePalette(key:string) {
   }
   throw new Error("Living Cloth spine contrast failed");
 }
+
+// Cover-only settings; spine contrast remains independent. Old manifests omit this object.
+export type LivingTypography = { ink: "auto" | "#F4EFE4" | "#FFF9ED" | "#293330"; toneCorrection: boolean };
+export const defaultLivingTypography: LivingTypography = {ink:"auto",toneCorrection:false};
+export function validLivingTypography(value: unknown): value is LivingTypography {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const v=value as Record<string,unknown>;
+  return Object.keys(v).length===2 && ["auto","#F4EFE4","#FFF9ED","#293330"].includes(String(v.ink)) && typeof v.ink==="string" && typeof v.toneCorrection==="boolean";
+}
+export type LivingContrastReport = { ink:string; title:number; secondary:number|null; correction:number; warning:boolean };
+
+// Private preflight storage uses the integer-only strict JSON parser. Encode
+// measured ratios as canonical decimal strings, without rounding or changing
+// the numeric renderer/API report. Never relax the shared JSON number policy.
+export type StoredLivingContrastReport = { encoding:"decimal-v1"; ink:string; title:string; secondary:string|null; correction:string; warning:boolean };
+export function decodeLivingContrastReport(value:unknown):LivingContrastReport {
+  const invalid=()=>new Error("Corrupt preflight contrast report");
+  if(!value || typeof value!=="object" || Array.isArray(value)) throw invalid();
+  const v=value as Record<string,unknown>;
+  if(Object.keys(v).length!==6 || v.encoding!=="decimal-v1" || typeof v.ink!=="string" || !textColors.includes(v.ink) || typeof v.warning!=="boolean") throw invalid();
+  function decimal(raw:unknown,min:number,max:number):number {
+    if(typeof raw!=="string" || raw.length>32 || !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(raw)) throw invalid();
+    const n=Number(raw);
+    if(!Number.isFinite(n) || n<min || n>max || String(n)!==raw) throw invalid();
+    return n;
+  }
+  const title=decimal(v.title,1,21),secondary=v.secondary===null?null:decimal(v.secondary,1,21),correction=decimal(v.correction,0,.25);
+  if(v.warning!==(title<3 || (secondary!==null && secondary<4.5))) throw invalid();
+  return {ink:v.ink,title,secondary,correction,warning:v.warning};
+}
+export function encodeLivingContrastReport(report:LivingContrastReport):StoredLivingContrastReport {
+  const encoded:StoredLivingContrastReport={encoding:"decimal-v1",ink:report.ink,title:String(report.title),secondary:report.secondary===null?null:String(report.secondary),correction:String(report.correction),warning:report.warning};
+  decodeLivingContrastReport(encoded);
+  return encoded;
+}

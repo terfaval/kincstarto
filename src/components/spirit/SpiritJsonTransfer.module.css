@@ -71,3 +71,7 @@
 .studioTabs button[aria-selected="true"] { background:#294849; color:#fff6dd; }
 
 .panel .closeButton,.panel .closeButton svg { color:#534537; stroke:#534537; }
+
+.coverPanel { gap:.7rem; }
+.coverPanel .studioTabs { padding-bottom:0; }
+.coverPanel .headingTitle { font-size:clamp(1.25rem,2.4vw,1.65rem); }

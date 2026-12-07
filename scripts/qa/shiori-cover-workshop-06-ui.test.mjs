@@ -7,7 +7,7 @@ test('06: one book is default, PNG-only UI derives manifest from exact server ex
  assert.match(studio,/useState<"single" \| "export" \| "proposals" \| "active">\("single"\)/);
  assert.match(studio,/body:JSON\.stringify\(\{action:"export",styleVersion:LIVING_STYLE,transport:"json",selection:\[single\]\}\)/);
  assert.match(studio,/digest!==response\.headers\.get\("X-Shiori-Startup-Sha"\)/);
- assert.match(studio,/singleCoverManifest\(JSON\.parse\(new TextDecoder\(\)\.decode\(bytes\)\),digest,single\)/);
+ assert.match(studio,/singleCoverManifest\(JSON\.parse\(new TextDecoder\(\)\.decode\(bytes\)\),digest,single,typography\)/);
  assert.match(studio,/new File\(\[image\],"s001.png"/);
  assert.match(studio,/draft\.key!==key/);
  assert.match(studio,/remembered\.sha === zipSha/);
@@ -32,4 +32,15 @@ test('06: Living Cloth front keeps a 2:3 canvas and no legacy faux binding; Hank
  assert.match(css,/\.bookCover\.livingCover::before,\.bookCover\.livingCover::after \{ display:none/);
  assert.match(css,/\.livingSpineMark \{[^}]*mask:url\('\/symbols\/hanko-shiori\.svg'\)/);
  assert.match(css,/\.spine\.livingSpine::before,\.spine\.livingSpine::after \{ display:none/);
+});
+
+test('07: preview-first UI retains explicit gates and offers opt-in typography',()=>{
+ assert.match(studio,/useState<LivingTypography>\(defaultLivingTypography\)/);
+ assert.match(studio,/checked=\{typography\.toneCorrection\}/);
+ assert.match(studio,/p\.contrastReport\.warning/);
+ assert.match(studio,/revisePreview\(p\)/);
+ assert.match(studio,/className=\{styles\.heroPreview\}/);
+ assert.match(studio,/className=\{styles\.colorTile\}/);
+ assert.match(studio,/aria-pressed=\{single\.preferredLayout===layout\}/);
+ assert.match(route,/contrastReport:p\.contrastReport/);
 });

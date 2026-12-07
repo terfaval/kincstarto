@@ -4,7 +4,7 @@ import {readFile,mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import sharp from 'sharp';
-import {createStartup,readLedger,startupZip,initRegistry,readRegistry,preflightResult,importPreflight,applyTransition,activeView} from '../../src/features/shiori/covers/workflow.ts';
+import {createStartup,readLedger,startupZip,initRegistry,readRegistry,readPreflight,preflightResult,importPreflight,applyTransition,activeView} from '../../src/features/shiori/covers/workflow.ts';
 import {validateStartup,validateResult,parseStrictJson,openCoverZip,writeCoverZip} from '../../src/features/shiori/covers/package.ts';
 import {createUpload,putChunk,completeUpload,MAX_CHUNK} from '../../src/features/shiori/covers/upload.ts';
 import {resolvePublicCover} from '../../src/features/shiori/covers/public.ts';
@@ -28,7 +28,7 @@ function manifest(out){return{format:'shiori.cover-direct.v1',exportId:out.start
 const png=(name,data)=>new File([data],name,{type:'image/png'});
 async function pack(doc,images){return Buffer.from(await (await directUploadFile(new File([JSON.stringify(doc)],'result.json'),images)).arrayBuffer());}
 async function local(payload,fn){const dir=await mkdtemp(join(tmpdir(),'shiori-living-test-'));try{const path=join(dir,'result.bin');await writeFile(path,payload);return await fn(path);}finally{await rm(dir,{recursive:true,force:true});}}
-async function upload(store,payload){const session=await createUpload(store,payload.length,sha256(payload));for(let offset=0,i=0;offset<payload.length;offset+=MAX_CHUNK,i++){const part=payload.subarray(offset,offset+MAX_CHUNK);await putChunk(store,session.id,i,offset,sha256(part),part);}const result=await completeUpload(store,live,session.id);assert.equal((await completeUpload(store,live,session.id)).id,result.id);return result;}
+async function upload(store,payload){const session=await createUpload(store,payload.length,sha256(payload));for(let offset=0,i=0;offset<payload.length;offset+=MAX_CHUNK,i++){const part=payload.subarray(offset,offset+MAX_CHUNK);await putChunk(store,session.id,i,offset,sha256(part),part);}const result=await completeUpload(store,live,session.id);assert.deepEqual(await completeUpload(store,live,session.id),result);assert.deepEqual(await readPreflight(store,result.id),result);return result;}
 
 test('v2 standalone JSON and matching ZIP use identical ledger bytes; v1 export still valid',async()=>{
   const out=await setup(2);assert.equal(out.stream,null);assert.equal(out.startup.format,'shiori.cover-startup.v2');assert.equal(out.startupSha,sha256(out.startupBytes));assert.deepEqual(out.startup.references,[]);
@@ -40,7 +40,15 @@ test('v2 standalone JSON and matching ZIP use identical ledger bytes; v1 export 
 });
 test('direct multi-slot upload -> preflight -> staged -> approval -> activation, optional preview absent',async()=>{
   const out=await setup(2),doc=manifest(out),payload=await pack(doc,[png('s002.png',master2),png('s001.png',master)]);
-  const pre=await upload(out.store,payload);assert.equal(pre.prepared.length,2);assert.equal(Object.keys((await readRegistry(out.store)).registry.revisions).length,0);
+  const pre=await upload(out.store,payload);assert.equal(pre.prepared.length,2);
+  const stored=[...out.store.data.entries()].find(([path])=>path.endsWith(`/preflights/${pre.id}.json`));assert.ok(stored);
+  const raw=parseStrictJson(stored[1].bytes);assert.equal(raw.prepared[0].contrastReport.encoding,'decimal-v1');assert.equal(typeof raw.prepared[0].contrastReport.title,'string');assert.equal(typeof raw.prepared[0].contrastReport.correction,'string');assert.equal(Number(raw.prepared[0].contrastReport.title),pre.prepared[0].contrastReport.title);
+  assert.throws(()=>parseStrictJson(Buffer.from('{"ratio":3.25}')),/Unsafe JSON number/);
+  // Old preflights had no report; they must remain readable. Reject malformed new reports.
+  const old=structuredClone(raw);for(const p of old.prepared)delete p.contrastReport;
+  out.store.data.set(stored[0],{...stored[1],bytes:Buffer.from(JSON.stringify(old))});assert.equal((await readPreflight(out.store,pre.id)).prepared[0].contrastReport,undefined);
+  const broken=structuredClone(raw);broken.prepared[0].contrastReport.title='Infinity';out.store.data.set(stored[0],{...stored[1],bytes:Buffer.from(JSON.stringify(broken))});await assert.rejects(()=>readPreflight(out.store,pre.id),/Corrupt preflight contrast report/);
+  out.store.data.set(stored[0],stored[1]);assert.equal(Object.keys((await readRegistry(out.store)).registry.revisions).length,0);
   for(const p of pre.prepared){assert.equal(p.revision.styleVersion,LIVING_STYLE);assert.equal(p.revision.assets.importedPreview,undefined);assert.equal(p.paths.importedPreview,undefined);assert.ok(p.revision.visualFamily);}
   const imported=await importPreflight(out.store,live,pre.id,pre.registryEtag);assert.equal(imported.replay,false);assert.equal((await importPreflight(out.store,live,pre.id,pre.registryEtag)).replay,true);
   const ids=imported.receipt.revisionIds;let reg=await readRegistry(out.store);assert.deepEqual(activeView(reg.registry,live),{});
@@ -74,8 +82,11 @@ test('Living v2 optional ZIP uses its own schema and verified external preview',
 
 test('06: automatic single-book manifest uses authenticated ledger and cannot publish before explicit gates',async()=>{
  const out=await setup(),choice=choose(library.books[0],0);
- const doc=singleCoverManifest(out.startup,out.startupSha,choice);validateResult(doc);
+ const typography={ink:"#FFF9ED",toneCorrection:false};
+ const doc=singleCoverManifest(out.startup,out.startupSha,choice,typography);validateResult(doc);
+ for(const invalid of [{ink:"red",toneCorrection:false},{ink:"auto",toneCorrection:"false"},{ink:"auto",toneCorrection:false,approval:true}]){const bad=structuredClone(doc);bad.covers[0].typography=invalid;assert.throws(()=>validateResult(bad),/schema/);}
  const pre=await upload(out.store,await pack(doc,[png('s001.png',master)]));
+ assert.deepEqual(pre.prepared[0].revision.typography,typography);assert.equal(pre.prepared[0].contrastReport.ink,typography.ink);assert.equal(pre.prepared[0].contrastReport.correction,0);
  let reg=await readRegistry(out.store);assert.deepEqual(activeView(reg.registry,live),{});assert.equal(Object.keys(reg.registry.revisions).length,0);
  const receipt=await importPreflight(out.store,live,pre.id,pre.registryEtag);const ids=receipt.receipt.revisionIds;
  reg=await readRegistry(out.store);assert.deepEqual(activeView(reg.registry,live),{});

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import sharp from "sharp";
-import { LIVING_STYLE, livingPalettes } from "./styles.ts";
+import { LIVING_STYLE, livingPalettes, defaultLivingTypography, validLivingTypography, type LivingTypography, type LivingContrastReport } from "./styles.ts";
 import { sha256, type CoverDisplay } from "./core.ts";
 
 const fontkit = createRequire(import.meta.url)("fontkit") as { create(bytes: Buffer): Font };
@@ -28,7 +28,7 @@ export const RENDERER_VERSION = `shiori-render-v1-${sha256(latinBytes).slice(0, 
 // Use the official Hanko artwork, clipped by its own viewBox, not a generated glyph.
 const hankoSource = readFileSync(join(process.cwd(), "public/symbols/hanko-shiori.svg"), "utf8");
 const hanko = hankoSource.slice(hankoSource.indexOf("<svg")).replace(/#ED3E1A/gi, "#B44232");
-export const LIVING_RENDERER_VERSION = RENDERER_VERSION.replace("shiori-render-v1", "shiori-render-living-v2-3") + "-" + sha256(hanko).slice(0,12);
+export const LIVING_RENDERER_VERSION = RENDERER_VERSION.replace("shiori-render-v1", "shiori-render-living-v2-4") + "-" + sha256(hanko).slice(0,12);
 
 function glyphFont(char: string) {
   const code = char.codePointAt(0)!;
@@ -107,16 +107,16 @@ function livingText(display: CoverDisplay, z:ReturnType<typeof zone>) {
   // Fit every line before contrast sampling; title remains the largest element.
   for(let size=108;size>=44;size-=2) for(const secondary of [42,38,34,30,26]) {
     try {
-      let svg="", cursor=z.top+8;
-      function line(text:string, fontSize:number, maxLines:number) {
+      let titleSvg="", secondarySvg="", cursor=z.top+8;
+      function line(text:string, fontSize:number, maxLines:number, isTitle=false) {
         const baseline=cursor+fontSize;
         const fitted=textPaths(text,fontSize,512,baseline,z.width-16,fontSize*1.17,maxLines);
-        svg+=fitted.svg; cursor=baseline+fitted.height-fontSize*1.17+fontSize*.36;
+        if(isTitle) titleSvg+=fitted.svg; else secondarySvg+=fitted.svg; cursor=baseline+fitted.height-fontSize*1.17+fontSize*.36;
       }
       if(display.author) { line(display.author,secondary,3); cursor+=14; }
-      line(title,size,8);
+      line(title,size,8,true);
       if(translator) { cursor+=16; line(translator,secondary,3); }
-      if(cursor<=z.top+z.height-8) return svg;
+      if(cursor<=z.top+z.height-8) return {title:titleSvg,secondary:secondarySvg};
     } catch(error) {if(String(error).includes("Missing cover font glyph")) throw error;}
   }
   throw new Error("Living Cloth: a cím és a szerzői adatok nem férnek el a szövegzónában.");
@@ -127,58 +127,63 @@ function livingText(display: CoverDisplay, z:ReturnType<typeof zone>) {
 function livingTextOverlay(paths: string, text: string) {
   return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1536" viewBox="0 0 1024 1536"><g fill="${text}">${paths}</g></svg>`);
 }
-async function livingTitleBackground(master: Uint8Array, titleZone: ReturnType<typeof zone>, preferred: string, paths: string) {
+async function livingTitleBackground(master: Uint8Array, titleZone: ReturnType<typeof zone>, preferred: string, paths: {title:string;secondary:string}, typography: LivingTypography) {
   const raw = await sharp(master).toColourspace("srgb").removeAlpha().raw().toBuffer();
-  const mask = await sharp(livingTextOverlay(paths,"#FFFFFF")).ensureAlpha().raw().toBuffer();
   const {left, top, width, height} = titleZone;
-  const occupied: number[] = [];
   let lastGlyphY=top;
-  for(let y=0;y<1536;y++) for(let x=0;x<1024;x++) {
-    const pixel=y*1024+x;
-    if(mask[pixel*4+3]===0) continue;
-    // Never let an overflowing glyph enter the painting or the footer.
-    if(y<top || y>=top+height || x<left || x>=left+width) throw new Error("Living Cloth: a felirat kilép a szövegzónából.");
-    occupied.push(pixel*3);
-    lastGlyphY=y;
+  async function occupied(paths:string) {
+    const result:number[]=[];
+    if(!paths) return result;
+    const mask=await sharp(livingTextOverlay(paths,"#FFFFFF")).ensureAlpha().raw().toBuffer();
+    for(let pixel=0;pixel<1024*1536;pixel++) {
+      if(mask[pixel*4+3]===0) continue;
+      const x=pixel%1024,y=Math.floor(pixel/1024);
+      if(y<top || y>=top+height || x<left || x>=left+width) throw new Error("Living Cloth: a felirat kilép a szövegzónából.");
+      result.push(pixel*3); lastGlyphY=Math.max(lastGlyphY,y);
+    }
+    return result;
   }
-  if(!occupied.length) throw new Error("Living Cloth: üres feliratmaszk.");
-  const colors = [preferred, ...["#F4EFE4", "#FFF9ED", "#293330"].filter(x => x !== preferred)];
+  const title=await occupied(paths.title),secondary=await occupied(paths.secondary);
+  if(!title.length) throw new Error("Living Cloth: üres címmaszk.");
+  const colors = typography.ink==="auto" ? [preferred,...["#F4EFE4","#FFF9ED","#293330"].filter(x=>x!==preferred)] : [typography.ink];
   const linear = Array.from({length:256}, (_,i) => {const v=i/255; return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});
-  const mix = (v: number, target: number, amount: number) => Math.round(v*(1-amount)+target*amount);
-  let choice: {text:string; amount:number; target:number}|undefined;
-  // Minimise the correction first; prefer the palette's text tone at equal correction.
-  for (const amount of [0,.025,.05,.075,.10,.125,.15,.175,.20,.225,.25]) {
-    for (const text of colors) {
-      const target = text === "#293330" ? 255 : 0, l = luminance(text);
-      let ok=true;
-      for(const i of occupied) {
-        const b=.2126*linear[mix(raw[i],target,amount)]+.7152*linear[mix(raw[i+1],target,amount)]+.0722*linear[mix(raw[i+2],target,amount)];
-        if ((Math.max(l,b)+.05)/(Math.min(l,b)+.05)<4.5) {ok=false;break;}
-        // Require the same polarity throughout; do not allow mixed light/dark text backgrounds.
-        if(target===0 ? b>=l : b<=l) {ok=false;break;}
-      }
-      if(ok) {choice={text,amount,target};break;}
+  const mix=(v:number,target:number,amount:number)=>Math.round(v*(1-amount)+target*amount);
+  function measure(indices:number[], ink:string, amount:number, target:number) {
+    const l=luminance(ink); let min=21;
+    for(const i of indices) {
+      const b=.2126*linear[mix(raw[i],target,amount)]+.7152*linear[mix(raw[i+1],target,amount)]+.0722*linear[mix(raw[i+2],target,amount)];
+      min=Math.min(min,(Math.max(l,b)+.05)/(Math.min(l,b)+.05));
     }
-    if(choice) break;
+    return min;
   }
-  if(!choice) throw new Error("Living Cloth: a feliratok mögötti kontraszt nem megfelelő (4,5:1); kérj nyugodtabb, világosabb/sötétebb vásznat.");
-  if(choice.amount===0) return {base:master,text:choice.text,correction:0};
-  // A full-width wash over the quiet upper cloth avoids rectangular panels or
-  // glyph halos. Keep full strength through the last glyph, then fade smoothly
-  // to zero at the end of the reserved title zone, before either B/D painting.
-  // Very tall titles have at least the existing 28px gap before the artwork.
-  const fadeStart=lastGlyphY;
-  const fadeEnd=Math.max(top+height,fadeStart+28);
-  for(let y=0; y<fadeEnd; y++) {
-    const t=Math.max(0,Math.min(1,(fadeEnd-y)/(fadeEnd-fadeStart)));
-    const a=choice.amount*t*t*(3-2*t);
-    for(let x=0;x<1024;x++) {
-      const i=(y*1024+x)*3; for(let k=0;k<3;k++) raw[i+k]=mix(raw[i+k],choice.target,a);
+  // Artwork guidance, not a WCAG certification: large title and smaller credits
+  // have different targets. Measure the actual glyph background, not the whole zone.
+  type Candidate={report:LivingContrastReport;score:number;target:number};
+  let best:Candidate|undefined;
+  for(const amount of typography.toneCorrection?[0,.025,.05,.075,.10,.125,.15,.175,.20,.225,.25]:[0]) {
+    let atAmount:Candidate|undefined;
+    for(const ink of colors) {
+      const target=ink==="#293330"?255:0;
+      const t=measure(title,ink,amount,target), c=secondary.length?measure(secondary,ink,amount,target):null;
+      const score=Math.min(t/3,c===null?Infinity:c/4.5);
+      const candidate={report:{ink,title:t,secondary:c,correction:amount,warning:t<3||(c!==null&&c<4.5)},score,target};
+      if(!atAmount || score>atAmount.score) atAmount=candidate;
     }
+    if(!atAmount) throw new Error("Living Cloth: nincs betűszín.");
+    if(!best || atAmount.score>best.score) best=atAmount;
+    if(!atAmount.report.warning) {best=atAmount;break;}
   }
-  return {base:await sharp(raw,{raw:{width:1024,height:1536,channels:3}}).png().toBuffer(),text:choice.text,correction:choice.amount};
+  if(!best) throw new Error("Living Cloth: nincs kontraszteredmény.");
+  if(best.report.correction===0) return {base:master,report:best.report};
+  // Explicit opt-in only. Preserve the artwork and fade out before its zone.
+  const fadeStart=lastGlyphY,fadeEnd=Math.max(top+height,fadeStart+28);
+  for(let y=0;y<fadeEnd;y++) {
+    const t=Math.max(0,Math.min(1,(fadeEnd-y)/(fadeEnd-fadeStart))),a=best.report.correction*t*t*(3-2*t);
+    for(let x=0;x<1024;x++) {const i=(y*1024+x)*3;for(let k=0;k<3;k++)raw[i+k]=mix(raw[i+k],best.target,a);}
+  }
+  return {base:await sharp(raw,{raw:{width:1024,height:1536,channels:3}}).png().toBuffer(),report:best.report};
 }
-export async function renderCover(master: Uint8Array, display: CoverDisplay, layout: "B" | "D", paletteName: string, styleVersion = "shiori-cover-classic-v1") {
+export async function renderCover(master: Uint8Array, display: CoverDisplay, layout: "B" | "D", paletteName: string, styleVersion = "shiori-cover-classic-v1", typography:LivingTypography=defaultLivingTypography) {
   await inspectMaster(master);
   const living = styleVersion === LIVING_STYLE;
   if (!living && styleVersion !== "shiori-cover-classic-v1") throw new Error("Unknown cover style");
@@ -187,14 +192,15 @@ export async function renderCover(master: Uint8Array, display: CoverDisplay, lay
   if (!living && contrast(palette.cloth, palette.text) < 4.5) throw new Error("Cover palette lacks text contrast");
   const titleZone = zone(spec.titleZone), artZone = zone(spec.artZone), footerZone = zone(spec.footerZone);
   if(living) {
+    if(!validLivingTypography(typography)) throw new Error("Invalid Living Cloth typography");
     const paths = livingText(display,titleZone);
-    const background = await livingTitleBackground(master,titleZone,livingPalette.text,paths);
-    const overlay = livingTextOverlay(paths,background.text);
+    const background = await livingTitleBackground(master,titleZone,livingPalette.text,paths,typography);
+    const overlay = livingTextOverlay(paths.title+paths.secondary,background.report.ink);
     const icon = await sharp(Buffer.from(hanko)).resize(90,90).png().toBuffer();
     const composed=await sharp(background.base).composite([{input:overlay,left:0,top:0},{input:icon,left:467,top:footerZone.top+Math.floor((footerZone.height-90)/2)}]).removeAlpha().png({compressionLevel:9,adaptiveFiltering:false}).toBuffer();
     const preview=await sharp(composed).resize(640,960).webp({quality:90}).toBuffer();
     const thumbnail=await sharp(composed).resize(160,240).webp({quality:84}).toBuffer();
-    return {composed,preview,thumbnail};
+    return {composed,preview,thumbnail,contrastReport:background.report};
   }
   const title = display.title?.trim(); if (!title) throw new Error("Missing cover title");
   const extra = [display.author, display.translator].filter((x): x is string => !!x);

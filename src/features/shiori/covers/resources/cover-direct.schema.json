@@ -112,6 +112,27 @@
                   "psychology_self_knowledge",
                   "literature_myth"
                 ]
+              },
+              "typography": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "ink": {
+                    "enum": [
+                      "auto",
+                      "#F4EFE4",
+                      "#FFF9ED",
+                      "#293330"
+                    ]
+                  },
+                  "toneCorrection": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "ink",
+                  "toneCorrection"
+                ]
               }
             },
             "required": [

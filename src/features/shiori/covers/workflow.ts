@@ -9,6 +9,7 @@ import { PREFIX, SHA, STYLE_VERSION, activeCoverForBook, assertRegistry, coverIn
 import { parseStrictJson, validateStartup, validateResult, verifyDescriptor, inspectReviewMarkdown, openCoverZip, type Descriptor } from "./package.ts";
 import { LIVING_STYLE, livingPalettes, livingSpinePalette, validFamilyPalette, type ActiveCoverView } from "./styles.ts";
 import { openDirectPayload } from "./direct-reader.ts";
+import { defaultLivingTypography, encodeLivingContrastReport, decodeLivingContrastReport, type LivingTypography, type LivingContrastReport, type StoredLivingContrastReport } from "./styles.ts";
 import { inspectImportedPreview, inspectMaster, renderCover, RENDERER_VERSION, LIVING_RENDERER_VERSION } from "./renderer.ts";
 import { saveImmutable, type CoverStore } from "./store.ts";
 
@@ -113,11 +114,15 @@ export async function startupZip(store: CoverStore, ledger: Ledger) {
   zip.end();return zip.outputStream;
 }
 
-type Proposal = { slotId: string; bookId: string; coverInputSha: string; expectedActiveRevision: string | null; outcome: "proposal"; layout: "B" | "D"; palette: string; concept: string; artwork: Descriptor | {filename:string}; preview?: Descriptor; visualFamily?: string; reviewNotes?: string };
+type Proposal = { slotId: string; bookId: string; coverInputSha: string; expectedActiveRevision: string | null; outcome: "proposal"; layout: "B" | "D"; palette: string; concept: string; artwork: Descriptor | {filename:string}; preview?: Descriptor; visualFamily?: string; reviewNotes?: string; typography?:LivingTypography };
 type Skipped = { slotId: string; bookId: string; coverInputSha: string; expectedActiveRevision: string | null; outcome: "skipped"; reason: string };
 type Result = { format: string; exportId: string; baseSha: string; styleVersion: string; origin: string; startupSha: string; covers: (Proposal | Skipped)[]; review?: Descriptor };
-export type Prepared = { slotId: string; bookId: string; revision: CoverRevision; paths: Record<string, string> };
+export type Prepared = { slotId: string; bookId: string; revision: CoverRevision; paths: Record<string, string>; contrastReport?:LivingContrastReport };
 export type Preflight = { version: 1; id: string; exportId: string; resultSha: string; startupSha: string; baseSha: string; registryEtag: string; prepared: Prepared[]; skipped: { slotId: string; reason: string }[]; createdAt: string };
+type StoredPreflight = Omit<Preflight,"prepared"> & { prepared: (Omit<Prepared,"contrastReport"> & {contrastReport?:StoredLivingContrastReport})[] };
+function storedPreflight(preflight:Preflight):StoredPreflight {
+  return {...preflight,prepared:preflight.prepared.map(({contrastReport,...p})=>({...p,...(contrastReport===undefined?{}:{contrastReport:encodeLivingContrastReport(contrastReport)})}))};
+}
 function assertFresh(live: LiveCatalog, registry: CoverRegistry, ledger: Ledger) {
   if (!live.schemaCompatible || live.sha256 !== ledger.startup.baseSha) throw new Error("A katalógus módosult; új export szükséges.");
   const byId = new Map(live.library.books.map(b => [b.id, b]));
@@ -169,7 +174,7 @@ export async function preflightResult(store: CoverStore, live: LiveCatalog, zipP
         importedPreview=await archive.read(previewPath);
         verifyDescriptor(item.artwork,master);verifyDescriptor(item.preview,importedPreview);await inspectImportedPreview(importedPreview);
       }
-      const rendered=await renderCover(master,slot.display,item.layout,item.palette,manifest.styleVersion);
+      const rendered=await renderCover(master,slot.display,item.layout,item.palette,manifest.styleVersion,item.typography);
       const saved = {
         master: await saveImmutable(store, "master", master, "png", "image/png"),
         ...(importedPreview ? {importedPreview:await saveImmutable(store,"imported-preview",importedPreview,"webp","image/webp")} : {}),
@@ -177,12 +182,12 @@ export async function preflightResult(store: CoverStore, live: LiveCatalog, zipP
         preview: await saveImmutable(store, "preview", rendered.preview, "webp", "image/webp"),
         thumbnail: await saveImmutable(store, "thumbnail", rendered.thumbnail, "webp", "image/webp"),
       };
-      const immutable = { bookId: slot.book.id, artworkSha: saved.master.hash, coverInputSha: slot.coverInputSha, displaySha: displaySha(slot.display), layout: item.layout, palette: item.palette, styleVersion:manifest.styleVersion, rendererVersion:living ? LIVING_RENDERER_VERSION : RENDERER_VERSION, ...(living ? {visualFamily:item.visualFamily} : {}) };
+      const immutable = { bookId: slot.book.id, artworkSha: saved.master.hash, coverInputSha: slot.coverInputSha, displaySha: displaySha(slot.display), layout: item.layout, palette: item.palette, styleVersion:manifest.styleVersion, rendererVersion:living ? LIVING_RENDERER_VERSION : RENDERER_VERSION, ...(living ? {visualFamily:item.visualFamily,typography:item.typography??defaultLivingTypography} : {}) };
       const revision: CoverRevision = { ...immutable, revisionId: revisionId(immutable), status: "staged", parentRevision: slot.expectedActiveRevision, sourceExportId: manifest.exportId, createdAt: new Date().toISOString(), concept: item.concept, assets: { master: saved.master.hash, ...(saved.importedPreview ? {importedPreview:saved.importedPreview.hash} : {}), composed: saved.composed.hash, preview: saved.preview.hash, thumbnail: saved.thumbnail.hash } };
-      prepared.push({ slotId: item.slotId, bookId: item.bookId, revision, paths: Object.fromEntries(Object.entries(saved).map(([role, asset]) => [role, asset.path])) });
+      prepared.push({ slotId: item.slotId, bookId: item.bookId, revision, ...("contrastReport" in rendered && rendered.contrastReport ? {contrastReport:rendered.contrastReport}:{}), paths: Object.fromEntries(Object.entries(saved).map(([role, asset]) => [role, asset.path])) });
     }
     const preflight: Preflight = { version: 1, id, exportId: manifest.exportId, resultSha, startupSha: manifest.startupSha, baseSha: manifest.baseSha, registryEtag: etag, prepared, skipped, createdAt: new Date().toISOString() };
-    try { await store.create(preflightPath(preflight.id), Buffer.from(JSON.stringify(preflight)), "application/json"); }
+    try { await store.create(preflightPath(preflight.id), Buffer.from(JSON.stringify(storedPreflight(preflight))), "application/json"); }
     catch (error) {
       const saved = await findPreflight(store, id);
       if (!saved || saved.resultSha !== resultSha) throw error;
@@ -194,9 +199,9 @@ export async function preflightResult(store: CoverStore, live: LiveCatalog, zipP
 export async function findPreflight(store: CoverStore, id: string): Promise<Preflight | null> {
   if (!/^[a-f0-9]{32}$/.test(id)) throw new Error("Invalid preflight ID");
   const saved = await store.read(preflightPath(id), 5_000_000); if (!saved) return null;
-  const value = parseStrictJson(saved.bytes) as Preflight;
-  if (value.version !== 1 || value.id !== id || !SHA.test(value.resultSha)) throw new Error("Corrupt preflight");
-  return value;
+  const value = parseStrictJson(saved.bytes) as StoredPreflight;
+  if (!value || value.version !== 1 || value.id !== id || !SHA.test(value.resultSha) || !Array.isArray(value.prepared)) throw new Error("Corrupt preflight");
+  return {...value,prepared:value.prepared.map(({contrastReport,...p})=>({...p,...(contrastReport===undefined?{}:{contrastReport:decodeLivingContrastReport(contrastReport)})}))};
 }
 export async function readPreflight(store: CoverStore, id: string): Promise<Preflight> {
   const saved = await findPreflight(store, id);

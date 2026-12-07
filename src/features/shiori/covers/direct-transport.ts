@@ -1,3 +1,4 @@
+import { validLivingTypography, type LivingTypography } from "./styles.ts";
 export const DIRECT_MAGIC = "SHIORI2!";
 export const DIRECT_MAX_JSON = 250_000;
 export const DIRECT_MAX_FILE = 20_000_000;
@@ -24,11 +25,12 @@ export async function directUploadFile(manifest: File, images: File[]) {
 // Build a one-book Result from the authenticated export, never from hand-entered
 // IDs or a synthetic catalogue version. Server-side preflight remains authoritative.
 export type SingleCoverSelection = {bookId:string;preferredLayout:"B"|"D";preferredPalette:string;preferredVisualFamily:string;visualBrief:string};
-export function singleCoverManifest(startup: unknown, startupSha:string, choice:SingleCoverSelection) {
+export function singleCoverManifest(startup: unknown, startupSha:string, choice:SingleCoverSelection, typography?:LivingTypography) {
+  if(typography!==undefined && !validLivingTypography(typography)) throw new Error("Érvénytelen tipográfia.");
   const s=startup as {format?:string;origin?:string;styleVersion?:string;exportId?:string;baseSha?:string;books?:{slotId:string;book:{id:string};coverInputSha:string;expectedActiveRevision:string|null;preferredLayout:string;preferredPalette:string;preferredVisualFamily?:string;visualBrief:string}[]};
   const hash=/^[a-f0-9]{64}$/;
   if(!s || s.format!=="shiori.cover-startup.v2" || s.origin!=="live" || s.styleVersion!=="shiori-cover-living-v2" || !s.exportId || !/^[a-zA-Z0-9_-]{1,100}$/.test(s.exportId) || !s.baseSha || !hash.test(s.baseSha) || !hash.test(startupSha) || s.books?.length!==1) throw new Error("Érvénytelen egykönyves Startup.");
   const slot=s.books[0];
   if(slot.slotId!=="s001" || slot.book?.id!==choice.bookId || !hash.test(slot.coverInputSha) || !(slot.expectedActiveRevision===null || hash.test(slot.expectedActiveRevision)) || slot.preferredLayout!==choice.preferredLayout || slot.preferredPalette!==choice.preferredPalette || slot.preferredVisualFamily!==choice.preferredVisualFamily || typeof slot.visualBrief!=="string" || !slot.visualBrief.trim() || slot.visualBrief.length>2000) throw new Error("Az export és a kiválasztott könyv vagy művészeti beállítás eltér.");
-  return {format:"shiori.cover-direct.v1",origin:"live",styleVersion:s.styleVersion,exportId:s.exportId,baseSha:s.baseSha,startupSha,covers:[{slotId:slot.slotId,bookId:slot.book.id,coverInputSha:slot.coverInputSha,expectedActiveRevision:slot.expectedActiveRevision,outcome:"proposal",layout:slot.preferredLayout,palette:slot.preferredPalette,visualFamily:slot.preferredVisualFamily,concept:slot.visualBrief,artwork:{filename:"s001.png"}}]};
+  return {format:"shiori.cover-direct.v1",origin:"live",styleVersion:s.styleVersion,exportId:s.exportId,baseSha:s.baseSha,startupSha,covers:[{slotId:slot.slotId,bookId:slot.book.id,coverInputSha:slot.coverInputSha,expectedActiveRevision:slot.expectedActiveRevision,outcome:"proposal",layout:slot.preferredLayout,palette:slot.preferredPalette,visualFamily:slot.preferredVisualFamily,concept:slot.visualBrief,artwork:{filename:"s001.png"},...(typography?{typography}:{})}]};
 }

@@ -1,4 +1,4 @@
-import { LIVING_STYLE, livingEditionCredit, validFamilyPalette } from "./styles.ts";
+import { LIVING_STYLE, livingEditionCredit, validFamilyPalette, validLivingTypography, type LivingTypography } from "./styles.ts";
 import { createHash } from "node:crypto";
 
 export const STYLE_VERSION = "shiori-cover-classic-v1";
@@ -38,12 +38,12 @@ export function projectCoverBook(source: Record<string, unknown>, styleVersion =
 export const coverInputSha = (book: CoverBook, display: CoverDisplay) => sha256(Buffer.from(canonicalJson({ book, display }), "utf8"));
 export const displaySha = (display: CoverDisplay) => sha256(Buffer.from(canonicalJson(display), "utf8"));
 
-export type ImmutableRevision = { bookId: string; artworkSha: string; coverInputSha: string; displaySha: string; layout: "B" | "D"; palette: string; styleVersion: string; rendererVersion: string; visualFamily?: string };
+export type ImmutableRevision = { bookId: string; artworkSha: string; coverInputSha: string; displaySha: string; layout: "B" | "D"; palette: string; styleVersion: string; rendererVersion: string; visualFamily?: string; typography?: LivingTypography };
 export const revisionId = (revision: ImmutableRevision) => sha256(Buffer.from(canonicalJson({
   bookId: revision.bookId, artworkSha: revision.artworkSha, coverInputSha: revision.coverInputSha,
   displaySha: revision.displaySha, layout: revision.layout, palette: revision.palette,
   styleVersion: revision.styleVersion, rendererVersion: revision.rendererVersion,
-  ...(revision.styleVersion === LIVING_STYLE ? { visualFamily: revision.visualFamily } : {}),
+  ...(revision.styleVersion === LIVING_STYLE ? { visualFamily: revision.visualFamily, ...(revision.typography ? {typography:revision.typography} : {}) } : {}),
 }), "utf8"));
 export type CoverStatus = "staged" | "approved" | "active" | "superseded" | "rejected";
 export type CoverRevision = ImmutableRevision & { revisionId: string; status: CoverStatus; parentRevision: string | null; sourceExportId: string; createdAt: string; assets: { master: string; importedPreview?: string; composed: string; preview: string; thumbnail: string }; concept?: string };
@@ -56,6 +56,7 @@ export function assertRegistry(value: unknown): CoverRegistry {
   for (const [id, revision] of Object.entries(r.revisions)) {
     if (revision.styleVersion !== STYLE_VERSION && revision.styleVersion !== LIVING_STYLE) throw new Error("Unknown cover revision style");
     if (revision.styleVersion === LIVING_STYLE) {
+      if (revision.typography!==undefined && !validLivingTypography(revision.typography)) throw new Error("Invalid typography");
       if (!validFamilyPalette(revision.visualFamily, revision.palette) || !revision.rendererVersion.startsWith("shiori-render-living-v2-")) throw new Error("Invalid Living Cloth family/palette/renderer");
       if (!revision.assets || revision.assets.master !== revision.artworkSha || [revision.assets.master,revision.assets.composed,revision.assets.preview,revision.assets.thumbnail].some(x=>typeof x!=="string"||!SHA.test(x)) || (revision.assets.importedPreview!==undefined&&!SHA.test(revision.assets.importedPreview))) throw new Error("Invalid Living Cloth assets");
     }

@@ -323,3 +323,7 @@ Prepared against the supplied 2026-12-06 source ZIP. Pending verification in the
 ### SHIORI-COVER-06 — local candidate
 
 Single-book PNG-only workshop (server-issued ledger + client-derived direct manifest), admin-only room preview, larger Living typography, edition display credit, explicit translator role, official Hanko and flatter 2:3 presentation. Existing batch paths and explicit server gates retained. Eva Wong display rule is restricted to the known Hungarian edition; original author unchanged. A fresh preflight of the original pilot PNG is required because its Living cover input hash changes. See docs/SHIORI_COVER_STUDIO_V2.md. Installed build and browser acceptance remain operator-side; no live writes or deployment.
+
+### SHIORI-COVER-07 — local candidate
+
+Prepared against the source snapshot after local COVER-06 commit `059ce49`. Artwork-preserving Living Cloth rendering, separate title/credit contrast guidance, manual/auto ink, optional wash, compact artwork-first workshop and a smaller default painting brief. Backward-compatible direct manifest option and revision identity; no catalogue, storage, publication or skill changes. See `docs/SHIORI_COVER_STUDIO_V2.md`. Full installed test/build and desktop/mobile browser acceptance remain operator-side. Re-render the original pilot PNG; old preflights/revisions stay immutable.

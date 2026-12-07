@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { LIVING_STYLE, CLASSIC_STYLE, livingFamilies, livingPalettes, livingSpinePalette, validFamilyPalette, type RoomCoverPreview } from "@/features/shiori/covers/styles";
+import { LIVING_STYLE, CLASSIC_STYLE, livingFamilies, livingPalettes, livingSpinePalette, validFamilyPalette, defaultLivingTypography, validLivingTypography, type LivingTypography, type LivingContrastReport, type RoomCoverPreview } from "@/features/shiori/covers/styles";
 import { directUploadFile, singleCoverManifest, type SingleCoverSelection } from "@/features/shiori/covers/direct-transport";
 import styleSpec from "@/features/shiori/covers/resources/style-spec.json";
 import styles from "./ShioriCoverStudio.module.css";
@@ -12,7 +12,7 @@ const API = "/api/admin/spirit/covers", CHUNK = 2 * 1024 * 1024;
 type Book = { id: string; title: string; author: string; coverAuthor?: string; summary?: string; tradition: string; state: string; activeRevision: string | null; active: { revisionId: string; url: string } | null };
 type Revision = { revisionId: string; bookId: string; status: string; layout: "B" | "D"; palette: string; styleVersion?:string; visualFamily?:string; concept?: string; sourceExportId: string; parentRevision: string | null; createdAt: string };
 type StudioList = { enabled: boolean; etag: string; books: Book[]; revisions: Revision[] };
-type Proposal = { slotId: string; bookId: string; revisionId: string; layout: string; palette: string; styleVersion?:string; visualFamily?:string; concept: string; previewUrl: string; externalUrl: string | null; thumbnailUrl: string; masterUrl: string };
+type Proposal = { slotId: string; bookId: string; revisionId: string; layout: string; palette: string; styleVersion?:string; visualFamily?:string; concept: string; previewUrl: string; externalUrl: string | null; thumbnailUrl: string; masterUrl: string; typography?:LivingTypography; contrastReport?:LivingContrastReport };
 type Preflight = { id: string; exportId: string; resultSha: string; registryEtag: string; proposals: Proposal[]; skipped: { slotId: string; reason: string }[] };
 type Pending = { action: "init" | "import" | "approve" | "reject" | "activate" | "rollback"; revisionIds?: string[] };
 const confirmation: Record<Pending["action"], string> = { init: "INICIALIZÁLÁS", import: "IMPORTÁLÁS", approve: "JÓVÁHAGYÁS", reject: "ELUTASÍTÁS", activate: "AKTIVÁLÁS", rollback: "VISSZAÁLLÍTÁS" };
@@ -22,6 +22,8 @@ const familyLabels:Record<string,string>={taoist_classics:"Taoista klasszikusok"
 const styleLabel=(v?:string)=>v===LIVING_STYLE?"Living Cloth v2":"Classic Cloth v1";
 const paletteLabel=(v:string)=>paletteLabels[v]??v;
 const familyLabel=(v?:string)=>v?familyLabels[v]??v:"";
+const stateLabels:Record<string,string>={fallback:"Alapborító",staged:"Importált javaslat",approved:"Jóváhagyott",active:"Aktív",stale:"Frissítendő",superseded:"Korábbi revízió",rejected:"Elutasított"};
+const stateLabel=(v:string)=>stateLabels[v]??v;
 const UPLOAD_KEY = "shiori.coverUpload.v1";
 const SINGLE_KEY = "shiori.singleCoverDraft.v1";
 type RememberedUpload = { id: string; name: string; size: number; sha: string };
@@ -64,7 +66,11 @@ export default function ShioriCoverStudio({ onBusyChange, initialBookId, onPrevi
   const [styleVersion,setStyleVersion]=useState(LIVING_STYLE);
   const [singleId,setSingleId]=useState(initialBookId??"");
   const [singleOverrides,setSingleOverrides]=useState<Partial<SingleCoverSelection>>({});
+  const [typography,setTypography]=useState<LivingTypography>(defaultLivingTypography);
   const [singleImage,setSingleImage]=useState<File|null>(null);
+  const [localArtUrl,setLocalArtUrl]=useState("");
+  useEffect(()=>()=>{if(localArtUrl)URL.revokeObjectURL(localArtUrl);},[localArtUrl]);
+  function chooseImage(file:File|null){setSingleImage(file);setLocalArtUrl(file?URL.createObjectURL(file):"");}
   const [lastExport,setLastExport]=useState("");
   const [directManifest,setDirectManifest]=useState<File|null>(null);
   const [directImages,setDirectImages]=useState<File[]>([]);
@@ -111,17 +117,17 @@ Paletta: ${paletteLabel(single.preferredPalette)} (${single.preferredPalette}, $
 Kompozíció: ${single.preferredLayout}.
 ${singleBook.summary??""}
 ${single.visualBrief}
-Kortárs, egyedi, matt festői értelmezés finom vászontextúrával. B: felső 41% nyugodt vászon, integrált alsó kép; D: felső 38% nyugodt vászon, négyzetes képablak. Szabad lábléc. Egy szövegmentes 1024 × 1536 RGB PNG, embléma, keret és mockup nélkül.` : "";
-  function selectSingle(id:string){setSingleId(id);setSingleOverrides({});setSingleImage(null);}
+Kortárs, egyedi, matt festői értelmezés finom vászontextúrával. B: felső 41% nyugodt vászon, közepes léptékű integrált alsó kép (általában a vászon szélességének 65–80%-a), levegős oldalsó térrel; kisebb vagy nagyobb motívum is választható a mű karaktere szerint; D: felső 38% nyugodt vászon, négyzetes képablak. Szabad lábléc. Egy szövegmentes 1024 × 1536 RGB PNG, embléma, keret és mockup nélkül.` : "";
+  function selectSingle(id:string){setSingleId(id);setSingleOverrides({});setTypography(defaultLivingTypography);chooseImage(null);}
   async function uploadSingle() {
     if(!singleImage || !singleBook) return;
     await upload(async()=>{
       // A retry must reuse the exact manifest and master bytes for the same session.
-      const image=singleImage, key=JSON.stringify(single);
+      const image=singleImage, key=JSON.stringify({...single,typography});
       let manifest:string;
       if(rememberedUpload()) {
         const draft=JSON.parse(localStorage.getItem(SINGLE_KEY)??"null") as {key:string;manifest:string}|null;
-        if(!draft || draft.key!==key || typeof draft.manifest!=="string") throw new Error("Másik vagy eltérő beállítású feltöltés van folyamatban. Állítsd helyre, vagy felejtsd el a korábbi sessiont.");
+        if(!draft || (draft.key!==key && !(typography.ink==="auto"&&!typography.toneCorrection&&draft.key===JSON.stringify(single))) || typeof draft.manifest!=="string") throw new Error("Másik vagy eltérő beállítású feltöltés van folyamatban. Állítsd helyre, vagy felejtsd el a korábbi sessiont.");
         manifest=draft.manifest;
       } else {
         if(image.size<1 || image.size>20_000_000) throw new Error("A PNG mérete nem megengedett.");
@@ -129,7 +135,7 @@ Kortárs, egyedi, matt festői értelmezés finom vászontextúrával. B: felső
         if(!response.ok) await responseJson(response);
         const bytes=new Uint8Array(await response.arrayBuffer()), digest=hex(sha256(bytes));
         if(digest!==response.headers.get("X-Shiori-Startup-Sha")) throw new Error("A Startup hash nem egyezik.");
-        manifest=JSON.stringify(singleCoverManifest(JSON.parse(new TextDecoder().decode(bytes)),digest,single));
+        manifest=JSON.stringify(singleCoverManifest(JSON.parse(new TextDecoder().decode(bytes)),digest,single,typography));
         localStorage.setItem(SINGLE_KEY,JSON.stringify({key,manifest}));
       }
       return directUploadFile(new File([manifest],"result.json",{type:"application/json"}),[new File([image],"s001.png",{type:"image/png"})]);
@@ -193,7 +199,7 @@ Kortárs, egyedi, matt festői értelmezés finom vászontextúrával. B: felső
     }
     if (status?.state === "open") { setSessionId(saved.id); setProgress(Math.round(status.received / saved.size * 80));
       const draft=JSON.parse(localStorage.getItem(SINGLE_KEY)??"null") as {key:string;manifest:string}|null;
-      if(draft){const choice=JSON.parse(draft.key) as SingleCoverSelection;if(!choice || !bookById.has(choice.bookId) || !validFamilyPalette(choice.preferredVisualFamily,choice.preferredPalette) || !["B","D"].includes(choice.preferredLayout) || typeof choice.visualBrief!=="string" || choice.visualBrief.length>2000) throw new Error("Érvénytelen helyi borítótervezet.");setSingleId(choice.bookId);setSingleOverrides({preferredLayout:choice.preferredLayout,preferredPalette:choice.preferredPalette,preferredVisualFamily:choice.preferredVisualFamily,visualBrief:choice.visualBrief});setSingleImage(null);setView("single");setSuccess("A folytatáshoz válaszd ki újra ugyanazt a PNG-t.");}
+      if(draft){const choice=JSON.parse(draft.key) as SingleCoverSelection & {typography?:LivingTypography};if(!choice || !bookById.has(choice.bookId) || !validFamilyPalette(choice.preferredVisualFamily,choice.preferredPalette) || !["B","D"].includes(choice.preferredLayout) || (choice.typography!==undefined&&!validLivingTypography(choice.typography)) || typeof choice.visualBrief!=="string" || choice.visualBrief.length>2000) throw new Error("Érvénytelen helyi borítótervezet.");setSingleId(choice.bookId);setSingleOverrides({preferredLayout:choice.preferredLayout,preferredPalette:choice.preferredPalette,preferredVisualFamily:choice.preferredVisualFamily,visualBrief:choice.visualBrief});setTypography(choice.typography??defaultLivingTypography);chooseImage(null);setView("single");setSuccess("A folytatáshoz válaszd ki újra ugyanazt a PNG-t.");}
       else {setView("export");setSuccess("A folytatáshoz válaszd ki újra ugyanazokat a Result fájlokat.");} return; }
     if (!status || ["expired", "cancelled"].includes(status.state)) { localStorage.removeItem(UPLOAD_KEY); localStorage.removeItem(SINGLE_KEY); setSessionId(""); setProgress(0); setView("export"); setSuccess("A korábbi session nem folytatható. Válassz Result fájlokat új feltöltéshez."); return; }
     throw new Error("Ismeretlen feltöltési állapot.");
@@ -229,31 +235,48 @@ Kortárs, egyedi, matt festői értelmezés finom vászontextúrával. B: felső
     setSelectedApproved([]);
     setSuccess(`${confirmation[current.action]} szerveroldali visszaolvasással ellenőrizve.`);
   }); }
+  function revisePreview(p:Proposal){
+    if(busy||!preflight||preflight.proposals.length!==1||p.styleVersion!==LIVING_STYLE||!p.visualFamily||!validFamilyPalette(p.visualFamily,p.palette)) return;
+    if(!window.confirm("Új előnézet készülhet a módosított beállításokkal. A mostani nem kerül importálásra. Folytatod?")) return;
+    // Only forget the local reference to this completed preflight; immutable server assets stay intact.
+    localStorage.removeItem(UPLOAD_KEY);localStorage.removeItem(SINGLE_KEY);setPreflight(null);setSessionId("");setProgress(0);
+    if(singleId!==p.bookId) chooseImage(null);
+    setSingleId(p.bookId);setSingleOverrides({preferredLayout:p.layout as "B"|"D",preferredPalette:p.palette,preferredVisualFamily:p.visualFamily,visualBrief:p.concept});
+    setTypography(p.typography??defaultLivingTypography);setView("single");setSuccess("Módosítsd a betűszínt vagy a többi beállítást, majd készíts új előnézetet.");
+  }
   const counts = useMemo(() => Object.fromEntries(["fallback", "staged", "approved", "active", "stale"].map(key => [key, list?.books.filter(b => b.state === key).length ?? 0])), [list]);
   return <section className={styles.studio} aria-label="Shiori Borítóműhely">
-    <div className={styles.toolbar}><h3>Borítóműhely</h3><button type="button" disabled={busy} onClick={() => void refresh()}>Frissítés</button></div>
+
     {diagnostic && <div role="alert" className={styles.error}><p>{diagnostic}</p>{diagnostic.includes("inicializálva") && <button type="button" onClick={() => setPending({ action: "init" })}>Registry inicializálása</button>}</div>}
     {list && <>
-      <div className={styles.counts} aria-label="Borítóállapotok">{Object.entries(counts).map(([key, value]) => <span key={key}>{key}: <strong>{value}</strong></span>)}</div>
+      <details className={styles.inventory}><summary>Könyvtári borítóállapotok</summary><div className={styles.counts} aria-label="Borítóállapotok">{Object.entries(counts).map(([key, value]) => <span key={key}>{stateLabel(key)}: <strong>{value}</strong></span>)}</div><button type="button" disabled={busy} onClick={() => void refresh()}>Frissítés</button></details>
       <div className={styles.tabs} role="tablist" aria-label="Borítóműhely nézetek">
-        {(["single", "export", "proposals", "active"] as const).map((key, index) => <button key={key} type="button" role="tab" aria-selected={view === key} disabled={busy} onClick={() => {setView(key);if(key==="export"){setSingleId("");setSingleOverrides({});setSingleImage(null);}}}>{["Egy könyv", "Haladó export / import", "Javaslatok", "Aktív borítók / revíziók"][index]}</button>)}
+        {(["single", "export", "proposals", "active"] as const).map((key, index) => <button key={key} type="button" role="tab" aria-selected={view === key} disabled={busy} onClick={() => {setView(key);if(key==="export"){setSingleId("");setSingleOverrides({});setTypography(defaultLivingTypography);chooseImage(null);}}}>{["Egy könyv", "Haladó export / import", "Javaslatok", "Aktív borítók / revíziók"][index]}</button>)}
       </div>
       {view === "single" && <>
-        <p>Válassz könyvet, másold a briefet az Art Studióba, majd töltsd vissza a kiválasztott festményt. Nincs kézi Startup vagy Result JSON.</p>
+
         <label>Könyv<select value={singleId} disabled={busy} onChange={e=>selectSingle(e.target.value)}><option value="">Válassz könyvet</option>{list.books.map(book=><option key={book.id} value={book.id}>{name(book,book.id)}</option>)}</select></label>
         {singleBook && <section className={styles.singleCard}>
-          <h4>{singleBook.title}</h4><p>{singleBook.coverAuthor??singleBook.author} · {singleBook.state}</p>
-          <div className={styles.singleSettings}>
-            <label>Vizuális család<select disabled={busy} value={single.preferredVisualFamily} onChange={e=>setSingleOverrides({...singleOverrides,preferredVisualFamily:e.target.value,preferredPalette:livingFamilies[e.target.value][0]})}>{Object.entries(familyLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
-            <label>Vászon<select disabled={busy} value={single.preferredPalette} onChange={e=>setSingleOverrides({...singleOverrides,preferredPalette:e.target.value})}>{livingFamilies[single.preferredVisualFamily].map(id=><option key={id} value={id}>{paletteLabel(id)}</option>)}</select><span className={styles.swatch} style={{background:livingPalettes[single.preferredPalette].cloth}}/></label>
-            <label>Kompozíció<select disabled={busy} value={single.preferredLayout} onChange={e=>setSingleOverrides({...singleOverrides,preferredLayout:e.target.value as "B"|"D"})}><option value="B">B — Integrált</option><option value="D">D — Képablak</option></select></label>
+          <div className={styles.bookHeading}><h4>{singleBook.title}</h4><p>{singleBook.coverAuthor??singleBook.author} · {stateLabel(singleBook.state)}</p></div>
+          <div className={styles.workbench}>
+            <div className={styles.artStage}>
+              {localArtUrl?<img className={styles.stageCover} src={localArtUrl} alt="Kiválasztott feliratmentes festmény"/>:singleBook.active?.url?<img className={styles.stageCover} src={singleBook.active.url} alt="Aktív borító"/>:<div className={styles.stagePlaceholder} style={{background:livingPalettes[single.preferredPalette].cloth}}><span>{singleBook.title}</span><small>Még nincs új festmény</small></div>}
+              <small>{localArtUrl?"Kiválasztott mesterkép":singleBook.active?.url?"Jelenlegi borító":"Vászonminta"}</small>
+              <label className={styles.filePick}>Felirat nélküli festmény<input key={singleId} type="file" accept=".png,image/png" disabled={busy} onChange={e=>chooseImage(e.target.files?.[0]??null)}/></label>
+              <button className={styles.primary} type="button" disabled={busy||!singleImage} onClick={()=>void uploadSingle()}>Előnézet készítése (PNG)</button>
+            </div>
+            <div className={styles.controls}>
+              <label>Vizuális család<select disabled={busy} value={single.preferredVisualFamily} onChange={e=>setSingleOverrides({...singleOverrides,preferredVisualFamily:e.target.value,preferredPalette:livingFamilies[e.target.value][0]})}>{Object.entries(familyLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+              <fieldset className={styles.choiceField}><legend>Vászon</legend><div className={styles.choices}>{livingFamilies[single.preferredVisualFamily].map(id=><button type="button" key={id} disabled={busy} aria-pressed={single.preferredPalette===id} onClick={()=>setSingleOverrides({...singleOverrides,preferredPalette:id})}><span className={styles.colorTile} style={{background:livingPalettes[id].cloth}}/>{paletteLabel(id)}</button>)}</div></fieldset>
+              <fieldset className={styles.choiceField}><legend>Kompozíció</legend><div className={styles.choices}>{(["B","D"] as const).map(layout=><button type="button" key={layout} disabled={busy} aria-pressed={single.preferredLayout===layout} onClick={()=>setSingleOverrides({...singleOverrides,preferredLayout:layout})}><span className={`${styles.layoutTile} ${layout==="B"?styles.layoutB:styles.layoutD}`} style={{background:livingPalettes[single.preferredPalette].cloth}} aria-hidden="true"><i/></span>{layout==="B"?"B · Integrált":"D · Képablak"}</button>)}</div></fieldset>
+              <label>Művészeti koncepció<textarea disabled={busy} maxLength={2000} value={single.visualBrief} onChange={e=>setSingleOverrides({...singleOverrides,visualBrief:e.target.value})}/></label>
+              <button type="button" disabled={busy} onClick={()=>void copyBrief()}>Művészeti brief másolása</button>
+              <details><summary>Brief megtekintése</summary><pre className={styles.artBrief}>{artBrief}</pre></details>
+              <label>Betűszín<select disabled={busy} value={typography.ink} onChange={e=>setTypography({...typography,ink:e.target.value as LivingTypography["ink"]})}><option value="auto">Automatikus</option><option value="#F4EFE4">Rizspapírfehér</option><option value="#FFF9ED">Meleg fehér</option><option value="#293330">Tusfekete</option></select></label>
+              <label className={styles.checkLine}><input type="checkbox" disabled={busy} checked={typography.toneCorrection} onChange={e=>setTypography({...typography,toneCorrection:e.target.checked})}/> Opcionális háttértónus-korrekció</label>
+              <small>Alapból az eredeti vászon változatlan. Az előnézet jelzi a cím és a kisebb feliratok kontrasztját.</small>
+            </div>
           </div>
-          <label>Művészeti elképzelés / a kiválasztott kép leírása<textarea disabled={busy} maxLength={2000} value={single.visualBrief} onChange={e=>setSingleOverrides({...singleOverrides,visualBrief:e.target.value})}/></label>
-          <details><summary>Művészeti brief megtekintése</summary><pre className={styles.artBrief}>{artBrief}</pre></details>
-          <button type="button" disabled={busy} onClick={()=>void copyBrief()}>Művészeti brief másolása</button>
-          <label>Felirat nélküli festmény<input key={singleId} type="file" accept=".png,image/png" disabled={busy} onChange={e=>setSingleImage(e.target.files?.[0]??null)}/></label>
-          <button type="button" disabled={busy||!singleImage} onClick={()=>void uploadSingle()}>Előnézet készítése (PNG)</button>
-          <p>Az alkalmazás automatikusan előállítja a hiteles importleírót. A kép nem lesz aktív a külön megerősítések előtt.</p>
         </section>}
         <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void recoverUpload()}>Korábbi feltöltés helyreállítása</button><button type="button" disabled={busy} onClick={()=>{if(window.confirm("Csak a helyi session azonosítóját felejtsük el?")){localStorage.removeItem(UPLOAD_KEY);localStorage.removeItem(SINGLE_KEY);setSessionId("");setProgress(0);setPreflight(null);}}}>Helyi session elfelejtése</button>{busy&&sessionId&&<button type="button" onClick={()=>void cancel()}>Megszakítás</button>}</div>
         {!!progress&&<progress max={100} value={progress} aria-label="Feltöltési és ellenőrzési folyamat"/>}
@@ -279,23 +302,31 @@ Kortárs, egyedi, matt festői értelmezés finom vászontextúrával. B: felső
         {!!progress && <progress max={100} value={progress} aria-label="Feltöltési és ellenőrzési folyamat">{progress}%</progress>}
       </>}
       {view === "proposals" && <>
-        {preflight && <section className={styles.preflight}><h4>Preflight · {preflight.exportId}</h4><p>Result SHA: {preflight.resultSha} · {preflight.proposals.length} javaslat · {preflight.skipped.length} kihagyás</p>
+        {preflight && <section className={styles.preflight}><h4>Ellenőrzött borítótervek</h4><details><summary>Technikai részletek</summary><p className={styles.hashLine}>Export: {preflight.exportId} · Result SHA: {preflight.resultSha} · {preflight.proposals.length} javaslat · {preflight.skipped.length} kihagyás</p></details>
           <div className={styles.previewModes}><button type="button" onClick={() => setLight(!light)}>{light ? "Éjszakai háttér" : "Nappali háttér"}</button></div>
           <div className={`${styles.contactSheet} ${light ? styles.day : styles.night}`}>{preflight.proposals.map(p => <article key={p.slotId} className={styles.proposal}>
             <h5>{p.slotId} · {name(bookById.get(p.bookId), p.bookId)}</h5><p>{styleLabel(p.styleVersion)} · {p.layout} · {paletteLabel(p.palette)} · {familyLabel(p.visualFamily)} · {p.concept}</p>
-            <div className={styles.images}><figure>{bookById.get(p.bookId)?.active?.url ? <img src={bookById.get(p.bookId)!.active!.url} alt="Jelenlegi aktív borító" onClick={() => setZoom(bookById.get(p.bookId)!.active!.url)} /> : <div className={styles.fallback}><strong>{bookById.get(p.bookId)?.title}</strong><span>{bookById.get(p.bookId)?.author}</span></div>}<figcaption>Jelenlegi / fallback</figcaption></figure><figure><img src={p.previewUrl} alt="Hiteles szerverkompozit" onClick={() => setZoom(p.previewUrl)} /><figcaption>Hiteles kompozit</figcaption></figure>{p.externalUrl && <figure><img src={p.externalUrl} alt="Külső skill előnézet" onClick={() => setZoom(p.externalUrl??"")} /><figcaption>Külső előnézet</figcaption></figure>}<figure><img src={p.masterUrl} alt="Felirat nélküli master" onClick={() => setZoom(p.masterUrl)} /><figcaption>Master</figcaption></figure></div>
-            <div className={styles.mini}><img src={p.thumbnailUrl} alt="160 × 240 miniatűr" /><span>160 × 240 · miniatűr</span>{p.styleVersion===LIVING_STYLE&&<div className={styles.spineSample} style={{background:livingSpinePalette(p.palette).spineTone,color:livingSpinePalette(p.palette).text}}><span>{bookById.get(p.bookId)?.coverAuthor??bookById.get(p.bookId)?.author}</span><strong>{bookById.get(p.bookId)?.title}</strong><i aria-hidden="true"/></div>}{p.styleVersion===LIVING_STYLE&&<span>Gerincminta</span>}</div>{onPreviewRoom && <button type="button" disabled={busy} onClick={()=>onPreviewRoom({bookId:p.bookId,cover:{revisionId:`preview-${p.revisionId}`,url:p.previewUrl,styleVersion:p.styleVersion,...(p.styleVersion===LIVING_STYLE?livingSpinePalette(p.palette):{})}})}>Polcpróba a könyvtárban (aktiválás nélkül)</button>}
+            <div className={styles.reviewGrid}>
+              <figure className={styles.heroPreview}><button type="button" onClick={()=>setZoom(p.previewUrl)} aria-label="Borító nagyítása"><img src={p.previewUrl} alt="Hiteles szerverkompozit"/></button><figcaption>Új borító · kattintásra nagyítható</figcaption></figure>
+              <div className={styles.reviewAside}>
+                {p.contrastReport&&<div className={styles.contrastInfo} role="status"><strong>{p.contrastReport.warning?"Olvashatósági figyelmeztetés":"Kontraszt megfelelő a műhely célértékeihez"}</strong><p>Cím: {p.contrastReport.title.toFixed(2)}:1 (cél 3:1){p.contrastReport.secondary!==null&&<> · kisebb feliratok: {p.contrastReport.secondary.toFixed(2)}:1 (cél 4,5:1)</>}</p><p>Betűszín: {p.contrastReport.ink} · Tónuskorrekció: {Math.round(p.contrastReport.correction*100)}%</p>{p.contrastReport.warning&&<small>Nem tiltja az importot; ellenőrizd a miniatűrt és szükség esetén válassz másik betűszínt.</small>}</div>}
+                <div className={styles.mini}><img src={p.thumbnailUrl} alt="160 × 240 miniatűr"/><span>Miniatűr</span>{p.styleVersion===LIVING_STYLE&&<div className={styles.spineSample} style={{background:livingSpinePalette(p.palette).spineTone,color:livingSpinePalette(p.palette).text}}><span>{bookById.get(p.bookId)?.coverAuthor??bookById.get(p.bookId)?.author}</span><strong>{bookById.get(p.bookId)?.title}</strong><i aria-hidden="true"/></div>}{p.styleVersion===LIVING_STYLE&&<span>Gerincminta</span>}</div>
+                {onPreviewRoom && <button type="button" disabled={busy} onClick={()=>onPreviewRoom({bookId:p.bookId,cover:{revisionId:`preview-${p.revisionId}`,url:p.previewUrl,styleVersion:p.styleVersion,...(p.styleVersion===LIVING_STYLE?livingSpinePalette(p.palette):{})}})}>Polcpróba a könyvtárban (aktiválás nélkül)</button>}
+                {preflight.proposals.length===1&&p.styleVersion===LIVING_STYLE&&<button type="button" disabled={busy} onClick={()=>revisePreview(p)}>Beállítások finomítása · új előnézet</button>}
+                <details><summary>Jelenlegi borító és mesterkép</summary><div className={styles.images}>{bookById.get(p.bookId)?.active?.url&&<figure><img src={bookById.get(p.bookId)!.active!.url} alt="Jelenlegi aktív borító" onClick={()=>setZoom(bookById.get(p.bookId)!.active!.url)}/><figcaption>Jelenlegi</figcaption></figure>}{p.externalUrl&&<figure><img src={p.externalUrl} alt="Külső előnézet" onClick={()=>setZoom(p.externalUrl??"")}/><figcaption>Külső előnézet</figcaption></figure>}<figure><img src={p.masterUrl} alt="Felirat nélküli mesterkép" onClick={()=>setZoom(p.masterUrl)}/><figcaption>Mesterkép</figcaption></figure></div></details>
+              </div>
+            </div>
           </article>)}</div>
           {preflight.skipped.map(s => <p key={s.slotId}>{s.slotId}: kihagyva — {s.reason}</p>)}
-          <button type="button" disabled={busy} onClick={() => setPending({ action: "import" })}>Importálás → staged</button>
+          <button type="button" disabled={busy} onClick={() => setPending({ action: "import" })}>Importálás javaslatként</button>
         </section>}
-        {!preflight && <p>Az előkészített javaslat itt jelenik meg a feltöltés után. A már staged revíziók alább kezelhetők.</p>}
-        {list.revisions.filter(r => r.status === "staged" || r.status === "approved").sort((a,b)=>Number(b.bookId===singleId)-Number(a.bookId===singleId)).map(r => <article key={r.revisionId} className={styles.revision}><img src={revisionImage(r.revisionId, "thumbnail")} alt="Borító miniatűr" /><div><strong>{name(bookById.get(r.bookId), r.bookId)}</strong><p>{r.status} · {styleLabel(r.styleVersion)} · {r.layout} · {paletteLabel(r.palette)} · {familyLabel(r.visualFamily)}</p><small>{r.concept}</small><div className={styles.actions}>{r.status === "staged" && <button type="button" disabled={busy} onClick={() => setPending({ action: "approve", revisionIds: [r.revisionId] })}>Jóváhagyás</button>}<button type="button" disabled={busy} onClick={() => setPending({ action: "reject", revisionIds: [r.revisionId] })}>Elutasítás</button>{r.status === "approved" && <><label><input type="checkbox" checked={selectedApproved.includes(r.revisionId)} onChange={() => setSelectedApproved(ids => ids.includes(r.revisionId) ? ids.filter(x => x !== r.revisionId) : [...ids, r.revisionId])} /> Tömeges aktiválásra</label><button type="button" disabled={busy} onClick={() => setPending({ action: "activate", revisionIds: [r.revisionId] })}>Aktiválás</button></>}</div></div></article>)}
+        {!preflight && <p>Az előkészített javaslat itt jelenik meg a feltöltés után. A már importált javaslatok alább kezelhetők.</p>}
+        {list.revisions.filter(r => r.status === "staged" || r.status === "approved").sort((a,b)=>Number(b.bookId===singleId)-Number(a.bookId===singleId)).map(r => <article key={r.revisionId} className={styles.revision}><img src={revisionImage(r.revisionId, "thumbnail")} alt="Borító miniatűr" /><div><strong>{name(bookById.get(r.bookId), r.bookId)}</strong><p>{stateLabel(r.status)} · {styleLabel(r.styleVersion)} · {r.layout} · {paletteLabel(r.palette)} · {familyLabel(r.visualFamily)}</p><small>{r.concept}</small><div className={styles.actions}>{r.status === "staged" && <button type="button" disabled={busy} onClick={() => setPending({ action: "approve", revisionIds: [r.revisionId] })}>Jóváhagyás</button>}<button type="button" disabled={busy} onClick={() => setPending({ action: "reject", revisionIds: [r.revisionId] })}>Elutasítás</button>{r.status === "approved" && <><label><input type="checkbox" checked={selectedApproved.includes(r.revisionId)} onChange={() => setSelectedApproved(ids => ids.includes(r.revisionId) ? ids.filter(x => x !== r.revisionId) : [...ids, r.revisionId])} /> Tömeges aktiválásra</label><button type="button" disabled={busy} onClick={() => setPending({ action: "activate", revisionIds: [r.revisionId] })}>Aktiválás</button></>}</div></div></article>)}
         {!!selectedApproved.length && <button type="button" disabled={busy} onClick={() => setPending({ action: "activate", revisionIds: selectedApproved })}>{selectedApproved.length} jóváhagyott borító aktiválása</button>}
       </>}
       {view === "active" && <>
-        <p>Az aktív borító csak a hiteles, aktuális katalógusadatokkal jelenik meg. A stale rekord fallbackre vált.</p>
-        {list.revisions.filter(r => r.status === "active" || r.status === "superseded").map(r => <article key={r.revisionId} className={styles.revision}><img src={revisionImage(r.revisionId, "thumbnail")} alt="Borító miniatűr" /><div><strong>{name(bookById.get(r.bookId), r.bookId)}</strong><p>{r.status} · {styleLabel(r.styleVersion)} · {r.layout} · {paletteLabel(r.palette)} · {familyLabel(r.visualFamily)}</p><small>{r.revisionId}</small>{r.status === "superseded" && <button type="button" disabled={busy} onClick={() => setPending({ action: "rollback", revisionIds: [r.revisionId] })}>Történeti revízió visszaállítása</button>}</div></article>)}
+        <p>Az aktív borító csak a hiteles, aktuális katalógusadatokkal jelenik meg. Az elavult rekord az alapborítóra vált.</p>
+        {list.revisions.filter(r => r.status === "active" || r.status === "superseded").map(r => <article key={r.revisionId} className={styles.revision}><img src={revisionImage(r.revisionId, "thumbnail")} alt="Borító miniatűr" /><div><strong>{name(bookById.get(r.bookId), r.bookId)}</strong><p>{stateLabel(r.status)} · {styleLabel(r.styleVersion)} · {r.layout} · {paletteLabel(r.palette)} · {familyLabel(r.visualFamily)}</p><small>{r.revisionId}</small>{r.status === "superseded" && <button type="button" disabled={busy} onClick={() => setPending({ action: "rollback", revisionIds: [r.revisionId] })}>Történeti revízió visszaállítása</button>}</div></article>)}
       </>}
     </>}
     {error && <p role="alert" className={styles.error}>{error}</p>}{success && <p role="status">{success}</p>}
