@@ -5,7 +5,7 @@ import type { LiveCatalog } from "./workflow.ts";
 export async function resolvePublicCover(store: CoverStore, live: LiveCatalog, registry: CoverRegistry, bookId: string, revisionId: string, size: "cover" | "thumbnail") {
   const source = live.library.books.find(book => book.id === bookId);
   if (!source) return null;
-  const { book, display } = projectCoverBook(source as unknown as Record<string, unknown>);
+  const { book, display } = projectCoverBook(source as unknown as Record<string, unknown>, registry.revisions[registry.activeRevisionByBook[bookId]]?.styleVersion);
   const current = activeCoverForBook(registry, book, display);
   if (!current || current.revisionId !== revisionId) return null;
   const role = size === "cover" ? "composed" : "thumbnail", hash = current.assets[role], ext = size === "cover" ? "png" : "webp";

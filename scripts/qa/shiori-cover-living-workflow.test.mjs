@@ -8,7 +8,7 @@ import {createStartup,readLedger,startupZip,initRegistry,readRegistry,preflightR
 import {validateStartup,validateResult,parseStrictJson,openCoverZip,writeCoverZip} from '../../src/features/shiori/covers/package.ts';
 import {createUpload,putChunk,completeUpload,MAX_CHUNK} from '../../src/features/shiori/covers/upload.ts';
 import {resolvePublicCover} from '../../src/features/shiori/covers/public.ts';
-import {directUploadFile} from '../../src/features/shiori/covers/direct-transport.ts';
+import {directUploadFile,singleCoverManifest} from '../../src/features/shiori/covers/direct-transport.ts';
 import {LIVING_STYLE} from '../../src/features/shiori/covers/styles.ts';
 import {sha256} from '../../src/features/shiori/covers/core.ts';
 class MemoryStore {
@@ -69,4 +69,16 @@ test('Living v2 optional ZIP uses its own schema and verified external preview',
   // The legacy ZIP parser still verifies all descriptors and entry bounds.
   const zip=await writeCoverZip([{path:'result.json',bytes:Buffer.from(JSON.stringify(doc))},{path:'review.md',bytes:review},{path:'covers/s001.png',bytes:master},{path:'previews/s001.webp',bytes:preview}]);
   const pre=await upload(out.store,zip);assert.equal(pre.prepared[0].revision.assets.importedPreview,sha256(preview));
+});
+
+
+test('06: automatic single-book manifest uses authenticated ledger and cannot publish before explicit gates',async()=>{
+ const out=await setup(),choice=choose(library.books[0],0);
+ const doc=singleCoverManifest(out.startup,out.startupSha,choice);validateResult(doc);
+ const pre=await upload(out.store,await pack(doc,[png('s001.png',master)]));
+ let reg=await readRegistry(out.store);assert.deepEqual(activeView(reg.registry,live),{});assert.equal(Object.keys(reg.registry.revisions).length,0);
+ const receipt=await importPreflight(out.store,live,pre.id,pre.registryEtag);const ids=receipt.receipt.revisionIds;
+ reg=await readRegistry(out.store);assert.deepEqual(activeView(reg.registry,live),{});
+ await applyTransition(out.store,live,reg.etag,'approve',ids);reg=await readRegistry(out.store);assert.deepEqual(activeView(reg.registry,live),{});
+ await applyTransition(out.store,live,reg.etag,'activate',ids,{[choice.bookId]:null});reg=await readRegistry(out.store);assert.equal(activeView(reg.registry,live)[choice.bookId].revisionId,ids[0]);
 });

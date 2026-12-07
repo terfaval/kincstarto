@@ -6,7 +6,7 @@ import { readLiveCoverCatalog } from "@/features/shiori/covers/server";
 import { activeView, applyTransition, createStartup, importPreflight, initRegistry, readPreflight, readRegistry, readLedger, startupZip, RegistryNotInitialized } from "@/features/shiori/covers/workflow";
 import { cancelUpload, completeUpload, createUpload, putChunk, readSession, sessionExpired, UploadSessionMissing, MAX_CHUNK } from "@/features/shiori/covers/upload";
 import { parseStrictJson } from "@/features/shiori/covers/package";
-import { LIVING_STYLE } from "@/features/shiori/covers/styles";
+import { LIVING_STYLE, livingEditionCredit } from "@/features/shiori/covers/styles";
 import { PREFIX, SHA, sha256 } from "@/features/shiori/covers/core";
 
 export const runtime = "nodejs";
@@ -65,7 +65,7 @@ export async function GET(request: Request) {
     }
     if (kind !== "list") return json({ error: "Ismeretlen nézet." }, 400);
     const live = await readLiveCoverCatalog(), { registry, etag } = await readRegistry(store), active = activeView(registry, live);
-    return json({ enabled: true, etag, books: live.library.books.map(book => ({ id: book.id, title: book.title, author: book.author, tradition: book.tradition, state: active[book.id] ? "active" : registry.activeRevisionByBook[book.id] ? "stale" : Object.values(registry.revisions).some(r => r.bookId === book.id && r.status === "approved") ? "approved" : Object.values(registry.revisions).some(r => r.bookId === book.id && r.status === "staged") ? "staged" : "fallback", activeRevision: registry.activeRevisionByBook[book.id] ?? null, active: active[book.id] ?? null })), revisions: Object.values(registry.revisions).map(r => ({ revisionId: r.revisionId, bookId: r.bookId, status: r.status, layout: r.layout, palette: r.palette, styleVersion:r.styleVersion, visualFamily:r.visualFamily, concept: r.concept, sourceExportId: r.sourceExportId, parentRevision: r.parentRevision, createdAt: r.createdAt })) });
+    return json({ enabled: true, etag, books: live.library.books.map(book => ({ id: book.id, title: book.title, author: book.author, coverAuthor: livingEditionCredit(book), summary: book.summary_short, tradition: book.tradition, state: active[book.id] ? "active" : registry.activeRevisionByBook[book.id] ? "stale" : Object.values(registry.revisions).some(r => r.bookId === book.id && r.status === "approved") ? "approved" : Object.values(registry.revisions).some(r => r.bookId === book.id && r.status === "staged") ? "staged" : "fallback", activeRevision: registry.activeRevisionByBook[book.id] ?? null, active: active[book.id] ?? null })), revisions: Object.values(registry.revisions).map(r => ({ revisionId: r.revisionId, bookId: r.bookId, status: r.status, layout: r.layout, palette: r.palette, styleVersion:r.styleVersion, visualFamily:r.visualFamily, concept: r.concept, sourceExportId: r.sourceExportId, parentRevision: r.parentRevision, createdAt: r.createdAt })) });
   } catch (error) { if (error instanceof RegistryNotInitialized) return json({error:error.message},409); if (error instanceof UploadSessionMissing) return json({ error: error.message }, 404); console.error("[shiori-cover-admin-get]", error instanceof Error ? error.name : "unknown"); return json({ error: safeError(error) }, 503); }
 }
 export async function PUT(request: Request) {

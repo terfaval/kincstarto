@@ -1623,3 +1623,6 @@
     background-position: var(--shiori-shelf-bg-x) var(--shiori-shelf-bg-y);
   }
 }
+
+.coverPreviewBanner { position:fixed; z-index:2000; bottom:16px; left:50%; transform:translateX(-50%); display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:9px; max-width:calc(100vw - 24px); width:max-content; padding:10px 14px; background:#fff8e9; color:#344e45; border:1px solid #9c9b8b; border-radius:9px; box-shadow:0 3px 14px #0004; font-size:.86rem; }
+.coverPreviewBanner button { background:#344e45; color:#fff9ed; border:0; border-radius:6px; padding:9px 13px; cursor:pointer; }

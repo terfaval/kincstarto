@@ -23,9 +23,11 @@ test('four status icons are distinct and contain no editorial or personal text o
 });
 
 test('desktop featured cover and mobile book spines reveal private status only to authorized admin or local demo', () => {
-  assert.equal((shelf.match(/\{currentCoverStatus && <PrivateCoverStatus status=\{currentCoverStatus\} \/>\}/g) ?? []).length, 1);
+  assert.equal((shelf.match(/\{currentCoverStatus && !currentLiving && <PrivateCoverStatus status=\{currentCoverStatus\} \/>\}/g) ?? []).length, 1);
+  assert.match(shelf, /currentLiving && currentCoverStatus && <div className=\{styles.coverMetaStatus\}><PrivateCoverStatus status=\{currentCoverStatus\}/);
+  assert.match(shelf, /current && !previewBookId \? coverStatusForBook\(current, canManagePrivate, localStatusPreview\)/);
   assert.match(shelf, /const status = coverStatusForBook\(book, canManagePrivate, localStatusPreview\)/);
-  assert.match(shelf, /\{status && <PrivateCoverStatus status=\{status\} \/>\}/);
+  assert.match(shelf, /\{status && !previewBookId && <PrivateCoverStatus status=\{status\} \/>\}/);
   assert.match(shelf, /className=\{`\$\{styles\.bookCover\}/);
   assert.match(shelf, /styles\.spine\} \$\{styles\.mobileSpine\}/);
   assert.doesNotMatch(shelf, /className=\{`\$\{styles\.mobileCover\}/);

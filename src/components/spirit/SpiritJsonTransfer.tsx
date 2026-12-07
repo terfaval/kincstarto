@@ -1,26 +1,28 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useCallback,useEffect,useState} from "react";
 import {useRouter} from "next/navigation";
 import {Plus, X, Download, Upload} from "lucide-react";
 import styles from "./SpiritJsonTransfer.module.css";
 import { BIBLIOGRAPHY_FIELDS, bibliographyInput, bibliographyPatch, type Bibliography, type BibliographyInput } from "@/lib/shioriBibliography";
 import { waitForShioriRevision } from "@/lib/shioriImportRefresh";
+import type { RoomCoverPreview } from "@/features/shiori/covers/styles";
 import ShioriCoverStudio from "./ShioriCoverStudio";
 const API = "/api/admin/spirit/unified";
 type BibBook = Bibliography & {id:string;title:string;author:string};
 type BibKit = {baseSha:string;library:{books:BibBook[]}};
 type Preview = {baseSha:string;baseEtag:string;changeCount:number;summary:{booksAdded:number;booksUpdated:number;bookFields:{id:string;fields:string[];bibliography?:{field:string;before:string|number|null;after:string|number|null}[]}[];tagLabels:string[];pills:string[];paths:string[]}};
-export default function SpiritJsonTransfer({triggerClassName}:{triggerClassName:string}) {
+export default function SpiritJsonTransfer({triggerClassName,initialCoverBookId,onCloseRequest,roomPreviewActive=false,onPreviewRoom}:{triggerClassName:string;initialCoverBookId?:string;onCloseRequest?:()=>void;roomPreviewActive?:boolean;onPreviewRoom?:(preview:RoomCoverPreview)=>void}) {
   const router=useRouter();
-  const [open,setOpen]=useState(false);
-  const [tab,setTab]=useState<"catalog"|"covers">("catalog");
+  const [open,setOpen]=useState(!!initialCoverBookId);
+  const [tab,setTab]=useState<"catalog"|"covers">(initialCoverBookId?"covers":"catalog");
   const [studioBusy,setStudioBusy]=useState(false);
   const [source,setSource]=useState<unknown>(null);
   const [file,setFile]=useState("");
   const [preview,setPreview]=useState<Preview|null>(null);
   const [confirmed,setConfirmed]=useState(false);
   const [busy,setBusy]=useState(false);
-  useEffect(()=>{if(!open)return;const onKey=(event:KeyboardEvent)=>{if(event.key==="Escape"&&!busy&&!studioBusy)setOpen(false);};document.addEventListener("keydown",onKey);return()=>document.removeEventListener("keydown",onKey);},[open,busy,studioBusy]);
+  const close=useCallback(()=>{setOpen(false);onCloseRequest?.();},[onCloseRequest]);
+  useEffect(()=>{if(!open||roomPreviewActive)return;const onKey=(event:KeyboardEvent)=>{if(event.key==="Escape"&&!busy&&!studioBusy)close();};document.addEventListener("keydown",onKey);return()=>document.removeEventListener("keydown",onKey);},[open,busy,studioBusy,close,roomPreviewActive]);
   const [error,setError]=useState("");
   const [success,setSuccess]=useState("");
   const [unknown,setUnknown]=useState(false);
@@ -109,9 +111,9 @@ export default function SpiritJsonTransfer({triggerClassName}:{triggerClassName:
     }catch(e){setError(e instanceof Error?e.message:"Import hiba.");if(action==="apply"){setPreview(null);setConfirmed(false);}}finally{setBusy(false);}
   }
   return <>
-    <button type="button" className={triggerClassName} onClick={()=>setOpen(true)} aria-label="Shiori Könyvtárműhely" title="Shiori Könyvtárműhely"><Plus size={20}/></button>
-    {open&&<div className="admin-overlay-backdrop" onClick={()=>{if(!busy&&!studioBusy)setOpen(false);}}><div className={`admin-overlay-panel ${styles.panel}`} role="dialog" aria-modal="true" aria-labelledby="shiori-unified-title" onClick={e=>e.stopPropagation()}>
-      <header className={styles.heading}><div><p className={styles.eyebrow}>Shiori · Könyvtárműhely</p><h2 id="shiori-unified-title" className={styles.headingTitle}>Könyvtárműhely</h2><p className={styles.hint}>Katalógus és Living Cloth borítók</p></div><button type="button" className={styles.closeButton} disabled={busy||studioBusy} aria-label="Bezárás" onClick={()=>setOpen(false)}><X size={19}/></button></header>
+    <button type="button" hidden={roomPreviewActive} className={triggerClassName} onClick={()=>setOpen(true)} aria-label="Shiori Könyvtárműhely" title="Shiori Könyvtárműhely"><Plus size={20}/></button>
+    {open&&<div className="admin-overlay-backdrop" style={roomPreviewActive?{display:"none"}:undefined} onClick={()=>{if(!busy&&!studioBusy)close();}}><div className={`admin-overlay-panel ${styles.panel}`} role="dialog" aria-modal="true" aria-labelledby="shiori-unified-title" onClick={e=>e.stopPropagation()}>
+      <header className={styles.heading}><div><p className={styles.eyebrow}>Shiori · Könyvtárműhely</p><h2 id="shiori-unified-title" className={styles.headingTitle}>Könyvtárműhely</h2><p className={styles.hint}>Katalógus és Living Cloth borítók</p></div><button type="button" className={styles.closeButton} disabled={busy||studioBusy} aria-label="Bezárás" onClick={close}><X size={19}/></button></header>
       <div className={styles.studioTabs} role="tablist" aria-label="Könyvtárműhely fülek"><button type="button" role="tab" disabled={busy||studioBusy} aria-selected={tab==="catalog"} onClick={()=>setTab("catalog")}>Katalógus</button><button type="button" role="tab" disabled={busy||studioBusy} aria-selected={tab==="covers"} onClick={()=>setTab("covers")}>Borítóműhely</button></div>
       {tab==="catalog"?<>
       <section className={styles.exportCard}><Download size={24}/><h3>1 · Startup Kit exportálása</h3><p>Az élő könyvtár könyvei, témái, címkéi, kapcsolatai, olvasási útjai, a szerkesztési útmutató és a Result-séma mintája. Személyes olvasási státuszok és jegyzetek nélkül.</p><button type="button" className={styles.primaryButton} disabled={busy} onClick={exportKit}><Download size={17} className={styles.downloadIcon}/>{busy?"Feldolgozás…":"Startup JSON letöltése"}</button></section>
@@ -132,7 +134,7 @@ export default function SpiritJsonTransfer({triggerClassName}:{triggerClassName:
       </section><section className={styles.exportCard}><h3>Shiori Authoring Skill</h3><p>A Shiori Authoring skill a Startup JSON-ban megadott bibliográfiai mezőket is használhatja, és kompatibilis Result JSON-t készít. A ChatGPT-be külön telepíthető.</p></section>
       {pendingSha && !busy && !unknown && <button type="button" className={styles.primaryButton} onClick={() => void refreshWhenReadable(pendingSha)}>Könyvtár frissítésének ellenőrzése</button>}
       {error&&<p className="admin-message admin-message--error" role="alert">{error}</p>}{success&&<p className="admin-message" role="status">{success}</p>}{unknown&&<p className="admin-message admin-message--error">A mentés kimenetele bizonytalan. Ne ismételd meg; előbb ellenőrizd az élő könyvtárat.</p>}
-      </>:<ShioriCoverStudio onBusyChange={setStudioBusy}/>}
+      </>:<ShioriCoverStudio onBusyChange={setStudioBusy} initialBookId={initialCoverBookId} onPreviewRoom={onPreviewRoom}/>}
     </div></div>}
   </>;
 }

@@ -31,6 +31,6 @@ test('mobile background is transparent, header absent, detail retains back behav
 
 test('private reading status is still restricted to admin or development preview', () => {
   assert.match(shelf, /coverStatusForBook\(book, canManagePrivate, localStatusPreview\)/);
-  assert.match(shelf, /\{status && <PrivateCoverStatus status=\{status\} \/>\}/);
+  assert.match(shelf, /\{status && !previewBookId && <PrivateCoverStatus status=\{status\} \/>\}/);
   assert.match(css, /\.mobileSpine > \.coverStatus/);
 });

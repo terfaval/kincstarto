@@ -67,7 +67,7 @@ export async function createStartup(store: CoverStore, live: LiveCatalog, select
     if (!choice || !["B", "D"].includes(choice.preferredLayout) || !Object.hasOwn(style.palettes, choice.preferredPalette) || typeof choice.visualBrief !== "string" || choice.visualBrief.length > 2000) throw new Error("Érvénytelen layout, paletta vagy brief.");
     if(living && !validFamilyPalette(choice.preferredVisualFamily,choice.preferredPalette)) throw new Error("Érvénytelen vizuális család/paletta.");
     const source = byId.get(choice.bookId); if (!source) throw new Error(`Ismeretlen könyv: ${choice.bookId}`);
-    const { book, display } = projectCoverBook(source as unknown as Record<string, unknown>);
+    const { book, display } = projectCoverBook(source as unknown as Record<string, unknown>, styleVersion);
     const slotId = `s${String(index + 1).padStart(3, "0")}`;
     const currentId = registry.activeRevisionByBook[book.id] ?? null;
     let existingArtwork: Descriptor | null = null;
@@ -123,7 +123,7 @@ function assertFresh(live: LiveCatalog, registry: CoverRegistry, ledger: Ledger)
   const byId = new Map(live.library.books.map(b => [b.id, b]));
   for (const slot of ledger.startup.books) {
     const current = byId.get(slot.book.id); if (!current) throw new Error(`Hiányzó könyv: ${slot.book.id}`);
-    const projected = projectCoverBook(current as unknown as Record<string, unknown>);
+    const projected = projectCoverBook(current as unknown as Record<string, unknown>, ledger.startup.styleVersion);
     if (coverInputSha(projected.book, projected.display) !== slot.coverInputSha || displaySha(projected.display) !== displaySha(slot.display) || (registry.activeRevisionByBook[slot.book.id] ?? null) !== slot.expectedActiveRevision) throw new Error(`Elavult borítóinput vagy aktív pointer: ${slot.book.id}`);
   }
 }
@@ -244,7 +244,7 @@ export async function applyTransition(store: CoverStore, live: LiveCatalog, expe
       const revision = registry.revisions[id], source = revision && byId.get(revision.bookId);
       if (!revision || !source) throw new Error("Aktiválás: könyv vagy revízió hiányzik.");
       if (action === "activate" && revision.parentRevision !== (registry.activeRevisionByBook[revision.bookId] ?? null)) throw new Error("Az export expectedActiveRevision értéke elavult; új export szükséges.");
-      const projected = projectCoverBook(source as unknown as Record<string, unknown>);
+      const projected = projectCoverBook(source as unknown as Record<string, unknown>, revision.styleVersion);
       if (revision.coverInputSha !== coverInputSha(projected.book, projected.display) || revision.displaySha !== displaySha(projected.display)) throw new Error("Elavult címsor vagy könyvinput; új export szükséges.");
       const ledger = await readLedger(store, revision.sourceExportId);
       if (action === "activate" && ledger.startup.baseSha !== live.sha256) throw new Error("A katalógus baseSha változott; új export szükséges.");
@@ -262,7 +262,7 @@ export async function applyTransition(store: CoverStore, live: LiveCatalog, expe
 export function activeView(registry: CoverRegistry, live: LiveCatalog) {
   const byId: Record<string, ActiveCoverView> = {};
   for (const source of live.library.books) {
-    const { book, display } = projectCoverBook(source as unknown as Record<string, unknown>);
+    const { book, display } = projectCoverBook(source as unknown as Record<string, unknown>, registry.revisions[registry.activeRevisionByBook[source.id]]?.styleVersion);
     const revision = activeCoverForBook(registry, book, display);
     if (revision) byId[book.id] = { revisionId: revision.revisionId, url: `/api/shiori/cover?bookId=${encodeURIComponent(book.id)}&revisionId=${revision.revisionId}&size=cover`, ...(revision.styleVersion===LIVING_STYLE && Object.hasOwn(livingPalettes,revision.palette) ? {styleVersion:LIVING_STYLE, ...livingSpinePalette(revision.palette)} : {}) };
   }

@@ -1,5 +1,6 @@
 /** Optional edition-level metadata; missing values are deliberately not inferred. */
 export const BIBLIOGRAPHY_FIELDS = [
+  { key: "author_display_short", label: "Borítón megjelenő név (nem írja át a szerzőséget)" },
   { key: "publisher", label: "Kiadó" },
   { key: "year", label: "Kiadás éve" },
   { key: "translator", label: "Fordító" },

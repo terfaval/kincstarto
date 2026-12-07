@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {directUploadFile} from '../../src/features/shiori/covers/direct-transport.ts';
+import {directUploadFile,singleCoverManifest} from '../../src/features/shiori/covers/direct-transport.ts';
 import {openDirectPayload} from '../../src/features/shiori/covers/direct-reader.ts';
 const manifest=new File([JSON.stringify({format:'shiori.cover-direct.v1',covers:[{outcome:'proposal',slotId:'s001',artwork:{filename:'s001.png'}},{outcome:'proposal',slotId:'s002',artwork:{filename:'s002.png'}}]})],'result.json');
 const a=new File([Uint8Array.of(1,2,3)],'s001.png'),b=new File([Uint8Array.of(4,5,6,7)],'s002.png');
@@ -27,4 +27,17 @@ test('server framing rejects truncation, duplicate name, invalid length, travers
   const wrongLength=Buffer.from(payload);wrongLength.writeUInt32LE(20_000_001,start+8);
   for(const invalid of [payload.subarray(0,payload.length-1),Buffer.concat([payload,Buffer.of(0)]),duplicate,wrongName,wrongLength])await local(invalid,path=>assert.rejects(()=>openDirectPayload(path),/Invalid|Truncated|Trailing/));
   await local(Buffer.alloc(22),async path=>assert.equal(await openDirectPayload(path),null));
+});
+
+
+test('06: auto manifest binds exact single export identity and original image bytes',async()=>{
+ const choice={bookId:'árvíztűrő',preferredLayout:'B',preferredPalette:'jade',preferredVisualFamily:'taoist_classics',visualBrief:'A belső út'};
+ const startup={format:'shiori.cover-startup.v2',styleVersion:'shiori-cover-living-v2',origin:'live',exportId:'export1',baseSha:'a'.repeat(64),books:[{slotId:'s001',book:{id:choice.bookId},coverInputSha:'b'.repeat(64),expectedActiveRevision:'c'.repeat(64),preferredLayout:'B',preferredPalette:'jade',preferredVisualFamily:'taoist_classics',visualBrief:'A belső út'}]};
+ const result=singleCoverManifest(startup,'d'.repeat(64),choice);
+ assert.equal(result.covers[0].expectedActiveRevision,'c'.repeat(64));assert.equal(result.covers[0].coverInputSha,'b'.repeat(64));assert.equal(result.startupSha,'d'.repeat(64));assert.equal(result.covers[0].bookId,choice.bookId);
+ for(const field of ['bookId','preferredPalette','preferredLayout','preferredVisualFamily']) assert.throws(()=>singleCoverManifest(startup,'d'.repeat(64),{...choice,[field]:'different'}),/eltér/);
+ assert.throws(()=>singleCoverManifest({...startup,books:[...startup.books,...startup.books]},'d'.repeat(64),choice),/Startup/);
+ assert.throws(()=>singleCoverManifest(startup,'bad',choice),/Startup/);
+ const file=new File([JSON.stringify(result)],'result.json');const packed=await bytes(await directUploadFile(file,[a]));
+ await local(packed,async path=>{const opened=await openDirectPayload(path);try{assert.deepEqual(await opened.read('covers/s001.png'),await bytes(a));assert.deepEqual(JSON.parse(await opened.read('result.json')),result);}finally{await opened.close();}});
 });

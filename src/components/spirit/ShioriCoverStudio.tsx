@@ -3,13 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { LIVING_STYLE, CLASSIC_STYLE, livingFamilies, livingPalettes } from "@/features/shiori/covers/styles";
-import { directUploadFile } from "@/features/shiori/covers/direct-transport";
+import { LIVING_STYLE, CLASSIC_STYLE, livingFamilies, livingPalettes, livingSpinePalette, validFamilyPalette, type RoomCoverPreview } from "@/features/shiori/covers/styles";
+import { directUploadFile, singleCoverManifest, type SingleCoverSelection } from "@/features/shiori/covers/direct-transport";
 import styleSpec from "@/features/shiori/covers/resources/style-spec.json";
 import styles from "./ShioriCoverStudio.module.css";
 
 const API = "/api/admin/spirit/covers", CHUNK = 2 * 1024 * 1024;
-type Book = { id: string; title: string; author: string; tradition: string; state: string; activeRevision: string | null; active: { revisionId: string; url: string } | null };
+type Book = { id: string; title: string; author: string; coverAuthor?: string; summary?: string; tradition: string; state: string; activeRevision: string | null; active: { revisionId: string; url: string } | null };
 type Revision = { revisionId: string; bookId: string; status: string; layout: "B" | "D"; palette: string; styleVersion?:string; visualFamily?:string; concept?: string; sourceExportId: string; parentRevision: string | null; createdAt: string };
 type StudioList = { enabled: boolean; etag: string; books: Book[]; revisions: Revision[] };
 type Proposal = { slotId: string; bookId: string; revisionId: string; layout: string; palette: string; styleVersion?:string; visualFamily?:string; concept: string; previewUrl: string; externalUrl: string | null; thumbnailUrl: string; masterUrl: string };
@@ -23,6 +23,7 @@ const styleLabel=(v?:string)=>v===LIVING_STYLE?"Living Cloth v2":"Classic Cloth 
 const paletteLabel=(v:string)=>paletteLabels[v]??v;
 const familyLabel=(v?:string)=>v?familyLabels[v]??v:"";
 const UPLOAD_KEY = "shiori.coverUpload.v1";
+const SINGLE_KEY = "shiori.singleCoverDraft.v1";
 type RememberedUpload = { id: string; name: string; size: number; sha: string };
 function rememberedUpload(): RememberedUpload | null {
   const value = JSON.parse(localStorage.getItem(UPLOAD_KEY) ?? "null") as RememberedUpload | null;
@@ -45,12 +46,12 @@ async function responseJson(response: Response) {
 async function post(body: Record<string, unknown>) {
   return responseJson(await fetch(API, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
 }
-function name(book: Book | undefined, id: string) { return book ? `${book.title} — ${book.author}` : id; }
+function name(book: Book | undefined, id: string) { return book ? `${book.title} — ${book.coverAuthor ?? book.author}` : id; }
 function revisionImage(id: string, role = "composed") { return `${API}?view=revision-image&id=${id}&role=${role}`; }
 
-export default function ShioriCoverStudio({ onBusyChange }: { onBusyChange?: (busy: boolean) => void }) {
+export default function ShioriCoverStudio({ onBusyChange, initialBookId, onPreviewRoom }: { onBusyChange?: (busy: boolean) => void; initialBookId?: string; onPreviewRoom?: (preview:RoomCoverPreview)=>void }) {
   const router = useRouter();
-  const [view, setView] = useState<"export" | "proposals" | "active">("export");
+  const [view, setView] = useState<"single" | "export" | "proposals" | "active">("single");
   const [list, setList] = useState<StudioList | null>(null);
   const [diagnostic, setDiagnostic] = useState("");
   const [error, setError] = useState("");
@@ -61,6 +62,9 @@ export default function ShioriCoverStudio({ onBusyChange }: { onBusyChange?: (bu
   const [state, setState] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [styleVersion,setStyleVersion]=useState(LIVING_STYLE);
+  const [singleId,setSingleId]=useState(initialBookId??"");
+  const [singleOverrides,setSingleOverrides]=useState<Partial<SingleCoverSelection>>({});
+  const [singleImage,setSingleImage]=useState<File|null>(null);
   const [lastExport,setLastExport]=useState("");
   const [directManifest,setDirectManifest]=useState<File|null>(null);
   const [directImages,setDirectImages]=useState<File[]>([]);
@@ -83,20 +87,55 @@ export default function ShioriCoverStudio({ onBusyChange }: { onBusyChange?: (bu
   }
   useEffect(() => { void refresh(); }, []);
   useEffect(() => { if (!zoom) return; const listener = (e: KeyboardEvent) => { if (e.key === "Escape") setZoom(""); }; document.addEventListener("keydown", listener); return () => document.removeEventListener("keydown", listener); }, [zoom]);
-  const books = useMemo(() => (list?.books ?? []).filter(b => (!query || `${b.title} ${b.author}`.toLocaleLowerCase("hu").includes(query.toLocaleLowerCase("hu"))) && (!tradition || b.tradition === tradition) && (!state || b.state === state)), [list, query, tradition, state]);
+  const books = useMemo(() => (list?.books ?? []).filter(b => (!query || `${b.title} ${b.coverAuthor??b.author} ${b.author}`.toLocaleLowerCase("hu").includes(query.toLocaleLowerCase("hu"))) && (!tradition || b.tradition === tradition) && (!state || b.state === state)), [list, query, tradition, state]);
   const bookById = useMemo(() => new Map(list?.books.map(b => [b.id, b]) ?? []), [list]);
-  function suggestedSetting(id:string) {
+  function suggestedSetting(id:string, version=styleVersion) {
     const book=bookById.get(id);
     const pilot:Record<string,[string,string]>={"Az aranyvirág titka":["taoist_inner_alchemy","night_blue"],"A hét taoista mester":["taoist_classics","jade"],"Kapujanincs átjáró":["chan_zen","natural_linen"],"Tibeti halottaskönyv":["tibetan","indigo"],"Upanisadok I.":["indian_philosophy_yoga","terracotta"],"Bárhova mész, ott vagy":["meditation_presence","sage"],"Az ember és szimbólumai":["psychology_self_knowledge","plum"],"Sziddhárta":["literature_myth","terracotta"]};
     const family=book?.tradition==="taoizmus"?"taoist_classics":book?.tradition==="buddhizmus"?"chan_zen":"literature_myth";
     const [preferredVisualFamily,preferredPalette]=pilot[book?.title??""]??[family,livingFamilies[family][0]];
-    return {preferredLayout:"B" as const,preferredPalette:styleVersion===LIVING_STYLE?preferredPalette:"deep_petrol_gold",visualBrief:"",...(styleVersion===LIVING_STYLE?{preferredVisualFamily}:{})};
+    return {preferredLayout:"B" as const,preferredPalette:version===LIVING_STYLE?preferredPalette:"deep_petrol_gold",visualBrief:"",...(version===LIVING_STYLE?{preferredVisualFamily}:{})};
   }
   const setting = (id:string) => settings[id]??suggestedSetting(id);
   const palettesFor=(id:string)=>styleVersion===LIVING_STYLE?livingFamilies[setting(id).preferredVisualFamily??"taoist_classics"]:Object.keys(styleSpec.palettes);
   const changeSetting = (id: string, patch: Partial<ReturnType<typeof setting>>) => setSettings(current => ({ ...current, [id]: { ...(current[id]??suggestedSetting(id)), ...patch } }));
   function choose(id: string) { setSelected(current => current.includes(id) ? current.filter(x => x !== id) : current.length < 12 ? [...current, id] : current); }
   async function run(task: () => Promise<void>) { setBusy(true); setError(""); setSuccess(""); try { await task(); } catch (e) { setError(e instanceof Error ? e.message : "A művelet nem sikerült."); } finally { setBusy(false); } }
+  const singleBook=bookById.get(singleId);
+  const suggestedSingle=suggestedSetting(singleId,LIVING_STYLE);
+  const single:SingleCoverSelection={bookId:singleId,preferredLayout:suggestedSingle.preferredLayout,preferredPalette:suggestedSingle.preferredPalette,preferredVisualFamily:suggestedSingle.preferredVisualFamily??"literature_myth",visualBrief:"",...singleOverrides};
+  const artBrief=singleBook ? `@Shiori Art Studio
+${singleBook.title} — Living Cloth v2
+Vizuális család: ${familyLabel(single.preferredVisualFamily)} (${single.preferredVisualFamily}).
+Paletta: ${paletteLabel(single.preferredPalette)} (${single.preferredPalette}, ${livingPalettes[single.preferredPalette]?.cloth}).
+Kompozíció: ${single.preferredLayout}.
+${singleBook.summary??""}
+${single.visualBrief}
+Kortárs, egyedi, matt festői értelmezés finom vászontextúrával. B: felső 41% nyugodt vászon, integrált alsó kép; D: felső 38% nyugodt vászon, négyzetes képablak. Szabad lábléc. Egy szövegmentes 1024 × 1536 RGB PNG, embléma, keret és mockup nélkül.` : "";
+  function selectSingle(id:string){setSingleId(id);setSingleOverrides({});setSingleImage(null);}
+  async function uploadSingle() {
+    if(!singleImage || !singleBook) return;
+    await upload(async()=>{
+      // A retry must reuse the exact manifest and master bytes for the same session.
+      const image=singleImage, key=JSON.stringify(single);
+      let manifest:string;
+      if(rememberedUpload()) {
+        const draft=JSON.parse(localStorage.getItem(SINGLE_KEY)??"null") as {key:string;manifest:string}|null;
+        if(!draft || draft.key!==key || typeof draft.manifest!=="string") throw new Error("Másik vagy eltérő beállítású feltöltés van folyamatban. Állítsd helyre, vagy felejtsd el a korábbi sessiont.");
+        manifest=draft.manifest;
+      } else {
+        if(image.size<1 || image.size>20_000_000) throw new Error("A PNG mérete nem megengedett.");
+        const response=await fetch(API,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"export",styleVersion:LIVING_STYLE,transport:"json",selection:[single]})});
+        if(!response.ok) await responseJson(response);
+        const bytes=new Uint8Array(await response.arrayBuffer()), digest=hex(sha256(bytes));
+        if(digest!==response.headers.get("X-Shiori-Startup-Sha")) throw new Error("A Startup hash nem egyezik.");
+        manifest=JSON.stringify(singleCoverManifest(JSON.parse(new TextDecoder().decode(bytes)),digest,single));
+        localStorage.setItem(SINGLE_KEY,JSON.stringify({key,manifest}));
+      }
+      return directUploadFile(new File([manifest],"result.json",{type:"application/json"}),[new File([image],"s001.png",{type:"image/png"})]);
+    });
+  }
+  async function copyBrief(){await run(async()=>{await navigator.clipboard.writeText(artBrief);setSuccess("A művészeti brief a vágólapon van.");});}
   async function exportStartup(transport:"json"|"zip") { await run(async () => {
     if (!selected.length) throw new Error("Válassz 1–12 könyvet.");
     const response = await fetch(API, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "export", styleVersion, transport, selection: selected.map(bookId => ({ bookId, ...setting(bookId) })) }) });
@@ -152,8 +191,11 @@ export default function ShioriCoverStudio({ onBusyChange }: { onBusyChange?: (bu
       const completed = await post({ action: "complete", id: saved.id });
       await restoreReview(saved, completed.preflightId); return;
     }
-    if (status?.state === "open") { setSessionId(saved.id); setProgress(Math.round(status.received / saved.size * 80)); setView("export"); setSuccess("A folytatáshoz válaszd ki újra ugyanazokat a Result fájlokat."); return; }
-    if (!status || ["expired", "cancelled"].includes(status.state)) { localStorage.removeItem(UPLOAD_KEY); setSessionId(""); setProgress(0); setView("export"); setSuccess("A korábbi session nem folytatható. Válassz Result fájlokat új feltöltéshez."); return; }
+    if (status?.state === "open") { setSessionId(saved.id); setProgress(Math.round(status.received / saved.size * 80));
+      const draft=JSON.parse(localStorage.getItem(SINGLE_KEY)??"null") as {key:string;manifest:string}|null;
+      if(draft){const choice=JSON.parse(draft.key) as SingleCoverSelection;if(!choice || !bookById.has(choice.bookId) || !validFamilyPalette(choice.preferredVisualFamily,choice.preferredPalette) || !["B","D"].includes(choice.preferredLayout) || typeof choice.visualBrief!=="string" || choice.visualBrief.length>2000) throw new Error("Érvénytelen helyi borítótervezet.");setSingleId(choice.bookId);setSingleOverrides({preferredLayout:choice.preferredLayout,preferredPalette:choice.preferredPalette,preferredVisualFamily:choice.preferredVisualFamily,visualBrief:choice.visualBrief});setSingleImage(null);setView("single");setSuccess("A folytatáshoz válaszd ki újra ugyanazt a PNG-t.");}
+      else {setView("export");setSuccess("A folytatáshoz válaszd ki újra ugyanazokat a Result fájlokat.");} return; }
+    if (!status || ["expired", "cancelled"].includes(status.state)) { localStorage.removeItem(UPLOAD_KEY); localStorage.removeItem(SINGLE_KEY); setSessionId(""); setProgress(0); setView("export"); setSuccess("A korábbi session nem folytatható. Válassz Result fájlokat új feltöltéshez."); return; }
     throw new Error("Ismeretlen feltöltési állapot.");
   }); }
   async function cancel() {
@@ -165,7 +207,7 @@ export default function ShioriCoverStudio({ onBusyChange }: { onBusyChange?: (bu
         if (status?.state === "preflight") { await restoreReview(saved, status.preflightId); return; }
         if (status?.state === "open") await post({ action: "upload-cancel", id: saved.id });
       }
-      localStorage.removeItem(UPLOAD_KEY); setSessionId(""); setProgress(0);
+      localStorage.removeItem(UPLOAD_KEY); localStorage.removeItem(SINGLE_KEY); setSessionId(""); setProgress(0);
     } catch (e) { setError(e instanceof Error ? e.message : "A megszakítás nem igazolható; állítsd helyre a sessiont."); }
   }
   async function confirmAction() { if (!pending || typed !== confirmation[pending.action]) return; const current = pending; setPending(null); setTyped(""); await run(async () => {
@@ -183,7 +225,7 @@ export default function ShioriCoverStudio({ onBusyChange }: { onBusyChange?: (bu
       for (const id of current.revisionIds ?? []) if (!check.books.some((b: Book) => b.activeRevision === id && b.active?.revisionId === id)) throw new Error("Az új aktív borító még nem igazolható; ellenőrizd az állapotot.");
       router.refresh();
     }
-    if (current.action === "import") { setPreflight(null); localStorage.removeItem(UPLOAD_KEY); setSessionId(""); setProgress(0); }
+    if (current.action === "import") { setPreflight(null); localStorage.removeItem(UPLOAD_KEY); localStorage.removeItem(SINGLE_KEY); setSessionId(""); setProgress(0); }
     setSelectedApproved([]);
     setSuccess(`${confirmation[current.action]} szerveroldali visszaolvasással ellenőrizve.`);
   }); }
@@ -194,8 +236,28 @@ export default function ShioriCoverStudio({ onBusyChange }: { onBusyChange?: (bu
     {list && <>
       <div className={styles.counts} aria-label="Borítóállapotok">{Object.entries(counts).map(([key, value]) => <span key={key}>{key}: <strong>{value}</strong></span>)}</div>
       <div className={styles.tabs} role="tablist" aria-label="Borítóműhely nézetek">
-        {(["export", "proposals", "active"] as const).map((key, index) => <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)}>{["Export", "Javaslatok", "Aktív borítók / revíziók"][index]}</button>)}
+        {(["single", "export", "proposals", "active"] as const).map((key, index) => <button key={key} type="button" role="tab" aria-selected={view === key} disabled={busy} onClick={() => {setView(key);if(key==="export"){setSingleId("");setSingleOverrides({});setSingleImage(null);}}}>{["Egy könyv", "Haladó export / import", "Javaslatok", "Aktív borítók / revíziók"][index]}</button>)}
       </div>
+      {view === "single" && <>
+        <p>Válassz könyvet, másold a briefet az Art Studióba, majd töltsd vissza a kiválasztott festményt. Nincs kézi Startup vagy Result JSON.</p>
+        <label>Könyv<select value={singleId} disabled={busy} onChange={e=>selectSingle(e.target.value)}><option value="">Válassz könyvet</option>{list.books.map(book=><option key={book.id} value={book.id}>{name(book,book.id)}</option>)}</select></label>
+        {singleBook && <section className={styles.singleCard}>
+          <h4>{singleBook.title}</h4><p>{singleBook.coverAuthor??singleBook.author} · {singleBook.state}</p>
+          <div className={styles.singleSettings}>
+            <label>Vizuális család<select disabled={busy} value={single.preferredVisualFamily} onChange={e=>setSingleOverrides({...singleOverrides,preferredVisualFamily:e.target.value,preferredPalette:livingFamilies[e.target.value][0]})}>{Object.entries(familyLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+            <label>Vászon<select disabled={busy} value={single.preferredPalette} onChange={e=>setSingleOverrides({...singleOverrides,preferredPalette:e.target.value})}>{livingFamilies[single.preferredVisualFamily].map(id=><option key={id} value={id}>{paletteLabel(id)}</option>)}</select><span className={styles.swatch} style={{background:livingPalettes[single.preferredPalette].cloth}}/></label>
+            <label>Kompozíció<select disabled={busy} value={single.preferredLayout} onChange={e=>setSingleOverrides({...singleOverrides,preferredLayout:e.target.value as "B"|"D"})}><option value="B">B — Integrált</option><option value="D">D — Képablak</option></select></label>
+          </div>
+          <label>Művészeti elképzelés / a kiválasztott kép leírása<textarea disabled={busy} maxLength={2000} value={single.visualBrief} onChange={e=>setSingleOverrides({...singleOverrides,visualBrief:e.target.value})}/></label>
+          <details><summary>Művészeti brief megtekintése</summary><pre className={styles.artBrief}>{artBrief}</pre></details>
+          <button type="button" disabled={busy} onClick={()=>void copyBrief()}>Művészeti brief másolása</button>
+          <label>Felirat nélküli festmény<input key={singleId} type="file" accept=".png,image/png" disabled={busy} onChange={e=>setSingleImage(e.target.files?.[0]??null)}/></label>
+          <button type="button" disabled={busy||!singleImage} onClick={()=>void uploadSingle()}>Előnézet készítése (PNG)</button>
+          <p>Az alkalmazás automatikusan előállítja a hiteles importleírót. A kép nem lesz aktív a külön megerősítések előtt.</p>
+        </section>}
+        <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void recoverUpload()}>Korábbi feltöltés helyreállítása</button><button type="button" disabled={busy} onClick={()=>{if(window.confirm("Csak a helyi session azonosítóját felejtsük el?")){localStorage.removeItem(UPLOAD_KEY);localStorage.removeItem(SINGLE_KEY);setSessionId("");setProgress(0);setPreflight(null);}}}>Helyi session elfelejtése</button>{busy&&sessionId&&<button type="button" onClick={()=>void cancel()}>Megszakítás</button>}</div>
+        {!!progress&&<progress max={100} value={progress} aria-label="Feltöltési és ellenőrzési folyamat"/>}
+      </>}
       {view === "export" && <>
         <p>Válassz 1–12 élő katalóguskönyvet. A stílus és a művészeti javaslatok csak kiindulópontok.</p>
         <label>Stílusverzió<select disabled={busy} value={styleVersion} onChange={e=>{setStyleVersion(e.target.value);setSettings({});setLastExport("");}}><option value={LIVING_STYLE}>Living Cloth v2 (pilot)</option><option value={CLASSIC_STYLE}>Classic Cloth v1</option></select></label>
@@ -212,7 +274,7 @@ export default function ShioriCoverStudio({ onBusyChange }: { onBusyChange?: (bu
         <label>Felirat nélküli PNG-k<input type="file" multiple accept=".png,image/png" disabled={busy} onChange={e=>setDirectImages(Array.from(e.target.files??[]))}/></label>
         {directImages.length>0 && <p>{directImages.map(f=>f.name).join(", ")}</p>}
         <button type="button" disabled={busy||!directManifest} onClick={()=>{if(directManifest) void upload(()=>directUploadFile(directManifest,directImages));}}>PNG + JSON ellenőrzése</button>
-        <h4>Result ZIP feltöltése</h4><div className={styles.actions}><button type="button" disabled={busy} onClick={() => void recoverUpload()}>Korábbi feltöltés helyreállítása</button><button type="button" disabled={busy} onClick={() => { if (window.confirm("Csak a helyi session azonosítóját felejtsük el? A szerveren tárolt adatok nem törlődnek.")) { localStorage.removeItem(UPLOAD_KEY); setSessionId(""); setProgress(0); setPreflight(null); } }}>Helyi session elfelejtése</button></div><label>Result ZIP<input type="file" accept=".zip,application/zip" disabled={busy} onChange={e => { setFile(e.target.files?.[0] ?? null); setProgress(0); setPreflight(null); }} /></label>
+        <h4>Result ZIP feltöltése</h4><div className={styles.actions}><button type="button" disabled={busy} onClick={() => void recoverUpload()}>Korábbi feltöltés helyreállítása</button><button type="button" disabled={busy} onClick={() => { if (window.confirm("Csak a helyi session azonosítóját felejtsük el? A szerveren tárolt adatok nem törlődnek.")) { localStorage.removeItem(UPLOAD_KEY); localStorage.removeItem(SINGLE_KEY); setSessionId(""); setProgress(0); setPreflight(null); } }}>Helyi session elfelejtése</button></div><label>Result ZIP<input type="file" accept=".zip,application/zip" disabled={busy} onChange={e => { setFile(e.target.files?.[0] ?? null); setProgress(0); setPreflight(null); }} /></label>
         <div className={styles.actions}><button type="button" disabled={busy || !file} onClick={() => void upload(file)}>Feltöltés és preflight</button>{busy && sessionId && <button type="button" onClick={() => void cancel()}>Megszakítás</button>}</div>
         {!!progress && <progress max={100} value={progress} aria-label="Feltöltési és ellenőrzési folyamat">{progress}%</progress>}
       </>}
@@ -222,13 +284,13 @@ export default function ShioriCoverStudio({ onBusyChange }: { onBusyChange?: (bu
           <div className={`${styles.contactSheet} ${light ? styles.day : styles.night}`}>{preflight.proposals.map(p => <article key={p.slotId} className={styles.proposal}>
             <h5>{p.slotId} · {name(bookById.get(p.bookId), p.bookId)}</h5><p>{styleLabel(p.styleVersion)} · {p.layout} · {paletteLabel(p.palette)} · {familyLabel(p.visualFamily)} · {p.concept}</p>
             <div className={styles.images}><figure>{bookById.get(p.bookId)?.active?.url ? <img src={bookById.get(p.bookId)!.active!.url} alt="Jelenlegi aktív borító" onClick={() => setZoom(bookById.get(p.bookId)!.active!.url)} /> : <div className={styles.fallback}><strong>{bookById.get(p.bookId)?.title}</strong><span>{bookById.get(p.bookId)?.author}</span></div>}<figcaption>Jelenlegi / fallback</figcaption></figure><figure><img src={p.previewUrl} alt="Hiteles szerverkompozit" onClick={() => setZoom(p.previewUrl)} /><figcaption>Hiteles kompozit</figcaption></figure>{p.externalUrl && <figure><img src={p.externalUrl} alt="Külső skill előnézet" onClick={() => setZoom(p.externalUrl??"")} /><figcaption>Külső előnézet</figcaption></figure>}<figure><img src={p.masterUrl} alt="Felirat nélküli master" onClick={() => setZoom(p.masterUrl)} /><figcaption>Master</figcaption></figure></div>
-            <div className={styles.mini}><img src={p.thumbnailUrl} alt="160 × 240 miniatűr" /><span>160 × 240 · mobil nézet</span></div>
+            <div className={styles.mini}><img src={p.thumbnailUrl} alt="160 × 240 miniatűr" /><span>160 × 240 · miniatűr</span>{p.styleVersion===LIVING_STYLE&&<div className={styles.spineSample} style={{background:livingSpinePalette(p.palette).spineTone,color:livingSpinePalette(p.palette).text}}><span>{bookById.get(p.bookId)?.coverAuthor??bookById.get(p.bookId)?.author}</span><strong>{bookById.get(p.bookId)?.title}</strong><i aria-hidden="true"/></div>}{p.styleVersion===LIVING_STYLE&&<span>Gerincminta</span>}</div>{onPreviewRoom && <button type="button" disabled={busy} onClick={()=>onPreviewRoom({bookId:p.bookId,cover:{revisionId:`preview-${p.revisionId}`,url:p.previewUrl,styleVersion:p.styleVersion,...(p.styleVersion===LIVING_STYLE?livingSpinePalette(p.palette):{})}})}>Polcpróba a könyvtárban (aktiválás nélkül)</button>}
           </article>)}</div>
           {preflight.skipped.map(s => <p key={s.slotId}>{s.slotId}: kihagyva — {s.reason}</p>)}
           <button type="button" disabled={busy} onClick={() => setPending({ action: "import" })}>Importálás → staged</button>
         </section>}
         {!preflight && <p>Az előkészített javaslat itt jelenik meg a feltöltés után. A már staged revíziók alább kezelhetők.</p>}
-        {list.revisions.filter(r => r.status === "staged" || r.status === "approved").map(r => <article key={r.revisionId} className={styles.revision}><img src={revisionImage(r.revisionId, "thumbnail")} alt="Borító miniatűr" /><div><strong>{name(bookById.get(r.bookId), r.bookId)}</strong><p>{r.status} · {styleLabel(r.styleVersion)} · {r.layout} · {paletteLabel(r.palette)} · {familyLabel(r.visualFamily)}</p><small>{r.concept}</small><div className={styles.actions}>{r.status === "staged" && <button type="button" disabled={busy} onClick={() => setPending({ action: "approve", revisionIds: [r.revisionId] })}>Jóváhagyás</button>}<button type="button" disabled={busy} onClick={() => setPending({ action: "reject", revisionIds: [r.revisionId] })}>Elutasítás</button>{r.status === "approved" && <><label><input type="checkbox" checked={selectedApproved.includes(r.revisionId)} onChange={() => setSelectedApproved(ids => ids.includes(r.revisionId) ? ids.filter(x => x !== r.revisionId) : [...ids, r.revisionId])} /> Tömeges aktiválásra</label><button type="button" disabled={busy} onClick={() => setPending({ action: "activate", revisionIds: [r.revisionId] })}>Aktiválás</button></>}</div></div></article>)}
+        {list.revisions.filter(r => r.status === "staged" || r.status === "approved").sort((a,b)=>Number(b.bookId===singleId)-Number(a.bookId===singleId)).map(r => <article key={r.revisionId} className={styles.revision}><img src={revisionImage(r.revisionId, "thumbnail")} alt="Borító miniatűr" /><div><strong>{name(bookById.get(r.bookId), r.bookId)}</strong><p>{r.status} · {styleLabel(r.styleVersion)} · {r.layout} · {paletteLabel(r.palette)} · {familyLabel(r.visualFamily)}</p><small>{r.concept}</small><div className={styles.actions}>{r.status === "staged" && <button type="button" disabled={busy} onClick={() => setPending({ action: "approve", revisionIds: [r.revisionId] })}>Jóváhagyás</button>}<button type="button" disabled={busy} onClick={() => setPending({ action: "reject", revisionIds: [r.revisionId] })}>Elutasítás</button>{r.status === "approved" && <><label><input type="checkbox" checked={selectedApproved.includes(r.revisionId)} onChange={() => setSelectedApproved(ids => ids.includes(r.revisionId) ? ids.filter(x => x !== r.revisionId) : [...ids, r.revisionId])} /> Tömeges aktiválásra</label><button type="button" disabled={busy} onClick={() => setPending({ action: "activate", revisionIds: [r.revisionId] })}>Aktiválás</button></>}</div></div></article>)}
         {!!selectedApproved.length && <button type="button" disabled={busy} onClick={() => setPending({ action: "activate", revisionIds: selectedApproved })}>{selectedApproved.length} jóváhagyott borító aktiválása</button>}
       </>}
       {view === "active" && <>

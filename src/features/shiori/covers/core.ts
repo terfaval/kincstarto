@@ -1,4 +1,4 @@
-import { LIVING_STYLE, validFamilyPalette } from "./styles.ts";
+import { LIVING_STYLE, livingEditionCredit, validFamilyPalette } from "./styles.ts";
 import { createHash } from "node:crypto";
 
 export const STYLE_VERSION = "shiori-cover-classic-v1";
@@ -26,11 +26,11 @@ export function canonicalJson(value: unknown): string {
 export const BOOK_FIELDS = ["id", "title", "author", "author_display_short", "translator", "original_title", "original_year", "publisher", "year", "edition", "isbn", "page_count", "tradition", "level", "language", "format", "summary_short", "summary_long", "recommendation", "themes", "tags", "related", "prerequisites", "cautions"] as const;
 export type CoverBook = Record<string, unknown> & { id: string; title: string; author: string };
 export type CoverDisplay = { title: string; author: string | null; translator: string | null };
-export function projectCoverBook(source: Record<string, unknown>): { book: CoverBook; display: CoverDisplay } {
+export function projectCoverBook(source: Record<string, unknown>, styleVersion = STYLE_VERSION): { book: CoverBook; display: CoverDisplay } {
   const book: Record<string, unknown> = {};
   for (const key of BOOK_FIELDS) if (source[key] !== undefined && source[key] !== null) book[key] = source[key];
   if (typeof book.id !== "string" || typeof book.title !== "string" || typeof book.author !== "string") throw new Error("Incomplete cover book");
-  const authorText = typeof book.author_display_short === "string" ? book.author_display_short : book.author;
+  const authorText = styleVersion === LIVING_STYLE ? livingEditionCredit(book as CoverBook) : typeof book.author_display_short === "string" ? book.author_display_short : book.author;
   const author = /^(ismeretlen|unknown)( szerző| author)?$/i.test(authorText.trim()) ? null : authorText;
   const translator = typeof book.translator === "string" && !authorText.includes("ford.") ? book.translator : null;
   return { book: book as CoverBook, display: { title: book.title, author, translator } };

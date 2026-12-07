@@ -8,7 +8,11 @@ const css = readFileSync('src/components/spirit/ShioriShelf.module.css', 'utf8')
 const portion = tsx.slice(tsx.indexOf('{filterPanel && <div className={styles.filterBackdrop}'));
 
 test('filter keeps the global query and existing changeFilter state updates', () => {
-  assert.match(tsx, /const searchActive = Boolean\(query\.trim\(\)\)/);
+  // Normal browse still uses the global query OR any active facet. A room
+  // preview temporarily bypasses both, without resetting their state.
+  assert.match(tsx, /const searchActive = !previewBookId && \(Boolean\(query\.trim\(\)\) \|\| FILTER_GROUPS\.some\(\(key\) => filters\[key\]\.length > 0\)\);/);
+  assert.match(tsx, /if\s*\(previewGroup\) return previewGroup\.books;\s*if \(!searchActive\) return collectionBooks;/);
+  assert.match(tsx, /\}, \[previewGroup, searchActive, collectionBooks, sortedAll, query, filters,/);
   assert.match(tsx, /const changeFilter = \(key: FilterGroup, value: string\)/);
   assert.match(portion, /onChange=\{\(event\) => changeQuery\(event\.target\.value\)\}/);
   assert.match(portion, /onChange=\{\(\) => changeFilter\(key, option\.value\)\}/);

@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { BookOpen, Bookmark, Check, Circle, Search, SlidersHorizontal, X, ChevronLeft, ChevronRight, ChevronDown, ArrowLeft } from "lucide-react";
-import { LIVING_STYLE, type ActiveCoverView } from "@/features/shiori/covers/styles";
+import { LIVING_STYLE, livingEditionCredit, type ActiveCoverView } from "@/features/shiori/covers/styles";
 import type { SpiritBook, SpiritPath, SpiritPill, SpiritStatus } from "@/lib/spiritSchema";
 import ShioriPrivatePathPanel from "./ShioriPrivatePathPanel";
 import { orderShioriBooks } from "@/lib/shioriCatalog";
@@ -23,6 +23,8 @@ type Props = {
   themePills: SpiritPill[];
   tagLabels: Record<string, string>;
   onOpenBook: (book: SpiritBook) => void;
+  onEditCover?: (bookId: string) => void;
+  previewBookId?: string;
   canManagePrivate?: boolean;
   localStatusPreview?: boolean;
   activeCovers?: Record<string, ActiveCoverView>;
@@ -131,7 +133,7 @@ function PrivateCoverStatus({ status }: { status: SpiritStatus }) {
   );
 }
 
-export default function ShioriShelf({ fullscreen = false, books, paths, themePills, tagLabels, onOpenBook, canManagePrivate = false, localStatusPreview = false, activeCovers = {}, onBookSaved, onPathSaved }: Props) {
+export default function ShioriShelf({ fullscreen = false, books, paths, themePills, tagLabels, onOpenBook, onEditCover, previewBookId, canManagePrivate = false, localStatusPreview = false, activeCovers = {}, onBookSaved, onPathSaved }: Props) {
   const [mobile, setMobile] = useState(false);
   const [loadedCover, setLoadedCover] = useState<string | null>(null);
   const [failedCovers, setFailedCovers] = useState<string[]>([]);
@@ -216,14 +218,16 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
     }));
   }, [collection, sortedAll, groups, paths, byId]);
 
-  const searchActive = Boolean(query.trim()) || FILTER_GROUPS.some((key) => filters[key].length > 0);
+  const previewGroup=previewBookId?groups.find(g=>g.books.some(book=>book.id===previewBookId)):undefined;
+  const searchActive = !previewBookId && (Boolean(query.trim()) || FILTER_GROUPS.some((key) => filters[key].length > 0));
   const shownBooks = useMemo(() => {
+    if(previewGroup) return previewGroup.books;
     if (!searchActive) return collectionBooks;
     const needle = normalized(query);
     return sortedAll.filter((book) => {
       const labelText = book.themes.map((slug) => themePills.find((pill) => pill.slug === slug)?.label ?? slug);
       const tags = (book.tags ?? []).map((tag) => tagLabels[tag] ?? tag);
-      const content = normalized([book.title, book.author, book.publisher, book.translator, book.original_title, book.isbn, book.year, book.summary_short, book.summary_long ?? "", ...labelText, ...tags].join(" "));
+      const content = normalized([book.title, book.author, livingEditionCredit(book), book.publisher, book.translator, book.original_title, book.isbn, book.year, book.summary_short, book.summary_long ?? "", ...labelText, ...tags].join(" "));
       if (needle && !content.includes(needle)) return false;
       const values: Record<FilterGroup, string[]> = {
         categories: [book.primary_category_id || groupByBook.get(book.id) || ""],
@@ -232,7 +236,7 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
       };
       return FILTER_GROUPS.every((key) => filters[key].length === 0 || filters[key].some((value) => values[key].includes(value)));
     });
-  }, [searchActive, collectionBooks, sortedAll, query, filters, themePills, tagLabels, groupByBook]);
+  }, [previewGroup, searchActive, collectionBooks, sortedAll, query, filters, themePills, tagLabels, groupByBook]);
 
   // Size both carousels from the UNRESTRICTED parent, never from their already
   // quantized content. This avoids a ResizeObserver feedback loop and cut books.
@@ -272,6 +276,15 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
     return () => observer.disconnect();
   }, [mobile]);
 
+  // The actual shelf is used for preview, but selection/filter state is not changed.
+  useLayoutEffect(()=>{
+    if(!previewBookId)return;
+    const scroller=mobile?listRef.current:deckRef.current;if(!scroller)return;
+    const left=scroller.scrollLeft,top=scroller.scrollTop;
+    const frame=requestAnimationFrame(()=>scroller.querySelector('[data-cover-preview="true"]')?.scrollIntoView({block:"nearest",inline:"center"}));
+    return ()=>{cancelAnimationFrame(frame);scroller.scrollLeft=left;scroller.scrollTop=top;};
+  },[previewBookId,mobile]);
+
   const maxSpineStart = Math.max(0, shownBooks.length - spinesPerPage);
   const activeSpineStart = Math.min(spinePage, maxSpineStart);
   const scrollSpines = (direction: number, count: number) => {
@@ -283,12 +296,13 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
     deck.scrollBy({ left: direction * count * step, behavior: "smooth" });
   };
 
-  const current = shownBooks.find((book) => book.id === selectedId) ?? null;
-  const currentCoverStatus = current ? coverStatusForBook(current, canManagePrivate, localStatusPreview) : null;
-  const detailBook = detailStack.length ? byId.get(detailStack[0]) ?? null : null;
+  const current = shownBooks.find((book) => book.id === (previewBookId??selectedId)) ?? null;
+  const currentLiving = !!current && activeCovers[current.id]?.styleVersion === LIVING_STYLE && !failedCovers.includes(activeCovers[current.id].revisionId);
+  const currentCoverStatus = current && !previewBookId ? coverStatusForBook(current, canManagePrivate, localStatusPreview) : null;
+  const detailBook = !previewBookId && detailStack.length ? byId.get(detailStack[0]) ?? null : null;
   const currentPath = paths.find((path) => path.id === collection.id);
-  const currentGroup = groups.find((group) => group.id === collection.id);
-  const heading = searchActive ? COPY.searchResults : collection.kind === "all" ? COPY.all : collection.kind === "path" ? (currentPath?.title ?? COPY.paths) : (currentGroup?.title ?? COPY.all);
+  const currentGroup = previewGroup ?? groups.find((group) => group.id === collection.id);
+  const heading = previewGroup ? previewGroup.title : searchActive ? COPY.searchResults : collection.kind === "all" ? COPY.all : collection.kind === "path" ? (currentPath?.title ?? COPY.paths) : (currentGroup?.title ?? COPY.all);
   const colorIndex = collection.kind === "category" ? CATEGORIES.findIndex((g) => g.id === collection.id) : -1;
   const palette = colorIndex < 0 ? "#74877c" : COLOR[colorIndex];
   const stageStyle = { "--category-accent": palette } as CSSProperties;
@@ -394,7 +408,7 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
   };
 
   return (
-    <section className={`${styles.shell} ${fullscreen ? styles.fullscreen : ""} ${detailBook ? styles.mobileDetailOpen : ""}`} style={stageStyle} aria-label={COPY.heading}>
+    <section className={`${styles.shell} ${fullscreen ? styles.fullscreen : ""} ${detailBook ? styles.mobileDetailOpen : ""}`} style={stageStyle} aria-label={COPY.heading} inert={!!previewBookId}>
       <header className={styles.header}>
         <div className={styles.brand}>
           <span className={styles.brandSeal} aria-hidden="true" />
@@ -483,8 +497,8 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
                     const cover=activeCovers[book.id];
                     const living=cover?.styleVersion===LIVING_STYLE && !failedCovers.includes(cover.revisionId) ? cover : undefined;
                     return (
-                      <button key={book.id} type="button" className={`${styles.spine} ${active ? styles.spineSelected : ""} ${living ? styles.livingSpine : styles[`spineFamily${spineVariant(book)}`]}`} style={bookStyle(book, groupByBook.get(book.id) ?? null,living)} aria-pressed={active} aria-label={`${book.author} - ${book.title}`} title={`${book.author}: ${book.title}`} onClick={() => selectBook(book)} onDoubleClick={() => onOpenBook(book)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); onOpenBook(book); } }}>
-                        <span className={styles.spineAuthor}>{book.author}</span><span className={styles.spineTitle}>{book.title}</span>{living && <span className={styles.livingSpineMark} aria-hidden="true"/>}
+                      <button key={book.id} data-cover-preview={previewBookId===book.id?"true":undefined} type="button" className={`${styles.spine} ${active ? styles.spineSelected : ""} ${living ? styles.livingSpine : styles[`spineFamily${spineVariant(book)}`]}`} style={bookStyle(book, groupByBook.get(book.id) ?? null,living)} aria-pressed={active} aria-label={`${book.author} - ${book.title}`} title={`${book.author}: ${book.title}`} onClick={() => selectBook(book)} onDoubleClick={() => onOpenBook(book)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); onOpenBook(book); } }}>
+                        <span className={styles.spineAuthor}>{cover && !living ? book.author_display_short ?? book.author : livingEditionCredit(book)}</span><span className={styles.spineTitle}>{book.title}</span>{living && <span className={styles.livingSpineMark} aria-hidden="true"/>}
                       </button>
                     );
                   })}
@@ -498,17 +512,19 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
                 <div className={`${styles.featured} ${current && activeCovers[current.id] && !failedCovers.includes(activeCovers[current.id].revisionId) ? styles.featuredActive : ""}`}>
                   {current ? (
                     <>
-                    <button type="button" className={`${styles.bookCover} ${activeCovers[current.id] && !failedCovers.includes(activeCovers[current.id].revisionId) ? styles.bookCoverActive : styles[`coverFamily${coverVariant(current)}`]}`} style={bookStyle(current, groupByBook.get(current.id) ?? null)} onClick={() => onOpenBook(current)} aria-label={`${COPY.detail}: ${current.title}${canManagePrivate ? ` · Olvasottság: ${STATUS_LABELS[current.status]}` : localStatusPreview ? " · Helyi státuszikon-minta, nem valódi olvasottság" : ""}`} title={canManagePrivate ? `Olvasottság: ${STATUS_LABELS[current.status]}` : localStatusPreview ? "Helyi státuszikon-minta, nem valódi olvasottság" : undefined}>
-                      {currentCoverStatus && <PrivateCoverStatus status={currentCoverStatus} />}
+                    <button type="button" className={`${styles.bookCover} ${activeCovers[current.id] && !failedCovers.includes(activeCovers[current.id].revisionId) ? styles.bookCoverActive : styles[`coverFamily${coverVariant(current)}`]} ${currentLiving ? styles.livingCover : ""}`} style={bookStyle(current, groupByBook.get(current.id) ?? null, currentLiving ? activeCovers[current.id] : undefined)} onClick={() => onOpenBook(current)} aria-label={`${COPY.detail}: ${current.title}${canManagePrivate ? ` · Olvasottság: ${STATUS_LABELS[current.status]}` : localStatusPreview ? " · Helyi státuszikon-minta, nem valódi olvasottság" : ""}`} title={canManagePrivate ? `Olvasottság: ${STATUS_LABELS[current.status]}` : localStatusPreview ? "Helyi státuszikon-minta, nem valódi olvasottság" : undefined}>
+                      {currentCoverStatus && !currentLiving && <PrivateCoverStatus status={currentCoverStatus} />}
                       {activeCovers[current.id] && !failedCovers.includes(activeCovers[current.id].revisionId) && <img className={`${styles.activeCoverImage} ${loadedCover === activeCovers[current.id].revisionId ? styles.activeCoverImageLoaded : ""}`} src={activeCovers[current.id].url} alt="" onLoad={() => setLoadedCover(activeCovers[current.id].revisionId)} onError={() => setFailedCovers(ids => [...ids, activeCovers[current.id].revisionId])} />}
                       {(!activeCovers[current.id] || failedCovers.includes(activeCovers[current.id].revisionId) || loadedCover !== activeCovers[current.id].revisionId) && <>
                         <span className={styles.coverArt} aria-hidden="true"><span className={styles.coverArtDetail}/></span>
-                        <span className={styles.coverAuthor}>{current.author_display_short ?? current.author}</span>
+                        <span className={styles.coverAuthor}>{activeCovers[current.id]?.styleVersion && activeCovers[current.id].styleVersion !== LIVING_STYLE ? current.author_display_short ?? current.author : livingEditionCredit(current)}</span>
                         <strong className={styles.coverTitle}>{current.title}</strong>
                         <span className={styles.coverTagline}>{(current.cover_tag_ids?.length ? current.cover_tag_ids : current.tags ?? []).slice(0, 2).map((tag) => tagLabels[tag] ?? tag).join(" · ")}</span>
                       </>}
                     </button>
-                    {activeCovers[current.id] && !failedCovers.includes(activeCovers[current.id].revisionId) && <small className={styles.interpretationNote}>Shiori-borítóértelmezés</small>}
+                    {currentLiving && currentCoverStatus && <div className={styles.coverMetaStatus}><PrivateCoverStatus status={currentCoverStatus}/></div>}
+                    {activeCovers[current.id] && !failedCovers.includes(activeCovers[current.id].revisionId) && <small className={currentLiving ? styles.visuallyHidden : styles.interpretationNote}>Shiori-borítóértelmezés</small>}
+                    {onEditCover && !previewBookId && <button className={styles.editCover} type="button" onClick={()=>onEditCover(current.id)}>Borítóműhely</button>}
                     </>
                   ) : (
                     <div className={styles.stageRest} aria-label="Nincs kiválasztott könyv">
@@ -534,6 +550,7 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
                 tagLabels={tagLabels}
                 canManagePrivate={canManagePrivate}
                 onBookSaved={onBookSaved}
+                onEditCover={onEditCover}
                 onClose={closeMobileBook}
               />
             )}
@@ -562,6 +579,7 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
                 <div className={styles.mobileBookItem} role="listitem" key={book.id}>
                   <button
                     ref={selectedId === book.id ? mobileSelectedRowRef : undefined}
+                    data-cover-preview={previewBookId===book.id?"true":undefined}
                     type="button"
                     className={`${styles.spine} ${styles.mobileSpine} ${living ? styles.livingSpine : styles[`spineFamily${spineVariant(book)}`]} ${status ? styles.mobileSpineHasStatus : ""}`}
                     style={horizontalBookStyle(book, groupByBook.get(book.id) ?? null,living)}
@@ -569,9 +587,9 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
                     aria-label={`${COPY.detail}: ${book.author} – ${book.title}${canManagePrivate ? ` · Olvasottság: ${STATUS_LABELS[book.status]}` : status ? " · Helyi státuszikon-minta, nem valódi olvasottság" : ""}`}
                     title={`${book.author}: ${book.title}`}
                   >
-                    <span className={styles.spineAuthor}>{book.author_display_short ?? book.author}</span>
+                    <span className={styles.spineAuthor}>{cover && !living ? book.author_display_short ?? book.author : livingEditionCredit(book)}</span>
                     <span className={styles.spineTitle}>{book.title}</span>{living && <span className={styles.livingSpineMark} aria-hidden="true"/>}
-                    {status && <PrivateCoverStatus status={status} />}
+                    {status && !previewBookId && <PrivateCoverStatus status={status} />}
                   </button>
                 </div>
               );

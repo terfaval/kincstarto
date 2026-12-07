@@ -16,6 +16,7 @@ type Props = {
   themePills: SpiritPill[];
   tagLabels: Record<string, string>;
   onClose: () => void;
+  onEditCover?: (bookId:string) => void;
   embedded?: boolean;
   canManagePrivate?: boolean;
   onBookSaved?: (id: string, status: SpiritStatus, notes: string) => void;
@@ -36,7 +37,7 @@ function variantFor(id: string): number {
 }
 function emptyEntry(id: string): Entry { return { id, left: 0, right: 0, single: 0 }; }
 
-export default function ShioriBookDetail({ initialBook, books, themePills, tagLabels, onClose, embedded = false, canManagePrivate = false, onBookSaved }: Props) {
+export default function ShioriBookDetail({ initialBook, books, themePills, tagLabels, onClose, embedded = false, canManagePrivate = false, onBookSaved, onEditCover }: Props) {
   const [history, setHistory] = useState<Entry[]>(() => [emptyEntry(initialBook.id)]);
   const active = history[history.length - 1];
   const byId = useMemo(() => new Map(books.map((book) => [book.id, book])), [books]);
@@ -154,6 +155,7 @@ export default function ShioriBookDetail({ initialBook, books, themePills, tagLa
         <div className={styles.toolbar}>
           <span className={styles.toolbarLabel}>Könyvadatlap</span>
           <div className={styles.actions}>
+            {onEditCover && <button type="button" className={styles.toolbarButton} onClick={()=>onEditCover(book.id)}>Borítóműhely</button>}
             {history.length > 1 && <button type="button" ref={backRef} onClick={back} className={styles.toolbarButton}><ArrowLeft size={16} aria-hidden="true" /> <span>Előző könyv</span></button>}
             <button type="button" ref={closeRef} onClick={onClose} className={styles.toolbarButton} aria-label={embedded ? "Vissza a könyvlistához" : "Könyvadatlap bezárása"}>{embedded ? <ArrowLeft size={17} aria-hidden="true" /> : <X size={17} aria-hidden="true" />} <span>{embedded ? "Vissza a listához" : "Bezárás"}</span></button>
           </div>

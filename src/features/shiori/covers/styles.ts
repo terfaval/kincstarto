@@ -79,7 +79,16 @@ export const livingFamilies: Record<string, string[]> = {
 export function validFamilyPalette(family: unknown, palette: unknown): boolean {
   return typeof family === "string" && typeof palette === "string" && Object.hasOwn(livingFamilies, family) && livingFamilies[family].includes(palette);
 }
+// Edition credit is presentation-only; never change the historical author or
+// translator in the editorial catalogue. The scoped ISBN guard prevents reuse
+// for a different edition. Explicit curated display names take precedence.
+export function livingEditionCredit(book: {id:string; author:string; author_display_short?:unknown; isbn?:unknown}) {
+  if (typeof book.author_display_short === "string" && book.author_display_short.trim()) return book.author_display_short;
+  if (book.id === "a_het_taoista_mester" && typeof book.isbn === "string" && ["9638683902", "9789638683908"].includes(book.isbn.replace(/[-\s]/g, ""))) return "Eva Wong";
+  return book.author;
+}
 export type ActiveCoverView = { revisionId: string; url: string; cloth?: string; text?: string; spineTone?: string; styleVersion?: string };
+export type RoomCoverPreview = { bookId:string; cover:ActiveCoverView };
 
 const textColors=["#F4EFE4","#FFF9ED","#293330"];
 function rgb(hex:string){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));}

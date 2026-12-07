@@ -59,3 +59,14 @@ test('catalog schema preserves new fields and rejects invalid values', async (t)
     assert.throws(()=>validateSpiritLibrary(copy));
   }
 });
+
+
+test('06: editable edition display credit does not rewrite author or translator',()=>{
+ const book=library.books[0];const input=bibliographyInput(book);
+ const patch=bibliographyPatch(book,{...input,author_display_short:'Edition credit'});
+ assert.deepEqual(patch,{id:book.id,author_display_short:'Edition credit'});
+ const plan=planUnified(library,result({author_display_short:'Edition credit'}),'test-sha');
+ assert.equal(plan.candidate.books[0].author,book.author);assert.equal(plan.candidate.books[0].translator,book.translator);
+ assert.equal(plan.candidate.books[0].author_display_short,'Edition credit');
+ assert.throws(()=>planUnified(library,result({author_display_short:'  '}),'test-sha'),SpiritJsonImportError);
+});

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import type { ActiveCoverView } from "@/features/shiori/covers/styles";
+import type { ActiveCoverView, RoomCoverPreview } from "@/features/shiori/covers/styles";
 import type { SpiritBook, SpiritLibrary, SpiritStatus } from "@/lib/spiritSchema";
 import ShioriShelf from "./ShioriShelf";
 import ShioriBookDetail from "./ShioriBookDetail";
@@ -50,6 +50,10 @@ export default function SpiritLibraryApp({ library, admin = false, privateEnable
       },
     }));
   };
+  const [roomPreview,setRoomPreview]=useState<RoomCoverPreview|null>(null);
+  const preview=admin?roomPreview:null;
+  const [coverBookId,setCoverBookId]=useState<string|null>(null);
+  function editCover(bookId:string){if(admin){setOpenedBookId(null);setCoverBookId(bookId);}}
   const [openedBookId, setOpenedBookId] = useState<string | null>(null);
   const openedBook: SpiritBook | null =
     viewLibrary.books.find((book) => book.id === openedBookId) ?? null;
@@ -64,7 +68,7 @@ export default function SpiritLibraryApp({ library, admin = false, privateEnable
 
       {admin && (
         <div className={styles.fabToolbar} role="group" aria-label="Könyvtár admin eszközök">
-          <SpiritJsonTransfer triggerClassName={styles.addFab} />
+          <SpiritJsonTransfer key={coverBookId??"library"} triggerClassName={styles.addFab} initialCoverBookId={coverBookId??undefined} onCloseRequest={()=>{setCoverBookId(null);setRoomPreview(null);}} roomPreviewActive={!!preview} onPreviewRoom={setRoomPreview} />
         </div>
       )}
 
@@ -74,15 +78,19 @@ export default function SpiritLibraryApp({ library, admin = false, privateEnable
         paths={viewLibrary.paths ?? []}
         themePills={viewLibrary.thematic_pills}
         tagLabels={viewLibrary.tag_labels ?? {}}
-        activeCovers={activeCovers}
+        activeCovers={preview?{...activeCovers,[preview.bookId]:preview.cover}:activeCovers}
+        previewBookId={preview?.bookId}
         canManagePrivate={canManagePrivate}
         localStatusPreview={admin && !privateEnabled && localStatusPreview}
         onBookSaved={onBookSaved}
         onPathSaved={onPathSaved}
         onOpenBook={(book) => setOpenedBookId(book.id)}
+        onEditCover={admin ? editCover : undefined}
       />
 
-      {openedBook && (
+      {preview && <div className={styles.coverPreviewBanner} role="status"><span>Polcpróba · nem aktivált borító</span><button type="button" onClick={()=>setRoomPreview(null)}>Vissza a Borítóműhelybe</button></div>}
+
+      {openedBook && !preview && (
         <ShioriBookDetail
           key={openedBook.id}
           initialBook={openedBook}
@@ -91,6 +99,7 @@ export default function SpiritLibraryApp({ library, admin = false, privateEnable
           tagLabels={viewLibrary.tag_labels ?? {}}
           canManagePrivate={canManagePrivate}
           onBookSaved={onBookSaved}
+          onEditCover={admin ? editCover : undefined}
           onClose={() => setOpenedBookId(null)}
         />
       )}

@@ -41,3 +41,15 @@ test('approval never publishes, activation is atomic and stale books fall back',
   assert.equal(activeCoverForBook(active, { ...book, title: 'Edited' }, { ...display, title: 'Edited' }), null);
   assert.equal(initial.activeRevisionByBook[book.id], undefined);
 });
+
+
+test('06: edition credit is scoped to exact ISBN and Living Cloth; original bibliography and Classic hash remain intact',()=>{
+  const source={id:'a_het_taoista_mester',title:'A hét taoista mester',author:'Ismeretlen szerző',translator:'Kiss Zoltán',isbn:'963-86839-0-2'};
+  const legacy=projectCoverBook(source),living=projectCoverBook(source,'shiori-cover-living-v2');
+  assert.equal(legacy.display.author,null);assert.equal(living.display.author,'Eva Wong');
+  assert.equal(living.display.translator,'Kiss Zoltán');assert.deepEqual(living.book,legacy.book);
+  assert.equal(living.book.author,'Ismeretlen szerző');assert.notEqual(coverInputSha(legacy.book,legacy.display),coverInputSha(living.book,living.display));
+  assert.equal(projectCoverBook({...source,isbn:'other'},'shiori-cover-living-v2').display.author,null);
+  assert.equal(projectCoverBook({...source,id:'other'},'shiori-cover-living-v2').display.author,null);
+  assert.equal(projectCoverBook({...source,author_display_short:'Curated name'},'shiori-cover-living-v2').display.author,'Curated name');
+});

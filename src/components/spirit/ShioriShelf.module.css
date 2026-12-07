@@ -1377,6 +1377,21 @@
 /* Living Cloth v2: only current active covers use these spine styles. */
 .spine.livingSpine { background-color:var(--living-spine-tone,var(--book-tone)); background-image:repeating-linear-gradient(90deg,transparent 0 3px,rgba(0,0,0,.025) 3px 4px); color:var(--living-ink); border-color:transparent; filter:none; }
 .spine.livingSpine .spineTitle,.spine.livingSpine .spineAuthor { color:inherit; text-shadow:none; }
-.livingSpineMark { flex:none; width:12px; height:12px; background:#B44232; mask:url('/symbols/mon-shiori-ink.svg') center/contain no-repeat; }
+.livingSpineMark { flex:none; width:12px; height:12px; background:#B44232; mask:url('/symbols/hanko-shiori.svg') center/contain no-repeat; }
 .spine.livingSpine.spineSelected { outline-color:#8C9E88; }
 .mobileSpine.livingSpine .livingSpineMark { position:absolute; left:4px; top:10px; width:11px; height:11px; }
+
+/* COVER-06: do not wrap a completed Living Cloth front in the old faux binding. */
+.featured:has(.livingCover) { position:relative; flex-direction:column; justify-content:flex-end; align-items:center; container-type:size; }
+.bookCover.bookCoverActive.livingCover { width:min(100%, 226.667px, 66.667cqh); height:auto; aspect-ratio:2/3; max-width:100%; min-height:0; max-height:none; padding:0; border:0; border-radius:2px; background:var(--book-tone); filter:none; box-shadow:2px 4px 8px rgba(35,24,19,.20); }
+.bookCover.livingCover::before,.bookCover.livingCover::after { display:none; }
+.bookCover.livingCover .activeCoverImage { object-fit:contain; }
+.spine.livingSpine { box-shadow:1px 2px 4px rgba(35,24,19,.18); border:0; border-radius:2px; }
+.spine.livingSpine::before,.spine.livingSpine::after { display:none; }
+.livingSpineMark { width:15px; height:15px; }
+.mobileSpine.livingSpine .livingSpineMark { width:13px; height:13px; }
+.coverMetaStatus { position:absolute; top:0; right:0; display:grid; place-items:center; width:27px; height:27px; border-radius:50%; background:#f7f0e2; color:#314d44; border:1px solid #9c9b8b; pointer-events:none; }
+.coverMetaStatus .coverStatus { display:grid; place-items:center; }
+.editCover { position:absolute; top:0; left:0; z-index:4; padding:5px 8px; border-radius:6px; border:1px solid #9c9b8b; background:#fff8e9; color:#314d44; font-size:.72rem; cursor:pointer; }
+.featured:has(.editCover),.featured:has(.coverMetaStatus) { position:relative; padding-top:34px; }
+@media (min-width:701px) and (max-height:700px) { .bookCover.bookCoverActive.livingCover { width:min(100%, 180px, 66.667cqh); } }

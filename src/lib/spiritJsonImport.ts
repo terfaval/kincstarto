@@ -23,7 +23,7 @@ export class SpiritJsonImportError extends Error {
 // Keep the historic personal fields in the live store, even when importing a
 // full export containing status and notes for every book.
 const EDITORIAL_FIELDS = [
-  "title", "author", "author_sort_key", "author_display_short",
+  "title", "author", "author_sort_key",
   "primary_category_id", "cover_family", "spine_family", "cover_tag_ids",
   "tradition", "level", "summary_short", "summary_long", "recommendation",
   "themes", "language", "format", "prerequisites", "cautions",

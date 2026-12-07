@@ -99,3 +99,18 @@ test('05E: textured jade accepts bounded correction with full-width smooth wash 
     assert.notDeepEqual(after.subarray(0,3),source.subarray(0,3));
   }
 });
+
+
+test('06: Living Cloth Hanko equals official SVG in footer, and edition typography preserves artwork',async()=>{
+ const master=await makeMaster('#303E58'),display={title:'A hét taoista mester',author:'Eva Wong',translator:'Kiss Zoltán'};
+ const out=await renderCover(master,display,'B','night_blue',LIVING_STYLE);
+ const source=await readFile(new URL('../../public/symbols/hanko-shiori.svg',import.meta.url),'utf8');
+ const svg=source.slice(source.indexOf('<svg')).replace(/#ED3E1A/gi,'#B44232');
+ const icon=await sharp(Buffer.from(svg)).resize(90,90).png().toBuffer();
+ const top=Math.round(.90*1536)+Math.floor((Math.round(.065*1536)-90)/2);
+ const expected=await sharp(master).composite([{input:icon,left:467,top}]).removeAlpha().raw().toBuffer();
+ const rendered=await raw(out.composed),start=1360*1024*3;
+ assert.deepEqual(rendered.subarray(start),expected.subarray(start));
+ assert.deepEqual(rendered.subarray(660*1024*3,1350*1024*3),(await raw(master)).subarray(660*1024*3,1350*1024*3));
+ assert.notDeepEqual(rendered.subarray(start),(await raw(master)).subarray(start));
+});

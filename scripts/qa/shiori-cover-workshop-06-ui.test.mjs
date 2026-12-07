@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=path=>readFileSync(new URL(`../../${path}`,import.meta.url),'utf8');
+const studio=read('src/components/spirit/ShioriCoverStudio.tsx'), app=read('src/components/spirit/SpiritLibraryApp.tsx'), shelf=read('src/components/spirit/ShioriShelf.tsx'), transfer=read('src/components/spirit/SpiritJsonTransfer.tsx'), css=read('src/components/spirit/ShioriShelf.module.css'), route=read('src/app/api/admin/spirit/covers/route.ts');
+test('06: one book is default, PNG-only UI derives manifest from exact server export bytes',()=>{
+ assert.match(studio,/useState<"single" \| "export" \| "proposals" \| "active">\("single"\)/);
+ assert.match(studio,/body:JSON\.stringify\(\{action:"export",styleVersion:LIVING_STYLE,transport:"json",selection:\[single\]\}\)/);
+ assert.match(studio,/digest!==response\.headers\.get\("X-Shiori-Startup-Sha"\)/);
+ assert.match(studio,/singleCoverManifest\(JSON\.parse\(new TextDecoder\(\)\.decode\(bytes\)\),digest,single\)/);
+ assert.match(studio,/new File\(\[image\],"s001.png"/);
+ assert.match(studio,/draft\.key!==key/);
+ assert.match(studio,/remembered\.sha === zipSha/);
+ assert.match(studio,/exportStartup\("zip"\)/);
+ assert.match(route,/const denied = await requireAdmin\(request\)/);
+});
+test('06: real room preview is admin-local, inert and returns to the mounted workshop',()=>{
+ assert.match(app,/const preview=admin\?roomPreview:null/);
+ assert.match(app,/onEditCover=\{admin \? editCover : undefined\}/);
+ assert.match(app,/activeCovers=\{preview\?\{\.\.\.activeCovers,\[preview\.bookId\]:preview\.cover\}:activeCovers\}/);
+ assert.match(shelf,/inert=\{!!previewBookId\}/);
+ assert.match(shelf,/if\(previewGroup\) return previewGroup\.books/);
+ assert.match(transfer,/style=\{roomPreviewActive\?\{display:"none"\}:undefined\}/);
+ assert.match(app,/Vissza a Borítóműhelybe/);
+ assert.match(studio,/url:p\.previewUrl/);
+ assert.match(studio,/setPending\(\{ action: "import" \}\)/);
+ assert.match(studio,/action: "approve"/);
+ assert.match(studio,/action: "activate"/);
+});
+test('06: Living Cloth front keeps a 2:3 canvas and no legacy faux binding; Hanko mask on spines',()=>{
+ assert.match(css,/\.bookCover\.bookCoverActive\.livingCover \{[^}]*aspect-ratio:2\/3[^}]*border:0/);
+ assert.match(css,/\.bookCover\.livingCover::before,\.bookCover\.livingCover::after \{ display:none/);
+ assert.match(css,/\.livingSpineMark \{[^}]*mask:url\('\/symbols\/hanko-shiori\.svg'\)/);
+ assert.match(css,/\.spine\.livingSpine::before,\.spine\.livingSpine::after \{ display:none/);
+});

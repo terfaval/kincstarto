@@ -25,7 +25,10 @@ const style = JSON.parse(readFileSync(join(root, "style-spec.json"), "utf8")) as
 };
 export const RENDERER_VERSION = `shiori-render-v1-${sha256(latinBytes).slice(0, 12)}-${sha256(extBytes).slice(0, 12)}-${sha256(mark).slice(0, 12)}`;
 
-export const LIVING_RENDERER_VERSION = RENDERER_VERSION.replace("shiori-render-v1", "shiori-render-living-v2-2");
+// Use the official Hanko artwork, clipped by its own viewBox, not a generated glyph.
+const hankoSource = readFileSync(join(process.cwd(), "public/symbols/hanko-shiori.svg"), "utf8");
+const hanko = hankoSource.slice(hankoSource.indexOf("<svg")).replace(/#ED3E1A/gi, "#B44232");
+export const LIVING_RENDERER_VERSION = RENDERER_VERSION.replace("shiori-render-v1", "shiori-render-living-v2-3") + "-" + sha256(hanko).slice(0,12);
 
 function glyphFont(char: string) {
   const code = char.codePointAt(0)!;
@@ -99,17 +102,21 @@ export async function inspectImportedPreview(bytes: Uint8Array) {
 // Living Cloth uses a title-led hierarchy with independently wrapped secondary lines.
 function livingText(display: CoverDisplay, z:ReturnType<typeof zone>) {
   const title=display.title?.trim(); if(!title) throw new Error("Missing cover title");
-  const extras=[display.author,display.translator].filter((x):x is string=>!!x);
-  for(let size=88;size>=44;size-=2) for(const secondary of [34,30,26]) {
+  const translator = display.translator ? `Fordította: ${display.translator}` : null;
+  // Author/edition credit above the title, explicit translation credit below.
+  // Fit every line before contrast sampling; title remains the largest element.
+  for(let size=108;size>=44;size-=2) for(const secondary of [42,38,34,30,26]) {
     try {
-      const fitted=textPaths(title,size,512,z.top+size,z.width,size*1.22,8);
-      let svg=fitted.svg, bottom=z.top+size+fitted.height-size*1.22+size*.34;
-      for(const line of extras) {
-        const baseline=bottom+16+secondary;
-        const part=textPaths(line,secondary,512,baseline,z.width,secondary*1.24,3);
-        svg+=part.svg; bottom=baseline+part.height-secondary*1.24+secondary*.34;
+      let svg="", cursor=z.top+8;
+      function line(text:string, fontSize:number, maxLines:number) {
+        const baseline=cursor+fontSize;
+        const fitted=textPaths(text,fontSize,512,baseline,z.width-16,fontSize*1.17,maxLines);
+        svg+=fitted.svg; cursor=baseline+fitted.height-fontSize*1.17+fontSize*.36;
       }
-      if(bottom<=z.top+z.height-8) return svg;
+      if(display.author) { line(display.author,secondary,3); cursor+=14; }
+      line(title,size,8);
+      if(translator) { cursor+=16; line(translator,secondary,3); }
+      if(cursor<=z.top+z.height-8) return svg;
     } catch(error) {if(String(error).includes("Missing cover font glyph")) throw error;}
   }
   throw new Error("Living Cloth: a cím és a szerzői adatok nem férnek el a szövegzónában.");
@@ -183,8 +190,8 @@ export async function renderCover(master: Uint8Array, display: CoverDisplay, lay
     const paths = livingText(display,titleZone);
     const background = await livingTitleBackground(master,titleZone,livingPalette.text,paths);
     const overlay = livingTextOverlay(paths,background.text);
-    const icon = await sharp(Buffer.from(mark.replace(/fill="#FFFFFF"/g, 'fill="#B44232"'))).resize(60,60).png().toBuffer();
-    const composed=await sharp(background.base).composite([{input:overlay,left:0,top:0},{input:icon,left:482,top:footerZone.top+Math.floor((footerZone.height-60)/2)}]).removeAlpha().png({compressionLevel:9,adaptiveFiltering:false}).toBuffer();
+    const icon = await sharp(Buffer.from(hanko)).resize(90,90).png().toBuffer();
+    const composed=await sharp(background.base).composite([{input:overlay,left:0,top:0},{input:icon,left:467,top:footerZone.top+Math.floor((footerZone.height-90)/2)}]).removeAlpha().png({compressionLevel:9,adaptiveFiltering:false}).toBuffer();
     const preview=await sharp(composed).resize(640,960).webp({quality:90}).toBuffer();
     const thumbnail=await sharp(composed).resize(160,240).webp({quality:84}).toBuffer();
     return {composed,preview,thumbnail};
