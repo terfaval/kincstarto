@@ -582,3 +582,26 @@
   .compactPlayer .playerScene:not(.transition):not(.decisionScene):not(.compactInfoScene):has(.holdVariants) { grid-template-rows: minmax(166px,1fr); }
   .compactPlayer .playerScene:not(.transition):not(.decisionScene):not(.compactInfoScene) .textStage { max-height: 100%; overflow-y: auto; }
 }
+
+/* AK07/2: one session sound toggle, outside the instruction and finish slots.
+   Keep the minimum 44px target even in the document PiP window. */
+.soundToggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; min-height: 44px; min-width: 44px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 22px; background: transparent; color: var(--ink); font-size: 13px; }
+.soundToggle:hover:not(:disabled) { background: var(--soft); }
+.soundToggle[aria-pressed="false"] { color: var(--faint); }
+.soundNotice { flex: 1 1 100%; margin: 0; font-size: 12px; line-height: 1.3; color: var(--warning); overflow-wrap: anywhere; text-align: center; }
+/* Error copy gets its own intrinsic header row rather than covering guidance. */
+.page:has(.soundNotice)[data-player-phase="active"],
+.page:has(.soundNotice)[data-player-phase="exit"],
+.page:has(.soundNotice)[data-player-phase="decision"] { grid-template-rows: minmax(var(--chrome),max-content) minmax(0,1fr) auto; }
+.topBar:has(.soundNotice), .compactPlayer .topBar:has(.soundNotice) { flex-wrap: wrap; }
+.compactPlayer .soundToggle { order: 2; padding-inline: 5px; }
+.compactPlayer .soundNotice { order: 3; }
+.compactPlayer .soundLabel { display: none; }
+@media (max-width: 600px) {
+  .soundLabel { display: none; }
+  .topBar .rehearsal { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+}
+@media (max-width: 340px) {
+  .compactPlayer .topBar .rehearsal { flex: 1 1 0; font-size: 8px; overflow-wrap: normal; }
+  .compactPlayer .topBar .miniToggle { white-space: normal; }
+}

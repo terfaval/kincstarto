@@ -28,7 +28,8 @@ test("UI-04: arrival presents the real authored choices and never starts the clo
   assert.match(player, /styles\.arrivalEmblem/);
   assert.match(player, /YASURAGI · MEGÉRKEZÉS/);
   assert.match(player, /view\.options\.map\(option => optionCard\(option, view\.entryOptionId === option\.id/);
-  assert.match(player, /disabled=\{!view\.canStart \|\| exitDialog\} onClick=\{\(\) => send\(\{ type: "start" \}\)\}/);
+  assert.match(player, /disabled=\{!view\.canStart \|\| exitDialog\} onClick=\{startPractice\}/);
+  assert.match(player, /function startPractice\(\) \{[\s\S]*?if \(!view\.canStart \|\| exitDialog\) return;[\s\S]*?resumeAttention\(next, true\);[\s\S]*?send\(\{ type: "start" \}\);/);
   assert.match(player, /styles\.optionSelected/);
   const initial = createV2Session(YASURAGI_V2_UX_DEMO);
   assert.equal(advance(initial, 10), initial);

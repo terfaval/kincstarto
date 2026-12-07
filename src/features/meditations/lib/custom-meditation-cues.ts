@@ -34,6 +34,7 @@ export class CustomMeditationCues {
   private mode: Mode = "idle";
   private activeCue: CuePlayback | null = null;
   private openingMissing: (() => void) | null = null;
+  private sessionMissing: (() => void) | null = null;
   private disposed = false;
   private playbackAttempt = 0;
 
@@ -122,12 +123,14 @@ export class CustomMeditationCues {
     this.diagnostic(`failure: ${reason}`);
     const cue = this.activeCue;
     const openingMissing = this.openingMissing;
+    const sessionMissing = this.sessionMissing;
+    this.sessionMissing = null;
     this.activeCue = null;
     this.openingMissing = null;
     this.mode = "idle";
     this.audio?.pause();
     if (cue) { cue.missing(); cue.done(); }
-    else openingMissing?.();
+    else (openingMissing ?? sessionMissing)?.();
   }
 
   /** Called synchronously inside the Start/Restart user click. */
@@ -150,6 +153,30 @@ export class CustomMeditationCues {
     } catch {
       this.handleFailure("play threw");
     }
+  }
+
+  /** Opt-in shared sprite session for other players. Only call from a user
+   * gesture. Start at a selected cue or the silent bed, not the meditation
+   * opening signature. The original Tamayura start/resume paths are unchanged. */
+  startSession(id: CustomCueId | null, onMissing: () => void) {
+    this.stopSources();
+    const audio = this.getAudio();
+    if (!audio) { onMissing(); return; }
+    this.sessionMissing = onMissing;
+    const start = id === null ? SILENCE_START + 0.25 : CUE_OFFSETS[id];
+    if (start === undefined) { this.stopSources(); onMissing(); return; }
+    this.mode = id === null ? "silent" : "cue";
+    if (id !== null) {
+      this.activeCue = { start, end: start + CLIP_SECONDS, remaining: 1, done: () => {}, missing: onMissing };
+    }
+    if (!this.seek(start)) return;
+    this.startMonitor();
+    const attempt = ++this.playbackAttempt;
+    try {
+      void audio.play().catch(() => {
+        if (attempt === this.playbackAttempt) this.handleFailure("session play blocked");
+      });
+    } catch { this.handleFailure("session play threw"); }
   }
 
   /** Prefetch the one audio resource; no separate per-cue audio players. */
@@ -210,6 +237,7 @@ export class CustomMeditationCues {
     this.mode = "idle";
     this.activeCue = null;
     this.openingMissing = null;
+    this.sessionMissing = null;
     this.audio?.pause();
     this.diagnostic("stopped");
   }

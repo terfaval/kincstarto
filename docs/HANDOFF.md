@@ -331,3 +331,9 @@ Prepared against the source snapshot after local COVER-06 commit `059ce49`. Artw
 ### SHIORI-COVER-08 — illustration-first local candidate
 
 Operator confirmed COVER-07 R2 commit `135a91c`. New v3 single-illustration source and Shiori-composed cloth/typography/Hanko; integer scale, alignment, palette and ink are independent revision inputs. Wider 4:5 pilot front and restored mobile page edges; existing authenticated transport, explicit gates and v1/v2 paths preserved. No new dependencies, skill changes, production writes or migration. See `docs/SHIORI_COVER_STUDIO_V3.md`. Installed integration/build and real desktop/mobile acceptance remain pending; do not activate the synthetic QA illustration.
+
+## Yasuragi AK07/2 — Attention audio (2026-12-07, prepared)
+
+- AK07/1 operator log: 320/320, full TypeScript/build, local main commit `1e50f6d`. Fresh source snapshot includes subsequent parallel changes; four AK07/1 non-HANDOFF files match. No browser acceptance inferred from build.
+- One opt-in session on the existing Tamayura audio sprite; gesture-bound start/silent resume, committed boundary cue mapping, one owner across full/mini, mute, failure notice, pause/abort/disposal. Original meditation opening/repeat/resume behavior retained. No practice/schema/catalogue/media/persistence/publication changes. M-specific attention authoring deferred to AK07/3.
+- 331/331 source-only tests (11 new), isolated strict TypeScript and 3 TS/TSX syntax checks, 64 isolated Chromium header geometry checks. Actual media-element smoke blocked by local browser navigation policy; source ZIP omits the sprite. Installed full TypeScript/build, real audio (especially iPhone), Tamayura and desktop/mobile/PiP acceptance pending. See `docs/YASURAGI_AK07_2_ATTENTION_AUDIO_20261207.md`. No live writes/push/deploy.

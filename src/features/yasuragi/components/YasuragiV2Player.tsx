@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent a
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, Flower2, Info as InfoIcon, Maximize2, PictureInPicture2, Pause, Play, Sparkles, X } from "lucide-react";
+import { ArrowRight, Flower2, Info as InfoIcon, Maximize2, PictureInPicture2, Pause, Play, Sparkles, Volume2, VolumeX, X } from "lucide-react";
 import type { PosePreview } from "../lib/practice-types";
 import type { V2Practice, V2Node, V2EquipmentTip } from "../lib/practice-v2-types";
 import {
@@ -15,6 +15,8 @@ import YasuragiEquipmentImage from "./YasuragiEquipmentImage";
 import { holdSwitchChoices, requestableHoldSwitch, type V2HoldSwitchGuides } from "../lib/practice-v2-hold-switch";
 import { advanceBrowserClock } from "../lib/practice-v2-browser-clock";
 import { mountMiniWindow, requestMiniWindow, supportsMiniWindow, type MiniWindowHost } from "../lib/practice-v2-mini-window";
+import { CustomMeditationCues } from "../../meditations/lib/custom-meditation-cues";
+import { V2AttentionAudio } from "../lib/practice-v2-attention-audio";
 import styles from "../styles/YasuragiV2Player.module.css";
 
 const ADMIN_RETURN = "/admin/yasuragi/practices/v2";
@@ -38,6 +40,9 @@ export default function YasuragiV2Player({ script, poses, switchGuides, mode }: 
   const router = useRouter();
   const [session, setSession] = useState<V2Session>(() => createV2Session(script));
   const [info, setInfo] = useState<Info | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [soundError, setSoundError] = useState(false);
+  const attentionAudioRef = useRef<V2AttentionAudio | null>(null);
   const [loadedImages, setLoadedImages] = useState<ReadonlySet<string>>(() => new Set());
   const [failedImages, setFailedImages] = useState<ReadonlySet<string>>(() => new Set());
   const switchHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -95,6 +100,42 @@ export default function YasuragiV2Player({ script, poses, switchGuides, mode }: 
   const send = useCallback((event: V2Event) => {
     setSession(previous => reduceV2Session(script, previous, event));
   }, [script]);
+
+  // Audio belongs to the practice, not the presentation (including PiP).
+  // Create/unlock only from an actual gesture; effects can only seek or stop.
+  function resumeAttention(next: V2Session, announceStart = false) {
+    if (!soundEnabled) return;
+    startAttention(next, announceStart);
+  }
+  function startAttention(next: V2Session, announceStart = false) {
+    attentionAudioRef.current ??= new V2AttentionAudio(script, new CustomMeditationCues(), setSoundError);
+    attentionAudioRef.current.startFromGesture(next, announceStart);
+  }
+  function startPractice() {
+    if (!view.canStart || exitDialog) return;
+    const next = reduceV2Session(script, session, { type: "start" });
+    if (next === session) return;
+    resumeAttention(next, true);
+    send({ type: "start" });
+  }
+  function toggleAttention() {
+    if (soundEnabled) {
+      attentionAudioRef.current?.stop();
+      setSoundEnabled(false);
+      setSoundError(false);
+      return;
+    }
+    setSoundEnabled(true);
+    setSoundError(false);
+    // A prestart toggle only sets the preference. Re-enabling during a
+    // running phase is silent until the next new boundary.
+    startAttention(session);
+  }
+  useEffect(() => { attentionAudioRef.current?.observe(session); }, [session]);
+  useEffect(() => () => {
+    attentionAudioRef.current?.dispose();
+    attentionAudioRef.current = null;
+  }, []);
 
   function noteImageLoaded(id: string) {
     setLoadedImages(previous => previous.has(id) ? previous : new Set([...previous, id]));
@@ -216,11 +257,14 @@ export default function YasuragiV2Player({ script, poses, switchGuides, mode }: 
     if (!active || view.phase !== "active" || info || pendingSwitch) return;
     infoTriggerRef.current = trigger;
     setEquipment(null);
+    attentionAudioRef.current?.stop();
     send({ type: "pause", reason: "pose_info" });
     setInfo({ poseId, tab: "knowledge" });
   }
   function closeInfo(restoreFocus = true) {
     setInfo(null);
+    // requestExit closes the panel without resuming the sound or clock.
+    if (restoreFocus) resumeAttention(reduceV2Session(script, session, { type: "resume", reason: "pose_info" }));
     send({ type: "resume", reason: "pose_info" });
     if (restoreFocus) (miniWindow?.window ?? window).requestAnimationFrame(() => infoTriggerRef.current?.focus());
   }
@@ -229,17 +273,20 @@ export default function YasuragiV2Player({ script, poses, switchGuides, mode }: 
     (miniWindow?.window ?? window).requestAnimationFrame(() => equipmentTriggerRef.current?.focus());
   }
   function requestExit() {
+    attentionAudioRef.current?.stop();
     setEquipment(null);
     if (info) closeInfo(false);
     setExitDialog(true);
     send({ type: "pause", reason: "exit_confirm" });
   }
   function dismissExit() {
+    resumeAttention(cancelV2Exit(session));
     setExitDialog(false);
     setSession(previous => cancelV2Exit(previous));
     (miniWindow?.window ?? window).requestAnimationFrame(() => { if (pendingSwitch) switchHeadingRef.current?.focus(); else exitTriggerRef.current?.focus(); });
   }
   function confirmExit() {
+    attentionAudioRef.current?.stop();
     send({ type: "confirm_exit" });
     // Session is deliberately discarded when the client unmounts. Never save or resume it.
     returnFromMini();
@@ -248,13 +295,18 @@ export default function YasuragiV2Player({ script, poses, switchGuides, mode }: 
   function togglePause() {
     if (info || exitDialog || pendingSwitch) return;
     if (manuallyPaused || backgroundPaused) {
-      setSession(previous => {
+      const resumeClock = (previous: V2Session) => {
         let next = previous;
         if (next.pauseReasons.includes("manual")) next = reduceV2Session(script, next, { type: "resume", reason: "manual" });
         if (next.pauseReasons.includes("background")) next = reduceV2Session(script, next, { type: "resume", reason: "background" });
         return next;
-      });
-    } else send({ type: "pause", reason: "manual" });
+      };
+      resumeAttention(resumeClock(session));
+      setSession(resumeClock);
+    } else {
+      attentionAudioRef.current?.stop();
+      send({ type: "pause", reason: "manual" });
+    }
   }
 
   // Keep keyboard focus inside the confirmation while it is open; Escape means Maradok.
@@ -326,6 +378,11 @@ export default function YasuragiV2Player({ script, poses, switchGuides, mode }: 
       {!isEnd && <button type="button" ref={exitTriggerRef} className={styles.exitButton} onClick={requestExit} disabled={exitDialog}>{!miniWindow && <X size={18} aria-hidden="true"/>} <span>{miniWindow ? "Megszakítás" : "Kilépés"}</span></button>}
       {miniWindow && <button type="button" className={styles.miniToggle} onClick={returnFromMini} disabled={exitDialog}><Maximize2 size={16} aria-hidden="true"/> Teljes nézet</button>}
       <span className={styles.rehearsal}>{miniWindow ? "PRIVÁT PRÓBA" : "PRIVÁT LEJÁTSZÓPRÓBA · NEM PUBLIKÁLT"}</span>
+      <button type="button" className={styles.soundToggle} aria-label="Hangjelzések" aria-pressed={soundEnabled} title={soundEnabled ? "Hangjelzések kikapcsolása" : "Hangjelzések bekapcsolása"} disabled={exitDialog || (isEnd && !soundEnabled)} onClick={toggleAttention}>
+        {soundEnabled && !soundError ? <Volume2 size={20} aria-hidden="true"/> : <VolumeX size={20} aria-hidden="true"/>}
+        <span className={styles.soundLabel}>{soundError ? "Hanghiba" : soundEnabled ? "Hang" : "Néma"}</span>
+      </button>
+      {soundError && <p className={styles.soundNotice} role="status">{isEnd ? "A lezáró hangjelzés nem érhető el." : "A hangjelzés nem érhető el. Figyeld a képernyőt. Újrapróbáláshoz kapcsold ki, majd be a hangot."}</p>}
       {miniNotice && !miniWindow && <p className={styles.miniNotice} role="status">{miniNotice}</p>}
     </header>
 
@@ -334,7 +391,7 @@ export default function YasuragiV2Player({ script, poses, switchGuides, mode }: 
       <span className={styles.endEyebrow}>{view.phase === "completed" ? "A GYAKORLÁS LEZÁRULT" : "PRIVÁT PRÓBA"}</span>
       <h1 ref={endHeadingRef} id="yasuragi-end-title" tabIndex={-1}>{view.phase === "completed" ? "Megérkeztél." : "A próba véget ért."}</h1>
       <p>{view.phase === "completed" ? "A gyakorlás véget ért. Maradhatsz még egy pillanatra, mielőtt visszatérsz." : "A munkamenet véget ért, és nem tároltuk el."}</p>
-      <button type="button" className={styles.primaryButton} onClick={() => { returnFromMini(); router.replace(ADMIN_RETURN); }}>Vissza a Műhelybe <ArrowRight size={18} aria-hidden="true"/></button>
+      <button type="button" className={styles.primaryButton} onClick={() => { attentionAudioRef.current?.stop(); returnFromMini(); router.replace(ADMIN_RETURN); }}>Vissza a Műhelybe <ArrowRight size={18} aria-hidden="true"/></button>
       {view.phase === "completed" && !miniWindow && <section className={styles.afterPractice} aria-labelledby="yasuragi-after-title">
         <h2 id="yasuragi-after-title">Ha maradnál még egy kicsit…</h2>
         <div className={styles.afterLinks}>
@@ -354,7 +411,7 @@ export default function YasuragiV2Player({ script, poses, switchGuides, mode }: 
         <div className={styles.optionGrid} data-option-count={view.options.length}>{view.options.map(option => optionCard(option, view.entryOptionId === option.id,
           () => send({ type: "pick_entry", optionId: option.id })))}</div>
       </section>}
-      <div className={styles.arrivalActions}><button type="button" className={styles.primaryButton} disabled={!view.canStart || exitDialog} onClick={() => send({ type: "start" })}>Gyakorlás indítása <ArrowRight size={18} aria-hidden="true"/></button>
+      <div className={styles.arrivalActions}><button type="button" className={styles.primaryButton} disabled={!view.canStart || exitDialog} onClick={startPractice}>Gyakorlás indítása <ArrowRight size={18} aria-hidden="true"/></button>
       <p className={styles.hint}>Az óra csak az indítás után kezdődik.</p></div>
     </section> : <>
       {pendingSwitch ? <section className={styles.switchScene} aria-labelledby="yasuragi-switch-title" inert={exitDialog}>
