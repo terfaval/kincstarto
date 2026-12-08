@@ -19,7 +19,7 @@ export default function MeditationPreviewPanel({ meditation, onEnter, onClose }:
   const levelDots = Math.max(1, Math.min(3, Number(meditation.level)));
 
   return (
-    <aside className={styles.previewPanel} aria-live="polite" onClick={(event) => event.stopPropagation()}>
+    <aside data-guide-anchor="tamayura-preview" className={styles.previewPanel} aria-live="polite" onClick={(event) => event.stopPropagation()}>
       <button
         type="button"
         className={styles.previewClose}

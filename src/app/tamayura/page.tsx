@@ -21,7 +21,7 @@ export default async function MeditationPage() {
         </span>
         <span className={styles.backLabel}>vissza</span>
       </Link>
-      <MeditationSpace meditations={meditations} audioMap={audioMap} isAdmin={false} />
+      <MeditationSpace meditations={meditations} audioMap={audioMap} isAdmin={false} showGuide />
     </>
   );
 }

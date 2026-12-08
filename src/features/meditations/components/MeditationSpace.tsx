@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
+import RoomCompass from "@/components/guide/RoomCompass";
+import { tamayuraGuideSteps } from "../lib/tamayura-guide-copy";
 import type { CSSProperties } from "react";
 import type { Meditation, MeditationCategory } from "../lib/meditation-types";
 import { CATEGORY_ORDER, getCategoryAngle } from "../lib/meditation-layout";
@@ -23,10 +25,13 @@ type Props = {
   meditations: Meditation[];
   audioMap: MeditationAudioMap;
   isAdmin?: boolean;
+  showGuide?: boolean;
 };
 
-export default function MeditationSpace({ meditations: initialMeditations, audioMap, isAdmin }: Props) {
+export default function MeditationSpace({ meditations: initialMeditations, audioMap, isAdmin, showGuide = false }: Props) {
   const meditations = useMeditations(initialMeditations);
+  const scopeRef = useRef<HTMLElement>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState<MeditationCategory | null>(null);
@@ -154,20 +159,24 @@ export default function MeditationSpace({ meditations: initialMeditations, audio
   };
 
   useEffect(() => {
-    if (!selected || readerOpen) return;
+    if (!selected || readerOpen || guideOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") closePreview();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [readerOpen, selected]);
+  }, [readerOpen, selected, guideOpen]);
 
   return (
-    <section className={`${styles.space} ${readerOpen ? styles.spaceReaderOpen : ""}`}>
+    <section ref={scopeRef} className={`${styles.space} ${readerOpen ? styles.spaceReaderOpen : ""}`}>
+      {showGuide && !isAdmin && !readerOpen && !customDialog && !customPlayback && (
+        <RoomCompass roomName="Tamayura" steps={tamayuraGuideSteps} scopeRef={scopeRef} onOpenChange={setGuideOpen} />
+      )}
       <div className={styles.spaceInner}>
-        <div className={styles.ringArea}>
+        <div className={styles.ringArea} data-room-guide-enabled={showGuide && !isAdmin ? "true" : undefined}>
           <button
             type="button"
+            data-guide-anchor="tamayura-filters"
             className={`${styles.categoryToggle} ${activeCategory ? styles.categoryToggleActive : ""}`}
             onClick={() => setFiltersOpen((open) => !open)}
             aria-expanded={filtersOpen}
@@ -219,7 +228,7 @@ export default function MeditationSpace({ meditations: initialMeditations, audio
             <div className={styles.desktopCenterFocus}>
               <MeditationCenterFocus meditation={focused} />
               {!focused && (
-                <div className={styles.desktopCustomEntry}>
+                <div className={styles.desktopCustomEntry} data-guide-anchor="tamayura-custom">
                   {defaultPreset && <span className={styles.customPresetSummary}>{formatCustomDuration(durationOfPreset(defaultPreset))}</span>}
                   <button type="button" className={styles.customStartButton} disabled={!customReady} onClick={() => defaultPreset ? startCustomMeditation() : openCustomConfig("new")}>
                     {defaultPreset ? `${defaultPreset.title} indítása` : "Saját meditáció létrehozása"}
@@ -234,7 +243,7 @@ export default function MeditationSpace({ meditations: initialMeditations, audio
               ) : (
                 <div className={styles.mobileHome}>
                   <MeditationCenterFocus meditation={null} />
-                  <div className={styles.customMeditationEntry}>
+                  <div className={styles.customMeditationEntry} data-guide-anchor="tamayura-custom">
                     {defaultPreset && <span className={styles.customPresetSummary}>{formatCustomDuration(durationOfPreset(defaultPreset))}</span>}
                     <button type="button" className={styles.customStartButton} disabled={!customReady} onClick={() => defaultPreset ? startCustomMeditation() : openCustomConfig("new")}>
                       {defaultPreset ? `${defaultPreset.title} indítása` : "Saját meditáció létrehozása"}

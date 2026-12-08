@@ -25,7 +25,7 @@ export default function MeditationRing({
   const layout = buildRingLayout(meditations);
 
   return (
-    <div className={styles.ring} role="group" aria-label="Meditációs gyöngygyűrű">
+    <div data-guide-anchor="tamayura-ring" className={styles.ring} role="group" aria-label="Meditációs gyöngygyűrű">
       {layout.map(({ meditation, angle, radiusMult, mobileAngle, mobileRadiusMult }) => {
         const isHovered = hoveredId === meditation.id;
         const isSelected = selectedId === meditation.id;
@@ -35,6 +35,7 @@ export default function MeditationRing({
         return (
           <button
             key={meditation.id}
+            data-guide-anchor="tamayura-bead"
             type="button"
             className={`${styles.bead} ${isHovered ? styles.beadHovered : ""} ${
               isSelected ? styles.beadSelected : ""

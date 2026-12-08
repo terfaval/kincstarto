@@ -1138,3 +1138,10 @@
 @media (max-width: 600px) {
   .categoryToggle { display: grid; }
 }
+
+/* G03: reserve the public top-right compass slot without changing the admin layout. */
+@media (max-width: 600px) {
+  .ringArea[data-room-guide-enabled="true"] .categoryToggle {
+    right: calc(max(1.25rem, env(safe-area-inset-right)) + 52px);
+  }
+}
