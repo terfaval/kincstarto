@@ -36,11 +36,11 @@ type Props = Shared & (
 /** Presentation only. Public and protected callers resolve their own data and links. */
 export default function YasuragiPracticeDetail(props: Props) {
   const privateData = props.mode === "private" ? props : null;
-  return <YasuragiSurface isAdmin={props.isAdmin} showOtherSpaces={false}>
+  return <YasuragiSurface isAdmin={props.isAdmin} showOtherSpaces={false} publicNavigation={props.mode === "public"} backHref={props.backHref} backLabel={props.backLabel}>
     <article className={styles.detail}>
-      <nav className={styles.breadcrumb} aria-label="Visszalépés">
+      {privateData && <nav className={styles.breadcrumb} aria-label="Visszalépés">
         <Link href={props.backHref}><ArrowLeft size={17} aria-hidden="true"/> {props.backLabel}</Link>
-      </nav>
+      </nav>}
       {privateData && <p className={styles.privateNotice}><BookOpen size={16} aria-hidden="true"/> Privát adatlap-előnézet · mentett tervezet, nem publikált gyakorlás.</p>}
       <section className={styles.opening} aria-labelledby="yasuragi-practice-title">
         <div className={styles.art}>

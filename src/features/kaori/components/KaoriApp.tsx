@@ -1,4 +1,5 @@
 "use client";
+import RoomNavigation from "@/components/guide/RoomNavigation";
 import RoomCompass from "@/components/guide/RoomCompass";
 import { kaoriGuideSteps } from "@/components/guide/g04-guide-copy";
 import Link from "next/link";
@@ -183,13 +184,14 @@ export default function KaoriApp({catalog,unavailable=false,qaCount,showGuide=fa
   };
   return <main ref={guideScopeRef} className={styles.page}>
     <div className={styles.garden} aria-hidden="true" />
-    <div className={styles.shell}>
+    {showGuide && qaCount === undefined && <RoomNavigation room="kaori" placement="flow" compass={showGuide && qaCount === undefined && !selected && !preparing ? <RoomCompass roomName="Kaori" palette="kaori" placement="inline" steps={kaoriGuideSteps} scopeRef={guideScopeRef} /> : undefined} />}
+    <div className={styles.shell} data-public-navigation={showGuide && qaCount === undefined ? "true" : undefined}>
       {qaCount!==undefined&&<aside className={styles.qaBanner} role="note">
         <strong>ADMIN QA · CSAK MINTAADATOK</strong>
         <p>Ez nem a valódi Kaori-katalógus. A tesztteák és az elkészítési számok kizárólag felületellenőrzésre valók; a privát tárolót ez az oldal nem olvassa és nem módosítja.</p>
         <nav aria-label="Tesztkatalógus mérete">{[0,1,2,9,10,11].map(n=><Link key={n} href={`/admin/kaori/preview?count=${n}`} aria-current={qaCount===n?"page":undefined}>{n} tea</Link>)}<Link href="/admin/kaori">Vissza az adminba</Link></nav>
       </aside>}
-      <nav className={`${styles.back} ${showGuide && qaCount === undefined ? styles.guideBack : ""}`}><Link href="/">← Kincstartó</Link>{showGuide && qaCount === undefined && !selected && !preparing && <RoomCompass roomName="Kaori" palette="kaori" placement="inline" steps={kaoriGuideSteps} scopeRef={guideScopeRef} />}</nav>
+      {(!showGuide || qaCount !== undefined) && <nav className={styles.back}><Link href="/">← Kincstartó</Link></nav>}
       <header className={styles.header}>
         <span className={styles.monSeal} aria-hidden="true"><Image src="/symbols/mon-kaori-ink.svg" alt="" width={76} height={76} className={styles.mon}/></span>
         <div className={styles.headingCopy}><span className={styles.eyebrow}>香り · KAORI</span><h1>A teásdoboz</h1><p>Válassz egy teát, és készítsd el a saját ritmusodban.</p></div>

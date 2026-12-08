@@ -64,11 +64,11 @@ export default function SpiritLibraryApp({ library, admin = false, showGuide = f
 
   return (
     <section data-public-guide={showGuide && !admin ? "true" : undefined} className={`${styles.page} ${styles.pageShelf} ${styles.pagePublic} admin-stack`}>
-      {/* Use Tamayura's original back control, including its hover label. */}
-      <Link href={admin ? "/admin" : "/"} className={`${meditationStyles.backLink} ${styles.shioriBackLink}`} aria-label={admin ? "Vissza az admin főmenübe" : "Vissza a főoldalra"}>
+      {/* Preserve the existing admin navigation. Public navigation lives in the shelf. */}
+      {(!showGuide || admin) && <Link href={admin ? "/admin" : "/"} className={`${meditationStyles.backLink} ${styles.shioriBackLink}`} aria-label={admin ? "Vissza az admin főmenübe" : "Vissza a főoldalra"}>
         <span className={meditationStyles.backIcon} aria-hidden="true">‹</span>
         <span className={`${meditationStyles.backLabel} ${styles.shioriBackLabel}`}>vissza</span>
-      </Link>
+      </Link>}
 
       {admin && (
         <div className={styles.fabToolbar} role="group" aria-label="Könyvtár admin eszközök">
@@ -78,6 +78,7 @@ export default function SpiritLibraryApp({ library, admin = false, showGuide = f
 
       <ShioriShelf
         fullscreen
+        publicNavigation={showGuide && !admin}
         showGuide={showGuide && !admin && !openedBook && !preview}
         books={viewLibrary.books}
         paths={viewLibrary.paths ?? []}

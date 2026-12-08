@@ -6,23 +6,27 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 const app = read('src/components/spirit/SpiritLibraryApp.tsx');
 const appCss = read('src/components/spirit/SpiritLibraryApp.module.css');
 const shelfCss = read('src/components/spirit/ShioriShelf.module.css');
-const meditation = read('src/features/meditations/styles/meditations.module.css');
+const shelf = read('src/components/spirit/ShioriShelf.tsx');
+const tamayura = read('src/features/meditations/components/MeditationSpace.tsx');
+const navigation = read('src/components/guide/RoomNavigation.tsx');
+const navigationCss = read('src/components/guide/room-navigation.module.css');
 
-test('Shiori reuses the exact Tamayura back-link style and has the same hover label', () => {
-  assert.match(app, /import meditationStyles from "@\/features\/meditations\/styles\/meditations\.module\.css"/);
-  assert.match(app, /className=\{`\$\{meditationStyles\.backLink\} \$\{styles\.shioriBackLink\}`\}/);
-  assert.match(app, /className=\{meditationStyles\.backIcon\}/);
-  assert.match(app, /meditationStyles\.backLabel/);
-  assert.match(app, />vissza<\/span>/);
-  assert.match(meditation, /\.backLink:hover \.backLabel\s*\{/);
+test('Shiori and Tamayura use the same public back and guide component', () => {
+  assert.match(app, /publicNavigation=\{showGuide && !admin\}/);
+  assert.match(shelf, /publicNavigation && <RoomNavigation room="shiori"/);
+  assert.match(tamayura, /<RoomNavigation room="tamayura"/);
+  assert.match(navigation, /<ChevronLeft size=\{24\}/);
+  assert.match(navigation, />vissza<\/span>/);
+  assert.match(navigationCss, /\.back:hover \.label, \.back:focus-visible \.label/);
   assert.doesNotMatch(app, /styles\.wreathReturn/);
 });
 
-test('Tamayura remains unchanged, Shiori fixes the daytime contrast and nighttime label', () => {
-  assert.match(appCss, /\.pageShelf \.shioriBackLink\s*\{\s*color:\s*#342c25/);
-  assert.match(appCss, /:global\(:root\[data-time-theme="night"\]\) \.pageShelf \.shioriBackLink/);
-  assert.match(appCss, /:global\(:root\[data-time-theme="night"\]\) \.pageShelf \.shioriBackLabel/);
-  assert.match(appCss, /\.shioriBackLink:focus-visible \.shioriBackLabel/);
+test('Public Shiori uses shared daytime and nighttime ink; admin link remains separate', () => {
+  assert.match(navigationCss, /data-room-navigation="shiori"\] \{ --room-nav-ink: #342c25/);
+  assert.match(navigationCss, /data-time-theme="night"[^\n]*data-room-navigation="shiori"[^\n]*#e9eff6/);
+  assert.match(navigationCss, /:root:not\(\[data-time-theme\]\)/);
+  assert.match(app, /\(!showGuide \|\| admin\) && <Link/);
+  assert.match(appCss, /\.pageShelf \.shioriBackLink/);
 });
 
 test('night controls are ink-blue again, including text, icon and dark-mode fallback', () => {

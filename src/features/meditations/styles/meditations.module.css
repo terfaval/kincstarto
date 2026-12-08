@@ -1142,6 +1142,7 @@
 /* G03: reserve the public top-right compass slot without changing the admin layout. */
 @media (max-width: 600px) {
   .ringArea[data-room-guide-enabled="true"] .categoryToggle {
-    right: calc(max(1.25rem, env(safe-area-inset-right)) + 52px);
+    top: calc(max(20px, env(safe-area-inset-top)) + 1px);
+    right: calc(max(20px, env(safe-area-inset-right)) + 52px);
   }
 }

@@ -49,7 +49,7 @@ export default function YasuragiCatalogue({ practices, phase, isAdmin, unavailab
     document.getElementById("yasuragi-catalogue")?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
   }
 
-  return <YasuragiSurface isAdmin={isAdmin} guideScopeRef={guideScopeRef} guide={showGuide && !preview ? <RoomCompass roomName="Yasuragi" palette="yasuragi" placement="inline" steps={yasuragiGuideSteps} scopeRef={guideScopeRef} /> : undefined} preview={preview} previewTheme={preview ? previewPhase : undefined}>
+  return <YasuragiSurface isAdmin={isAdmin} publicNavigation={showGuide && !preview} guideScopeRef={guideScopeRef} guide={showGuide && !preview ? <RoomCompass roomName="Yasuragi" palette="yasuragi" placement="inline" steps={yasuragiGuideSteps} scopeRef={guideScopeRef} /> : undefined} preview={preview} previewTheme={preview ? previewPhase : undefined}>
     {preview && <div className={styles.previewToolbar}>
       <p className={styles.previewNotice} role="status"><BookOpen size={15} aria-hidden="true"/> Privát UI-próba · a mintagyakorlások nem publikáltak és nem indíthatók.</p>
       <div className={styles.previewSwitch} role="group" aria-label="Privát látványpróba: napszak">

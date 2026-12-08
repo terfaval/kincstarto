@@ -1,5 +1,6 @@
 "use client";
 
+import RoomNavigation from "@/components/guide/RoomNavigation";
 import RoomCompass from "@/components/guide/RoomCompass";
 import { shioriGuideSteps } from "@/components/guide/g04-guide-copy";
 
@@ -21,6 +22,7 @@ type FilterGroup = "categories" | "themes" | "tags" | "traditions" | "levels" | 
 type Filters = Record<FilterGroup, string[]>;
 type Props = {
   showGuide?: boolean;
+  publicNavigation?: boolean;
   fullscreen?: boolean;
   books: SpiritBook[];
   paths: SpiritPath[];
@@ -155,7 +157,7 @@ function MobileCoverFace({ book, cover, categoryId }: { book: SpiritBook; cover?
   );
 }
 
-export default function ShioriShelf({ showGuide = false, fullscreen = false, books, paths, themePills, tagLabels, onOpenBook, onEditCover, previewBookId, canManagePrivate = false, localStatusPreview = false, activeCovers = {}, onBookSaved, onPathSaved }: Props) {
+export default function ShioriShelf({ showGuide = false, publicNavigation = false, fullscreen = false, books, paths, themePills, tagLabels, onOpenBook, onEditCover, previewBookId, canManagePrivate = false, localStatusPreview = false, activeCovers = {}, onBookSaved, onPathSaved }: Props) {
   const [mobile, setMobile] = useState(false);
   const [mobileCoverGrid, setMobileCoverGrid] = useState(true);
   const showMobileGrid = mobile && mobileCoverGrid;
@@ -445,7 +447,7 @@ export default function ShioriShelf({ showGuide = false, fullscreen = false, boo
 
   return (
     <section ref={guideScopeRef} className={`${styles.shell} ${fullscreen ? styles.fullscreen : ""} ${detailBook ? styles.mobileDetailOpen : ""}`} style={stageStyle} aria-label={COPY.heading} inert={!!previewBookId}>
-      {showGuide && !filterPanel && !detailBook && !previewBookId && <RoomCompass roomName="Shiori" palette="shiori" steps={shioriGuideSteps} scopeRef={guideScopeRef} />}
+      {publicNavigation && <RoomNavigation room="shiori" compass={showGuide && !filterPanel && !detailBook && !previewBookId ? <RoomCompass roomName="Shiori" palette="shiori" placement="inline" steps={shioriGuideSteps} scopeRef={guideScopeRef} /> : undefined} />}
       <header className={styles.header}>
         <div className={styles.brand}>
           <span className={styles.brandSeal} aria-hidden="true" />

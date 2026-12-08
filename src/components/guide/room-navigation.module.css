@@ -1,0 +1,78 @@
+/* One quiet, mirrored pair of controls. Only the local ink changes. */
+.navigation {
+  --room-nav-ink: #e9eff6;
+  --room-nav-top: max(20px, env(safe-area-inset-top));
+  --room-nav-left: max(20px, env(safe-area-inset-left));
+  --room-nav-right: max(20px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--room-nav-ink);
+  pointer-events: none;
+}
+.navigation[data-navigation-placement="fixed"] {
+  position: fixed;
+  z-index: 51;
+  top: var(--room-nav-top);
+  left: var(--room-nav-left);
+  right: var(--room-nav-right);
+}
+.navigation[data-navigation-placement="flow"] {
+  position: relative;
+  padding: var(--room-nav-top) var(--room-nav-right) 8px var(--room-nav-left);
+}
+.navigation[data-room-navigation="shiori"] { --room-nav-ink: #342c25; }
+:global(:root[data-time-theme="night"]) .navigation[data-room-navigation="shiori"] { --room-nav-ink: #e9eff6; }
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-time-theme])) .navigation[data-room-navigation="shiori"] { --room-nav-ink: #e9eff6; }
+}
+.navigation[data-room-navigation="yasuragi"] { --room-nav-ink: var(--y-ink); }
+.navigation[data-room-navigation="kaori"] { --room-nav-ink: var(--ink); }
+.navigation > .back,
+.navigation > button[data-guide-placement] {
+  position: relative;
+  inset: auto;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--room-nav-ink);
+  text-decoration: none;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color .2s ease;
+}
+.navigation > .back:hover,
+.navigation > button[data-guide-placement]:hover { background: color-mix(in srgb, var(--room-nav-ink) 10%, transparent); }
+.navigation > .back:focus-visible,
+.navigation > button[data-guide-placement]:focus-visible { outline: 2px solid var(--room-nav-ink); outline-offset: 2px; }
+.navigation > .back svg, .navigation > .back svg *,
+.navigation > button[data-guide-placement] svg, .navigation > button[data-guide-placement] svg * { color: inherit; }
+.label {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  margin-left: .5rem;
+  font-size: .75rem;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: inherit;
+  opacity: 0;
+  transform: translate(-6px, -50%);
+  transition: opacity .2s ease, transform .2s ease;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.back:hover .label, .back:focus-visible .label { opacity: 1; transform: translate(0, -50%); }
+/* Native guide dialog remains interactive in the top layer; the empty nav strip is click-through. */
+.navigation > dialog { pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .navigation > .back, .navigation > button[data-guide-placement], .label { transition: none; }
+}

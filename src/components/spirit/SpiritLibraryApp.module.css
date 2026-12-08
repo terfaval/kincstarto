@@ -1636,7 +1636,5 @@
   .mobileFrontPreview img {max-width:90%;max-height:100%;min-height:0;object-fit:contain;}
 }
 
-/* G04: on a notched mobile display, keep the guide hit area above the shelf. */
-@media (max-width: 700px) {
-  .page.pageShelf[data-public-guide="true"] { padding-top: max(55px, calc(env(safe-area-inset-top) + 49px)); }
-}
+/* G05: the public mirrored controls have a 44px hit area, independent of the shelf. */
+.page.pageShelf[data-public-guide="true"] { padding-top: max(clamp(62px, 8.6vh, 82px), calc(max(20px, env(safe-area-inset-top)) + 48px)); }

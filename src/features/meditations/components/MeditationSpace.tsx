@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
+import RoomNavigation from "@/components/guide/RoomNavigation";
 import RoomCompass from "@/components/guide/RoomCompass";
 import { tamayuraGuideSteps } from "../lib/tamayura-guide-copy";
 import type { CSSProperties } from "react";
@@ -169,8 +170,10 @@ export default function MeditationSpace({ meditations: initialMeditations, audio
 
   return (
     <section ref={scopeRef} className={`${styles.space} ${readerOpen ? styles.spaceReaderOpen : ""}`}>
-      {showGuide && !isAdmin && !readerOpen && !customDialog && !customPlayback && (
-        <RoomCompass roomName="Tamayura" steps={tamayuraGuideSteps} scopeRef={scopeRef} onOpenChange={setGuideOpen} />
+      {showGuide && !isAdmin && (
+        <RoomNavigation room="tamayura" compass={showGuide && !isAdmin && !readerOpen && !customDialog && !customPlayback ? (
+          <RoomCompass roomName="Tamayura" placement="inline" steps={tamayuraGuideSteps} scopeRef={scopeRef} onOpenChange={setGuideOpen} />
+        ) : undefined} />
       )}
       <div className={styles.spaceInner}>
         <div className={styles.ringArea} data-room-guide-enabled={showGuide && !isAdmin ? "true" : undefined}>

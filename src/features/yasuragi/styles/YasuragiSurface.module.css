@@ -120,3 +120,11 @@
   .mainnav { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .navlink { flex-direction: row; }
 }
+
+/* G05: public navigation spans the viewport, while catalogue geometry stays intact. */
+.root[data-public-navigation="true"] { padding-top: 0; padding-inline: 0; }
+.root[data-public-navigation="true"] > .wrap { box-sizing: content-box; padding-inline: clamp(14px,3vw,44px); }
+.publicAdminNav { justify-content: flex-end; margin-bottom: 8px; }
+@media (max-width: 600px) {
+  .root[data-public-navigation="true"] > .wrap { padding-inline: 12px; }
+}

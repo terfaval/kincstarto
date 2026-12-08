@@ -8,14 +8,17 @@
   display: grid;
   place-items: center;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--line);
   border-radius: 50%;
-  background: transparent;
+  background: var(--bg);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .13);
   color: var(--foreground);
   cursor: pointer;
 }
 
-.trigger:hover, .close:hover { background: color-mix(in srgb, var(--foreground) 7%, transparent); }
+.trigger:hover { background: color-mix(in srgb, var(--bg) 90%, var(--foreground)); }
+.trigger svg, .trigger svg * { color: inherit; }
+.close:hover { background: color-mix(in srgb, var(--foreground) 7%, transparent); }
 
 .dialog {
   position: fixed;
