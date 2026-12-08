@@ -41,14 +41,14 @@ test('import refresh runs only after a verified GET and never repeats the write'
   assert.equal((transfer.match(/fetch\(API,\{method:"POST"/g) ?? []).length, 1);
 });
 
-test('mobile browse uses horizontal stacked books with no translucent panel and opens full-height detail', () => {
+test('mobile browse keeps optional horizontal stacked books and opens full-height detail', () => {
   assert.match(shelf, /shownBooks\.map\(\(book\) =>/);
   assert.match(shelf, /className=\{styles\.mobileBookItem\}/);
   assert.doesNotMatch(shelf, /mobileShelves\.map/);
   assert.match(shelf, /styles\.spine\} \$\{styles\.mobileSpine\}/);
   assert.match(shelf, /styles\[`spineFamily\$\{spineVariant\(book\)\}`\]/);
   assert.match(shelf, /<span className=\{styles\.spineTitle\}>\{book\.title\}<\/span>/);
-  assert.match(shelf, /onClick=\{\(\) => openBook\(book\)\}/);
+  assert.match(shelf, /onClick=\{\(event\) => openBook\(book, event\.timeStamp\)\}/);
   assert.match(shelf, /setDetailStack\(\[book\.id\]\)/);
   assert.match(shelf, /className=\{`\$\{styles\.shell\}.*styles\.mobileDetailOpen/);
   assert.match(shelfCss, /\.mobileSpine::after[\s\S]*?repeating-linear-gradient/);

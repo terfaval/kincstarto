@@ -6,8 +6,8 @@ const load = (name) => readFileSync(new URL(`../../${name}`, import.meta.url), '
 const shelf = load('src/components/spirit/ShioriShelf.tsx');
 const css = load('src/components/spirit/ShioriShelf.module.css');
 
-test('mobile catalog is a vertical list of horizontal book objects, not shelves or cards', () => {
-  assert.match(shelf, /role="list" tabIndex=\{0\} aria-label="A válogatás fekvő könyvei"/);
+test('optional mobile spine view retains horizontal book objects', () => {
+  assert.match(shelf, /aria-label=\{showMobileGrid \? "A válogatás borítói" : "A válogatás fekvő könyvei"\}/);
   assert.match(shelf, /shownBooks\.map\(\(book\) =>/);
   assert.match(shelf, /role="listitem"/);
   assert.match(shelf, /horizontalBookStyle\(book,/);

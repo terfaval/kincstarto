@@ -4,7 +4,7 @@ import RoomCompass from "@/components/guide/RoomCompass";
 import { shioriGuideSteps } from "@/components/guide/g04-guide-copy";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { BookOpen, Bookmark, Check, Circle, Search, SlidersHorizontal, X, ChevronLeft, ChevronRight, ChevronDown, ArrowLeft } from "lucide-react";
+import { BookOpen, Bookmark, Check, Circle, Search, SlidersHorizontal, X, ChevronLeft, ChevronRight, ChevronDown, ArrowLeft, LayoutGrid, AlignJustify } from "lucide-react";
 import { ILLUSTRATION_STYLE, isLivingStyle, livingEditionCredit, visibleSpineCredit, type ActiveCoverView } from "@/features/shiori/covers/styles";
 import type { SpiritBook, SpiritPath, SpiritPill, SpiritStatus } from "@/lib/spiritSchema";
 import ShioriPrivatePathPanel from "./ShioriPrivatePathPanel";
@@ -137,8 +137,28 @@ function PrivateCoverStatus({ status }: { status: SpiritStatus }) {
   );
 }
 
+/** Independent load state: a failed thumbnail does not invalidate the full front. */
+function MobileCoverFace({ book, cover, categoryId }: { book: SpiritBook; cover?: ActiveCoverView; categoryId: string | null }) {
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const credit = visibleSpineCredit(livingEditionCredit(book), ILLUSTRATION_STYLE);
+  const src = cover?.thumbnailUrl ?? cover?.url;
+  return (
+    <>
+      {(!loaded || failed || !src) && <span className={`${styles.gridFallback} ${styles[`coverFamily${coverVariant(book)}`]}`} style={bookStyle(book, categoryId)}>
+        {credit && <span className={styles.gridFallbackAuthor}>{credit}</span>}
+        <strong>{book.title}</strong>
+        <span className={styles.gridFallbackOrnament} aria-hidden="true" />
+      </span>}
+      {src && !failed && <img className={styles.gridFront} data-loaded={loaded ? "true" : "false"} src={src} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />}
+    </>
+  );
+}
+
 export default function ShioriShelf({ showGuide = false, fullscreen = false, books, paths, themePills, tagLabels, onOpenBook, onEditCover, previewBookId, canManagePrivate = false, localStatusPreview = false, activeCovers = {}, onBookSaved, onPathSaved }: Props) {
   const [mobile, setMobile] = useState(false);
+  const [mobileCoverGrid, setMobileCoverGrid] = useState(true);
+  const showMobileGrid = mobile && mobileCoverGrid;
   const [loadedCover, setLoadedCover] = useState<string | null>(null);
   const [failedCovers, setFailedCovers] = useState<string[]>([]);
   const [collection, setCollection] = useState<Collection>({ kind: "all", id: null });
@@ -270,7 +290,7 @@ export default function ShioriShelf({ showGuide = false, fullscreen = false, boo
   // momentum and CSS scroll snapping preserve the original rolling feeling.
   useLayoutEffect(() => {
     const viewport = mobileViewportRef.current;
-    if (!mobile || !viewport) return;
+    if (!mobile || showMobileGrid || !viewport) return;
     const measure = () => {
       if (viewport.clientHeight <= 0) return;
       setMobileBooksPerPage(wholeBookCapacity(viewport.clientHeight, 86, 4, 10));
@@ -279,7 +299,7 @@ export default function ShioriShelf({ showGuide = false, fullscreen = false, boo
     const observer = new ResizeObserver(measure);
     observer.observe(viewport);
     return () => observer.disconnect();
-  }, [mobile]);
+  }, [mobile, showMobileGrid]);
 
   // The actual shelf is used for preview, but selection/filter state is not changed.
   useLayoutEffect(()=>{
@@ -379,6 +399,17 @@ export default function ShioriShelf({ showGuide = false, fullscreen = false, boo
       setSelectedId(book.id);
       setDetailStack([book.id]);
     } else onOpenBook(book);
+  };
+  const toggleMobileView = () => {
+    const list = listRef.current;
+    const top = list?.getBoundingClientRect().top ?? 0;
+    const first = Array.from(list?.querySelectorAll<HTMLElement>("[data-mobile-book-id]") ?? []).find(item => item.getBoundingClientRect().bottom > top);
+    const anchorId = first?.dataset.mobileBookId;
+    setMobileCoverGrid(value => !value);
+    requestAnimationFrame(() => {
+      const target = Array.from(listRef.current?.querySelectorAll<HTMLElement>("[data-mobile-book-id]") ?? []).find(item => item.dataset.mobileBookId === anchorId);
+      if (target) target.scrollIntoView({ block: "start", inline: "nearest" });
+    });
   };
   const closeMobileBook = () => {
     setDetailStack([]);
@@ -564,7 +595,8 @@ export default function ShioriShelf({ showGuide = false, fullscreen = false, boo
             )}
           </div>
           <div className={styles.mobileViewport} ref={mobileViewportRef}>
-          <div data-guide-anchor="shiori-mobile-list" className={styles.mobileList} ref={listRef} role="list" tabIndex={0} aria-label="A válogatás fekvő könyvei"
+          {showMobileGrid && <div className={styles.gridHeading}><span>Shiori · {shownBooks.length} kötet</span><strong>{heading}</strong></div>}
+          <div data-guide-anchor="shiori-mobile-list" className={styles.mobileList} ref={listRef} role="list" tabIndex={0} data-cover-grid={showMobileGrid ? "true" : undefined} aria-label={showMobileGrid ? "A válogatás borítói" : "A válogatás fekvő könyvei"}
             style={{ "--mobile-whole-height": `${mobileBooksPerPage * 86 + (mobileBooksPerPage - 1) * 4 + 10}px` } as CSSProperties}
             onTouchStart={(event) => { mobileSwipeStartY.current = event.touches[0]?.clientY ?? null; }}
             onTouchMove={(event) => {
@@ -585,8 +617,19 @@ export default function ShioriShelf({ showGuide = false, fullscreen = false, boo
               const living=cover && isLivingStyle(cover.styleVersion) && !failedCovers.includes(cover.revisionId) ? cover : undefined;
               const spineCredit=visibleSpineCredit(cover && !living ? book.author_display_short ?? book.author : livingEditionCredit(book),living?.styleVersion);
               return (
-                <div className={styles.mobileBookItem} role="listitem" key={book.id}>
-                  <button
+                <div className={styles.mobileBookItem} role="listitem" key={book.id} data-mobile-book-id={book.id}>
+                  {showMobileGrid ? <button
+                    ref={selectedId === book.id ? mobileSelectedRowRef : undefined}
+                    data-cover-preview={previewBookId===book.id?"true":undefined}
+                    type="button"
+                    data-guide-anchor="shiori-mobile-book"
+                    className={styles.gridBook}
+                    onClick={(event) => openBook(book, event.timeStamp)}
+                    aria-label={`${COPY.detail}: ${book.author} – ${book.title}${canManagePrivate ? ` · Olvasottság: ${STATUS_LABELS[book.status]}` : status ? " · Helyi státuszikon-minta, nem valódi olvasottság" : ""}`}
+                  >
+                    <MobileCoverFace key={`${book.id}:${cover?.revisionId ?? "fallback"}:${cover?.thumbnailUrl ?? cover?.url ?? ""}`} book={book} cover={cover} categoryId={groupByBook.get(book.id) ?? null} />
+                    {status && !previewBookId && <PrivateCoverStatus status={status} />}
+                  </button> : <button
                     ref={selectedId === book.id ? mobileSelectedRowRef : undefined}
                     data-cover-preview={previewBookId===book.id?"true":undefined}
                     type="button"
@@ -600,13 +643,14 @@ export default function ShioriShelf({ showGuide = false, fullscreen = false, boo
                     {spineCredit&&<span className={styles.spineAuthor}>{spineCredit}</span>}
                     <span className={styles.spineTitle}>{book.title}</span>{living && <span className={styles.livingSpineMark} aria-hidden="true"/>}
                     {status && !previewBookId && <PrivateCoverStatus status={status} />}
-                  </button>
+                  </button>}
                 </div>
               );
             })}
           </div>
           </div>
           <footer className={styles.footer}>
+            {mobile && <button className={styles.mobileViewToggle} type="button" aria-label={mobileCoverGrid ? "Váltás gerincnézetre" : "Váltás borítópolcra"} onClick={toggleMobileView}>{mobileCoverGrid ? <AlignJustify size={19} aria-hidden="true" /> : <LayoutGrid size={19} aria-hidden="true" />}<span>{mobileCoverGrid ? "Gerincek" : "Borítók"}</span></button>}
             <button data-guide-anchor="shiori-mobile-search" className={styles.mobileFilterButton} ref={filterTriggerRef} type="button" onClick={() => setFilterPanel(true)}><Search size={18} aria-hidden="true" />{COPY.search}</button>
           </footer>
         </div>

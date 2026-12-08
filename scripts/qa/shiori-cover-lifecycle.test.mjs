@@ -65,6 +65,13 @@ test('multi-chunk Result requires explicit import, approval and activation; titl
   const publicAsset = await resolvePublicCover(store, live, active.registry, startup.books[0].book.id, id, 'cover');
   assert.equal(publicAsset.contentType, 'image/png');
   assert.ok(publicAsset.bytes.length > 1000);
+  const thumbUrl = activeView(active.registry, live)[startup.books[0].book.id].thumbnailUrl;
+  assert.equal(thumbUrl, `/api/shiori/cover?bookId=${encodeURIComponent(startup.books[0].book.id)}&revisionId=${id}&size=thumbnail`);
+  const thumb = await resolvePublicCover(store, live, active.registry, startup.books[0].book.id, id, 'thumbnail');
+  assert.equal(thumb.contentType, 'image/webp');
+  assert.equal(sha256(thumb.bytes), active.registry.revisions[id].assets.thumbnail);
+  assert.equal(await resolvePublicCover(store, live, afterStage.registry, startup.books[0].book.id, id, 'thumbnail'), null);
+  assert.equal(await resolvePublicCover(store, live, afterApprove.registry, startup.books[0].book.id, id, 'thumbnail'), null);
   assert.equal(await resolvePublicCover(store, live, afterApprove.registry, startup.books[0].book.id, id, 'cover'), null);
   const edited = structuredClone(library); edited.books[0].title += ' edited';
   assert.equal(activeView(active.registry, { ...live, library: edited })[startup.books[0].book.id], undefined);

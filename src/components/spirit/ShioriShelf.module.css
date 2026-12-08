@@ -1405,3 +1405,68 @@
   .spine.mobileSpine.livingSpine::after {display:block;}
   .mobileSpine.livingSpine .livingSpineMark {left:9px;top:50%;transform:translateY(-50%);}
 }
+
+/* Curated Library CL03B: front-facing mobile books on continuous row ledges.
+   The legacy horizontal-spine list retains its native snap/whole-slot rules. */
+.mobileViewToggle,.gridHeading { display:none; }
+@media (max-width:700px) {
+  .gridHeading {
+    display:flex; flex:none; flex-direction:column; gap:3px;
+    margin:3px 13px 0; padding:8px 11px;
+    border:1px solid var(--shiori-line); border-radius:8px;
+    background:var(--shiori-control); color:var(--shiori-ink);
+  }
+  .gridHeading span { font:600 .65rem/1.2 system-ui,sans-serif; letter-spacing:.08em; text-transform:uppercase; }
+  .gridHeading strong { font:500 1.12rem/1.24 Georgia,serif; overflow-wrap:anywhere; }
+  .mobileList[data-cover-grid="true"] {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+    align-content:start; align-items:end; gap:16px 0;
+    flex:1 1 auto; height:auto; max-height:none; min-height:0;
+    padding:13px 13px 22px; scroll-snap-type:none; scroll-padding-top:8px;
+  }
+  .mobileList[data-cover-grid="true"] .mobileBookItem {
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
+    position:relative; height:auto; min-height:0; width:100%; min-width:0;
+    padding:0 10px 11px; box-sizing:border-box; scroll-snap-align:none;
+  }
+  .mobileList[data-cover-grid="true"] .mobileBookItem::after {
+    content:""; position:absolute; left:0; right:0; bottom:0; height:12px;
+    background:url('/shiori/components/shelf-wood.svg') center / 100% 100% no-repeat;
+    pointer-events:none;
+  }
+  .mobileList[data-cover-grid="true"] .mobileBookItem:last-child:nth-of-type(odd)::after { right:-100%; }
+  .mobileList[data-cover-grid="true"] .mobileEmpty { grid-column:1 / -1; }
+  .gridBook {
+    position:relative; display:grid; place-items:end center; width:100%; min-width:0;
+    aspect-ratio:2/3; padding:0; border:0; background:none; cursor:pointer;
+    color:inherit; touch-action:pan-y; isolation:isolate;
+  }
+  .gridBook:focus-visible { outline:3px solid #d6aa59; outline-offset:3px; border-radius:3px; }
+  .gridFront {
+    position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:center bottom;
+    filter:drop-shadow(2px 3px 3px rgba(30,22,17,.29)); opacity:0;
+  }
+  .gridFront[data-loaded="true"] { opacity:1; }
+  .gridFallback {
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:space-between;
+    gap:6px; padding:12% 9% 9%; overflow:hidden; box-sizing:border-box;
+    text-align:center; color:#fff9ed; border:1px solid rgba(247,237,210,.35); border-radius:2px 4px 3px 2px;
+    background:linear-gradient(90deg,rgba(0,0,0,.2),transparent 13%,rgba(255,255,255,.07) 80%,rgba(0,0,0,.11)),color-mix(in srgb,var(--book-tone) 37%,#263d34);
+    box-shadow:2px 4px 5px rgba(30,22,17,.27),inset 2px 0 2px rgba(0,0,0,.15);
+  }
+  .gridFallbackAuthor { font:500 clamp(.67rem,2.4vw,.85rem)/1.2 Georgia,serif; overflow-wrap:anywhere; max-height:3.6em; overflow:hidden; }
+  .gridFallback strong { font:600 clamp(.85rem,3.3vw,1.3rem)/1.18 Georgia,serif; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:5; -webkit-box-orient:vertical; overflow:hidden; }
+  .gridFallbackOrnament { width:52%; flex:0 0 20%; background:url('/shiori/textures/shiori-wash.webp') center / contain no-repeat; opacity:.65; }
+  .gridBook > .coverStatus { position:absolute; z-index:2; top:5px; right:5px; display:grid; place-items:center; width:25px; height:25px; border-radius:50%; background:#fff4db; color:#314d44; border:1px solid #a48b63; pointer-events:none; }
+  .mobileViewToggle {
+    display:inline-flex; flex:0 0 auto; align-items:center; justify-content:center; gap:5px; min-height:46px;
+    padding:7px 10px; border:1px solid var(--shiori-line); border-radius:999px;
+    color:var(--shiori-ink); background:var(--shiori-control); font:600 .75rem/1.2 system-ui,sans-serif; cursor:pointer;
+  }
+  .footer .mobileFilterButton { flex:1 1 auto; min-width:0; width:auto; }
+}
+@media (max-width:350px) {
+  .mobileList[data-cover-grid="true"] { padding-inline:8px; }
+  .mobileList[data-cover-grid="true"] .mobileBookItem { padding-inline:7px; }
+  .mobileViewToggle { padding-inline:8px; }
+}

@@ -276,7 +276,7 @@ export function activeView(registry: CoverRegistry, live: LiveCatalog) {
   for (const source of live.library.books) {
     const { book, display } = projectCoverBook(source as unknown as Record<string, unknown>, registry.revisions[registry.activeRevisionByBook[source.id]]?.styleVersion);
     const revision = activeCoverForBook(registry, book, display);
-    if (revision) byId[book.id] = { revisionId: revision.revisionId, url: `/api/shiori/cover?bookId=${encodeURIComponent(book.id)}&revisionId=${revision.revisionId}&size=cover`, ...(isLivingStyle(revision.styleVersion) && Object.hasOwn(livingPalettes,revision.palette) ? {styleVersion:revision.styleVersion, ...livingSpinePalette(revision.palette)} : {}) };
+    if (revision) byId[book.id] = { revisionId: revision.revisionId, url: `/api/shiori/cover?bookId=${encodeURIComponent(book.id)}&revisionId=${revision.revisionId}&size=cover`, thumbnailUrl: `/api/shiori/cover?bookId=${encodeURIComponent(book.id)}&revisionId=${revision.revisionId}&size=thumbnail`, ...(isLivingStyle(revision.styleVersion) && Object.hasOwn(livingPalettes,revision.palette) ? {styleVersion:revision.styleVersion, ...livingSpinePalette(revision.palette)} : {}) };
   }
   return byId;
 }

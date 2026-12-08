@@ -96,7 +96,7 @@ export function livingEditionCredit(book: {id:string; author:string; author_disp
 export function visibleSpineCredit(credit:string,styleVersion?:string):string {
   return styleVersion===ILLUSTRATION_STYLE && /^(ismeretlen|unknown)( szerző| author)?$/iu.test(credit.trim())?"":credit;
 }
-export type ActiveCoverView = { revisionId: string; url: string; cloth?: string; text?: string; spineTone?: string; styleVersion?: string };
+export type ActiveCoverView = { revisionId: string; url: string; thumbnailUrl?: string; cloth?: string; text?: string; spineTone?: string; styleVersion?: string };
 export type RoomCoverPreview = { bookId:string; cover:ActiveCoverView };
 
 const textColors=["#F4EFE4","#FFF9ED","#293330"];

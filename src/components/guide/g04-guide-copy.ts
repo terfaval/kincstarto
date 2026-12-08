@@ -2,10 +2,10 @@ import type { RoomGuideStep } from "./RoomCompass";
 
 // Separate, optional public tours. No HOME-01 copy or catalogue edits.
 export const shioriGuideSteps = [
-  { id: "shelves", title: "A könyvtár polcai", text: "A polcon a gyűjtemény könyvei között nézhetsz körül. Asztalon a könyvgerincre kattintva jelenik meg a borító; mobilon a könyvek fekvő gerincei közül választhatsz.", anchors: ["shiori-spines", "shiori-book", "shiori-mobile-list", "shiori-mobile-book"] },
+  { id: "shelves", title: "A könyvtár polcai", text: "A polcon a gyűjtemény könyvei között nézhetsz körül. Asztalon a könyvgerincre kattintva jelenik meg a borító; mobilon szemből látható borítók között böngészhetsz, vagy átválthatsz a fekvő gerincekre.", anchors: ["shiori-spines", "shiori-book", "shiori-mobile-list", "shiori-mobile-book"] },
   { id: "collections", title: "Témák és olvasási utak", text: "A témák különböző válogatásokat nyitnak meg. Az olvasási utak egymáshoz kapcsolódó könyveket gyűjtenek össze; nem kell meghatározott sorrendben végigolvasni őket. Mobilon a Keresés és szűrés gomb mögött találod ezeket.", anchors: ["shiori-collections", "shiori-mobile-search"] },
   { id: "search", title: "Keresés és szűrés", text: "Cím, szerző vagy téma alapján is kereshetsz. A szűrők segítségével szűkítheted a válogatást, majd törölheted a feltételeket, ha ismét tágabban néznél körül.", anchors: ["shiori-desktop-search", "shiori-mobile-search"] },
-  { id: "book", title: "A könyvadatlap", text: "Asztalon a kiválasztott könyv borítójára kattintva, mobilon a könyv gerincére koppintva nyílik meg az adatlap. Itt ismertetőket, bibliográfiai adatokat és – ahol vannak – kapcsolódó könyveket is találhatsz.", anchors: ["shiori-cover", "shiori-book", "shiori-mobile-book"] },
+  { id: "book", title: "A könyvadatlap", text: "Asztalon a kiválasztott könyv borítójára kattintva, mobilon a könyv borítójára vagy gerincére koppintva nyílik meg az adatlap. Itt ismertetőket, bibliográfiai adatokat és – ahol vannak – kapcsolódó könyveket is találhatsz.", anchors: ["shiori-cover", "shiori-book", "shiori-mobile-book"] },
 ] as const satisfies readonly RoomGuideStep[];
 
 export const yasuragiGuideSteps = [
