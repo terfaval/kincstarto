@@ -18,7 +18,9 @@ type Props = {
   roomName: string;
   steps: readonly RoomGuideStep[];
   scopeRef: RefObject<HTMLElement | null>;
-  onOpenChange: (open: boolean) => void;
+  onOpenChange?: (open: boolean) => void;
+  placement?: "fixed" | "inline";
+  palette?: "shiori" | "yasuragi" | "kaori";
 };
 
 function visibleAnchor(element: HTMLElement, viewport: GuideRect): GuideRect | null {
@@ -44,7 +46,7 @@ function visibleAnchor(element: HTMLElement, viewport: GuideRect): GuideRect | n
   return intersectGuideRect({ left: rect.left - 4, top: rect.top - 4, right: rect.right + 4, bottom: rect.bottom + 4 }, viewport);
 }
 
-export default function RoomCompass({ roomName, steps, scopeRef, onOpenChange }: Props) {
+export default function RoomCompass({ roomName, steps, scopeRef, onOpenChange, placement = "fixed", palette }: Props) {
   const [session, setSession] = useState<{ steps: readonly RoomGuideStep[]; index: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -63,7 +65,7 @@ export default function RoomCompass({ roomName, steps, scopeRef, onOpenChange }:
     const available = steps.filter((step) => !step.media || window.matchMedia(step.media).matches);
     if (!available.length) return;
     setSession({ steps: available, index: 0 });
-    onOpenChange(true);
+    onOpenChange?.(true);
   }
 
   function closeGuide() {
@@ -139,15 +141,15 @@ export default function RoomCompass({ roomName, steps, scopeRef, onOpenChange }:
 
   return (
     <>
-      <button ref={triggerRef} type="button" className={styles.trigger} title="Iránytű" aria-label={`Iránytű – ${roomName}`} aria-haspopup="dialog" aria-controls={dialogId} onClick={openGuide}>
+      <button ref={triggerRef} type="button" className={styles.trigger} data-guide-placement={placement} data-guide-palette={palette} title="Iránytű" aria-label={`Iránytű – ${roomName}`} aria-haspopup="dialog" aria-controls={dialogId} onClick={openGuide}>
         <Compass size={24} strokeWidth={1.5} aria-hidden="true" />
       </button>
-      <dialog ref={dialogRef} id={dialogId} className={styles.dialog} data-room-guide="true" aria-labelledby={titleId}
+      <dialog ref={dialogRef} id={dialogId} className={styles.dialog} data-guide-palette={palette} data-room-guide="true" aria-labelledby={titleId}
         onKeyDown={(event) => { if (event.key === "Escape") event.stopPropagation(); }}
         onClose={() => {
           if (dialogRef.current?.open) return;
           setSession(null);
-          onOpenChange(false);
+          onOpenChange?.(false);
           triggerRef.current?.focus({ preventScroll: true });
         }}>
         {session && current && (

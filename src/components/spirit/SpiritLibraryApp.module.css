@@ -1635,3 +1635,8 @@
   .mobileFrontPreview {position:fixed;inset:10px 12px 110px;z-index:1999;display:grid;place-items:center;background:rgba(255,248,233,.93);border-radius:8px;}
   .mobileFrontPreview img {max-width:90%;max-height:100%;min-height:0;object-fit:contain;}
 }
+
+/* G04: on a notched mobile display, keep the guide hit area above the shelf. */
+@media (max-width: 700px) {
+  .page.pageShelf[data-public-guide="true"] { padding-top: max(55px, calc(env(safe-area-inset-top) + 49px)); }
+}

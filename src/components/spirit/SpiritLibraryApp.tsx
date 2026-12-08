@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import type { ActiveCoverView, RoomCoverPreview } from "@/features/shiori/covers/styles";
 import type { SpiritBook, SpiritLibrary, SpiritStatus } from "@/lib/spiritSchema";
@@ -13,17 +13,20 @@ import meditationStyles from "@/features/meditations/styles/meditations.module.c
 type Props = {
   library: SpiritLibrary;
   admin?: boolean;
+  showGuide?: boolean;
   privateEnabled?: boolean;
   localStatusPreview?: boolean;
   activeCovers?: Record<string, ActiveCoverView>;
 };
 
 /** Shared Shiori reading room; private controls exist only on the authenticated admin route. */
-export default function SpiritLibraryApp({ library, admin = false, privateEnabled = false, localStatusPreview = false, activeCovers = {} }: Props) {
+export default function SpiritLibraryApp({ library, admin = false, showGuide = false, privateEnabled = false, localStatusPreview = false, activeCovers = {} }: Props) {
   // Never reuse admin-private client state when the route switches to public.
-  // A new server snapshot is used synchronously, before effects run.
+  // Reconcile a changed server snapshot before rendering children, not in an effect.
   const [local, setLocal] = useState(() => ({ source: library, snapshot: library }));
-  useEffect(() => setLocal({ source: library, snapshot: library }), [library]);
+  if (local.source !== library) {
+    setLocal({ source: library, snapshot: library });
+  }
   const canManagePrivate = admin && privateEnabled;
   const viewLibrary = canManagePrivate && local.source === library ? local.snapshot : library;
   const onBookSaved = (id: string, status: SpiritStatus, notes: string) => {
@@ -60,7 +63,7 @@ export default function SpiritLibraryApp({ library, admin = false, privateEnable
     viewLibrary.books.find((book) => book.id === openedBookId) ?? null;
 
   return (
-    <section className={`${styles.page} ${styles.pageShelf} ${styles.pagePublic} admin-stack`}>
+    <section data-public-guide={showGuide && !admin ? "true" : undefined} className={`${styles.page} ${styles.pageShelf} ${styles.pagePublic} admin-stack`}>
       {/* Use Tamayura's original back control, including its hover label. */}
       <Link href={admin ? "/admin" : "/"} className={`${meditationStyles.backLink} ${styles.shioriBackLink}`} aria-label={admin ? "Vissza az admin főmenübe" : "Vissza a főoldalra"}>
         <span className={meditationStyles.backIcon} aria-hidden="true">‹</span>
@@ -75,6 +78,7 @@ export default function SpiritLibraryApp({ library, admin = false, privateEnable
 
       <ShioriShelf
         fullscreen
+        showGuide={showGuide && !admin && !openedBook && !preview}
         books={viewLibrary.books}
         paths={viewLibrary.paths ?? []}
         themePills={viewLibrary.thematic_pills}

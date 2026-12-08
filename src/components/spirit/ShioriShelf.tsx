@@ -1,5 +1,8 @@
 "use client";
 
+import RoomCompass from "@/components/guide/RoomCompass";
+import { shioriGuideSteps } from "@/components/guide/g04-guide-copy";
+
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { BookOpen, Bookmark, Check, Circle, Search, SlidersHorizontal, X, ChevronLeft, ChevronRight, ChevronDown, ArrowLeft } from "lucide-react";
 import { ILLUSTRATION_STYLE, isLivingStyle, livingEditionCredit, visibleSpineCredit, type ActiveCoverView } from "@/features/shiori/covers/styles";
@@ -17,6 +20,7 @@ type Collection = { kind: "all" | "category" | "path"; id: string | null };
 type FilterGroup = "categories" | "themes" | "tags" | "traditions" | "levels" | "formats" | "languages";
 type Filters = Record<FilterGroup, string[]>;
 type Props = {
+  showGuide?: boolean;
   fullscreen?: boolean;
   books: SpiritBook[];
   paths: SpiritPath[];
@@ -133,7 +137,7 @@ function PrivateCoverStatus({ status }: { status: SpiritStatus }) {
   );
 }
 
-export default function ShioriShelf({ fullscreen = false, books, paths, themePills, tagLabels, onOpenBook, onEditCover, previewBookId, canManagePrivate = false, localStatusPreview = false, activeCovers = {}, onBookSaved, onPathSaved }: Props) {
+export default function ShioriShelf({ showGuide = false, fullscreen = false, books, paths, themePills, tagLabels, onOpenBook, onEditCover, previewBookId, canManagePrivate = false, localStatusPreview = false, activeCovers = {}, onBookSaved, onPathSaved }: Props) {
   const [mobile, setMobile] = useState(false);
   const [loadedCover, setLoadedCover] = useState<string | null>(null);
   const [failedCovers, setFailedCovers] = useState<string[]>([]);
@@ -148,6 +152,7 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [filterPanel, setFilterPanel] = useState(false);
   const [detailStack, setDetailStack] = useState<string[]>([]);
+  const guideScopeRef = useRef<HTMLElement>(null);
   const deckRef = useRef<HTMLDivElement>(null);
   const spineFrameRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -155,7 +160,7 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
   const mobileListScroll = useRef(0);
   const mobileSelectedRowRef = useRef<HTMLButtonElement>(null);
   const mobileSwipeStartY = useRef<number | null>(null);
-  const mobileSwipeAt = useRef(0);
+  const mobileSwipeAt = useRef<number | null>(null);
   const filterTriggerRef = useRef<HTMLButtonElement>(null);
   const desktopFilterRef = useRef<HTMLButtonElement>(null);
   const browseSnapshot = useRef<{ selectedId: string | null; spinePage: number; mobileY: number } | null>(null);
@@ -366,10 +371,10 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
     setFilterPanel(false);
     browseSnapshot.current = null;
   };
-  const openBook = (book: SpiritBook) => {
+  const openBook = (book: SpiritBook, clickAt: number) => {
     if (mobile) {
       // The browser may synthesize a click after a swipe: never open that book.
-      if (Date.now() - mobileSwipeAt.current < 450) return;
+      if (mobileSwipeAt.current !== null && clickAt - mobileSwipeAt.current < 450) return;
       mobileListScroll.current = listRef.current?.scrollTop ?? 0;
       setSelectedId(book.id);
       setDetailStack([book.id]);
@@ -408,13 +413,14 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
   };
 
   return (
-    <section className={`${styles.shell} ${fullscreen ? styles.fullscreen : ""} ${detailBook ? styles.mobileDetailOpen : ""}`} style={stageStyle} aria-label={COPY.heading} inert={!!previewBookId}>
+    <section ref={guideScopeRef} className={`${styles.shell} ${fullscreen ? styles.fullscreen : ""} ${detailBook ? styles.mobileDetailOpen : ""}`} style={stageStyle} aria-label={COPY.heading} inert={!!previewBookId}>
+      {showGuide && !filterPanel && !detailBook && !previewBookId && <RoomCompass roomName="Shiori" palette="shiori" steps={shioriGuideSteps} scopeRef={guideScopeRef} />}
       <header className={styles.header}>
         <div className={styles.brand}>
           <span className={styles.brandSeal} aria-hidden="true" />
           <h1>Shiori <span>{COPY.heading}</span></h1>
         </div>
-        <div className={styles.desktopSearch}>
+        <div className={styles.desktopSearch} data-guide-anchor="shiori-desktop-search">
           <label className={styles.searchInput}>
             <Search size={17} aria-hidden="true" />
             <span className={styles.visuallyHidden}>{COPY.query}</span>
@@ -437,7 +443,7 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
               </div>
             </div>
           </div>
-          <div className={styles.wallTabs} role="tablist" aria-label="Shiori collection type">
+          <div data-guide-anchor="shiori-collections" className={styles.wallTabs} role="tablist" aria-label="Shiori collection type">
             <button type="button" role="tab" aria-selected={navTab === "categories"} onClick={() => setNavTab("categories")}>{COPY.topics}</button>
             <button type="button" role="tab" aria-selected={navTab === "paths"} onClick={() => setNavTab("paths")}>{COPY.paths}</button>
           </div>
@@ -478,7 +484,7 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
               <div className={styles.empty}><BookOpen size={27} /><p>{COPY.empty}</p></div>
             ) : (
               <>
-                <div className={styles.spineFrame} ref={spineFrameRef}>
+                <div data-guide-anchor="shiori-spines" className={styles.spineFrame} ref={spineFrameRef}>
                   <div className={styles.spines} ref={deckRef} style={{ "--desktop-spine-strip-width": desktopStripWidth } as CSSProperties} role="group" tabIndex={0} aria-label="Könyvgerincek"
                     onScroll={(event) => {
                       const deck = event.currentTarget;
@@ -498,7 +504,7 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
                     const living=cover && isLivingStyle(cover.styleVersion) && !failedCovers.includes(cover.revisionId) ? cover : undefined;
               const spineCredit=visibleSpineCredit(cover && !living ? book.author_display_short ?? book.author : livingEditionCredit(book),living?.styleVersion);
                     return (
-                      <button key={book.id} data-cover-preview={previewBookId===book.id?"true":undefined} type="button" className={`${styles.spine} ${active ? styles.spineSelected : ""} ${living ? styles.livingSpine : styles[`spineFamily${spineVariant(book)}`]}`} style={bookStyle(book, groupByBook.get(book.id) ?? null,living)} aria-pressed={active} aria-label={`${book.author} - ${book.title}`} title={`${book.author}: ${book.title}`} onClick={() => selectBook(book)} onDoubleClick={() => onOpenBook(book)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); onOpenBook(book); } }}>
+                      <button key={book.id} data-cover-preview={previewBookId===book.id?"true":undefined} type="button" data-guide-anchor="shiori-book" className={`${styles.spine} ${active ? styles.spineSelected : ""} ${living ? styles.livingSpine : styles[`spineFamily${spineVariant(book)}`]}`} style={bookStyle(book, groupByBook.get(book.id) ?? null,living)} aria-pressed={active} aria-label={`${book.author} - ${book.title}`} title={`${book.author}: ${book.title}`} onClick={() => selectBook(book)} onDoubleClick={() => onOpenBook(book)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); onOpenBook(book); } }}>
                         {spineCredit&&<span className={styles.spineAuthor}>{spineCredit}</span>}<span className={styles.spineTitle}>{book.title}</span>{living && <span className={styles.livingSpineMark} aria-hidden="true"/>}
                       </button>
                     );
@@ -513,7 +519,7 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
                 <div className={`${styles.featured} ${current && activeCovers[current.id] && !failedCovers.includes(activeCovers[current.id].revisionId) ? styles.featuredActive : ""}`}>
                   {current ? (
                     <>
-                    <button type="button" className={`${styles.bookCover} ${activeCovers[current.id] && !failedCovers.includes(activeCovers[current.id].revisionId) ? styles.bookCoverActive : styles[`coverFamily${coverVariant(current)}`]} ${currentLiving ? styles.livingCover : ""} ${currentLiving && activeCovers[current.id]?.styleVersion===ILLUSTRATION_STYLE ? styles.illustrationCover : ""}`} style={bookStyle(current, groupByBook.get(current.id) ?? null, currentLiving ? activeCovers[current.id] : undefined)} onClick={() => onOpenBook(current)} aria-label={`${COPY.detail}: ${current.title}${canManagePrivate ? ` · Olvasottság: ${STATUS_LABELS[current.status]}` : localStatusPreview ? " · Helyi státuszikon-minta, nem valódi olvasottság" : ""}`} title={canManagePrivate ? `Olvasottság: ${STATUS_LABELS[current.status]}` : localStatusPreview ? "Helyi státuszikon-minta, nem valódi olvasottság" : undefined}>
+                    <button type="button" data-guide-anchor="shiori-cover" className={`${styles.bookCover} ${activeCovers[current.id] && !failedCovers.includes(activeCovers[current.id].revisionId) ? styles.bookCoverActive : styles[`coverFamily${coverVariant(current)}`]} ${currentLiving ? styles.livingCover : ""} ${currentLiving && activeCovers[current.id]?.styleVersion===ILLUSTRATION_STYLE ? styles.illustrationCover : ""}`} style={bookStyle(current, groupByBook.get(current.id) ?? null, currentLiving ? activeCovers[current.id] : undefined)} onClick={() => onOpenBook(current)} aria-label={`${COPY.detail}: ${current.title}${canManagePrivate ? ` · Olvasottság: ${STATUS_LABELS[current.status]}` : localStatusPreview ? " · Helyi státuszikon-minta, nem valódi olvasottság" : ""}`} title={canManagePrivate ? `Olvasottság: ${STATUS_LABELS[current.status]}` : localStatusPreview ? "Helyi státuszikon-minta, nem valódi olvasottság" : undefined}>
                       {currentCoverStatus && !currentLiving && <PrivateCoverStatus status={currentCoverStatus} />}
                       {activeCovers[current.id] && !failedCovers.includes(activeCovers[current.id].revisionId) && <img className={`${styles.activeCoverImage} ${loadedCover === activeCovers[current.id].revisionId ? styles.activeCoverImageLoaded : ""}`} src={activeCovers[current.id].url} alt="" onLoad={() => setLoadedCover(activeCovers[current.id].revisionId)} onError={() => setFailedCovers(ids => [...ids, activeCovers[current.id].revisionId])} />}
                       {(!activeCovers[current.id] || failedCovers.includes(activeCovers[current.id].revisionId) || loadedCover !== activeCovers[current.id].revisionId) && <>
@@ -558,19 +564,19 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
             )}
           </div>
           <div className={styles.mobileViewport} ref={mobileViewportRef}>
-          <div className={styles.mobileList} ref={listRef} role="list" tabIndex={0} aria-label="A válogatás fekvő könyvei"
+          <div data-guide-anchor="shiori-mobile-list" className={styles.mobileList} ref={listRef} role="list" tabIndex={0} aria-label="A válogatás fekvő könyvei"
             style={{ "--mobile-whole-height": `${mobileBooksPerPage * 86 + (mobileBooksPerPage - 1) * 4 + 10}px` } as CSSProperties}
             onTouchStart={(event) => { mobileSwipeStartY.current = event.touches[0]?.clientY ?? null; }}
             onTouchMove={(event) => {
               const from = mobileSwipeStartY.current;
               const to = event.touches[0]?.clientY;
-              if (from !== null && to !== undefined && Math.abs(from - to) > 10) mobileSwipeAt.current = Date.now();
+              if (from !== null && to !== undefined && Math.abs(from - to) > 10) mobileSwipeAt.current = event.timeStamp;
             }}
             onTouchEnd={(event) => {
               const from = mobileSwipeStartY.current;
               const to = event.changedTouches[0]?.clientY;
               mobileSwipeStartY.current = null;
-              if (from !== null && to !== undefined && Math.abs(from - to) > 10) mobileSwipeAt.current = Date.now();
+              if (from !== null && to !== undefined && Math.abs(from - to) > 10) mobileSwipeAt.current = event.timeStamp;
             }}>
             {shownBooks.length === 0 && <p className={styles.mobileEmpty}>{COPY.empty}</p>}
             {shownBooks.map((book) => {
@@ -584,9 +590,10 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
                     ref={selectedId === book.id ? mobileSelectedRowRef : undefined}
                     data-cover-preview={previewBookId===book.id?"true":undefined}
                     type="button"
+                    data-guide-anchor="shiori-mobile-book"
                     className={`${styles.spine} ${styles.mobileSpine} ${living ? styles.livingSpine : styles[`spineFamily${spineVariant(book)}`]} ${status ? styles.mobileSpineHasStatus : ""}`}
                     style={horizontalBookStyle(book, groupByBook.get(book.id) ?? null,living)}
-                    onClick={() => openBook(book)}
+                    onClick={(event) => openBook(book, event.timeStamp)}
                     aria-label={`${COPY.detail}: ${book.author} – ${book.title}${canManagePrivate ? ` · Olvasottság: ${STATUS_LABELS[book.status]}` : status ? " · Helyi státuszikon-minta, nem valódi olvasottság" : ""}`}
                     title={`${book.author}: ${book.title}`}
                   >
@@ -600,7 +607,7 @@ export default function ShioriShelf({ fullscreen = false, books, paths, themePil
           </div>
           </div>
           <footer className={styles.footer}>
-            <button className={styles.mobileFilterButton} ref={filterTriggerRef} type="button" onClick={() => setFilterPanel(true)}><Search size={18} aria-hidden="true" />{COPY.search}</button>
+            <button data-guide-anchor="shiori-mobile-search" className={styles.mobileFilterButton} ref={filterTriggerRef} type="button" onClick={() => setFilterPanel(true)}><Search size={18} aria-hidden="true" />{COPY.search}</button>
           </footer>
         </div>
       </div>

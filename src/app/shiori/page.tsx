@@ -40,7 +40,7 @@ export default async function SpiritPage({
           {"SSR debug=1"}
         </div>
       )}
-      <SpiritLibraryApp library={library} admin={false} activeCovers={activeCovers} />
+      <SpiritLibraryApp library={library} admin={false} showGuide={!debugEnabled} activeCovers={activeCovers} />
     </>
   );
 }

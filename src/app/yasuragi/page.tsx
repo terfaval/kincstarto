@@ -11,10 +11,12 @@ export const revalidate = 0;
 export default async function YasuragiCataloguePage() {
   const isAdmin = await isAdminRequest();
   const phase = phaseAt(new Date());
+  let practices: Awaited<ReturnType<typeof listCurrentPublicPractices>> = [];
+  let unavailable = false;
   try {
-    const practices = await listCurrentPublicPractices();
-    return <YasuragiCatalogue practices={orderPublicPractices(practices, phase)} phase={phase} isAdmin={isAdmin}/>;
+    practices = orderPublicPractices(await listCurrentPublicPractices(), phase);
   } catch {
-    return <YasuragiCatalogue practices={[]} phase={phase} isAdmin={isAdmin} unavailable/>;
+    unavailable = true;
   }
+  return <YasuragiCatalogue practices={practices} phase={phase} isAdmin={isAdmin} showGuide unavailable={unavailable}/>;
 }

@@ -81,3 +81,51 @@
 }
 
 .body:focus-visible { outline-offset: -3px; }
+
+/* G04: same motor, palettes and placement suited to the room's own chrome. */
+.trigger[data-guide-placement="inline"] { position: static; flex: 0 0 44px; margin-left: auto; }
+.trigger[data-guide-palette="shiori"] { top: max(5px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); }
+.trigger[data-guide-palette] svg, .dialog[data-guide-palette] svg { color: inherit; }
+.trigger[data-guide-palette]:hover, .dialog[data-guide-palette] .close:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.trigger[data-guide-palette], .dialog[data-guide-palette] {
+  --room-guide-ink: #342c25;
+  --room-guide-heading: #342c25;
+  --room-guide-muted: #64564b;
+  --room-guide-surface: #fff3df;
+  --room-guide-button: #ead9bd;
+  --room-guide-button-hover: #dfc9a7;
+  --room-guide-focus: #66503a;
+  --room-guide-color-scheme: light;
+}
+.trigger[data-guide-palette="yasuragi"], .dialog[data-guide-palette="yasuragi"] {
+  --room-guide-ink: var(--y-ink); --room-guide-heading: var(--y-ink);
+  --room-guide-muted: var(--y-dim); --room-guide-surface: var(--y-panel);
+  --room-guide-button: var(--y-soft); --room-guide-button-hover: var(--y-paper);
+  --room-guide-focus: var(--y-ink);
+}
+.trigger[data-guide-palette="kaori"], .dialog[data-guide-palette="kaori"] {
+  --room-guide-ink: var(--ink); --room-guide-heading: var(--ink);
+  --room-guide-muted: var(--ink); --room-guide-surface: var(--paper);
+  --room-guide-button: color-mix(in srgb, var(--ink) 10%, var(--paper));
+  --room-guide-button-hover: color-mix(in srgb, var(--ink) 17%, var(--paper));
+  --room-guide-focus: var(--ink);
+}
+:global(:root[data-time-theme="night"]) .trigger[data-guide-palette="shiori"],
+:global(:root[data-time-theme="night"]) .dialog[data-guide-palette="shiori"] {
+  --room-guide-ink: #e9eff6; --room-guide-heading: #f0f5fa; --room-guide-muted: #c1d0df;
+  --room-guide-surface: #142638; --room-guide-button: #29455e;
+  --room-guide-button-hover: #38536a; --room-guide-focus: #d6e6f6; --room-guide-color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-time-theme])) .trigger[data-guide-palette="shiori"],
+  :global(:root:not([data-time-theme])) .dialog[data-guide-palette="shiori"] {
+    --room-guide-ink: #e9eff6; --room-guide-heading: #f0f5fa; --room-guide-muted: #c1d0df;
+    --room-guide-surface: #142638; --room-guide-button: #29455e;
+    --room-guide-button-hover: #38536a; --room-guide-focus: #d6e6f6; --room-guide-color-scheme: dark;
+  }
+}
+:global(:root[data-time-theme="night"]) .dialog[data-guide-palette="kaori"] { --room-guide-color-scheme: dark; }
+.dialog[data-guide-palette] .panel, .dialog[data-guide-palette] .back, .dialog[data-guide-palette] .next { border-color: color-mix(in srgb, currentColor 28%, transparent); }
+.dialog[data-guide-palette] .header, .dialog[data-guide-palette] .footer { border-color: color-mix(in srgb, currentColor 15%, transparent); }
+
+.dialog[data-guide-palette="yasuragi"] { color-scheme: inherit; }

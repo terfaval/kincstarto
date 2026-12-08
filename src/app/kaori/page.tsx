@@ -11,5 +11,5 @@ export default async function KaoriPage(){
   let catalog=publicKaori(freshCatalog());
   try{catalog=publicKaori((await readKaori()).catalog);}
   catch(e){if(!(e instanceof KaoriStoreNotInitialized))unavailable=true;}
-  return <KaoriApp catalog={catalog} unavailable={unavailable}/>;
+  return <KaoriApp catalog={catalog} unavailable={unavailable} showGuide/>;
 }

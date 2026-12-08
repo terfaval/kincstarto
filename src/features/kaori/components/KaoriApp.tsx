@@ -1,4 +1,6 @@
 "use client";
+import RoomCompass from "@/components/guide/RoomCompass";
+import { kaoriGuideSteps } from "@/components/guide/g04-guide-copy";
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -154,7 +156,8 @@ function Preparation({tea,profiles,methods,ingredients,onBack,onLeave,onDone}:{t
   </>;
 }
 
-export default function KaoriApp({catalog,unavailable=false,qaCount}:{catalog:PublicKaori;unavailable?:boolean;qaCount?:number}){
+export default function KaoriApp({catalog,unavailable=false,qaCount,showGuide=false}:{catalog:PublicKaori;unavailable?:boolean;qaCount?:number;showGuide?:boolean}){
+  const guideScopeRef=useRef<HTMLElement>(null);
   const count=useResponsiveCount();
   const [query,setQuery]=useState("");
   const [filter,setFilter]=useState<string>(ALL);
@@ -178,7 +181,7 @@ export default function KaoriApp({catalog,unavailable=false,qaCount}:{catalog:Pu
     if(preparing&&!window.confirm("Megszakítod a tea elkészítését? Az aktuális lépés és az időzítő állapota elveszik."))return;
     setPreparing(false);setSelected(null);
   };
-  return <main className={styles.page}>
+  return <main ref={guideScopeRef} className={styles.page}>
     <div className={styles.garden} aria-hidden="true" />
     <div className={styles.shell}>
       {qaCount!==undefined&&<aside className={styles.qaBanner} role="note">
@@ -186,26 +189,26 @@ export default function KaoriApp({catalog,unavailable=false,qaCount}:{catalog:Pu
         <p>Ez nem a valódi Kaori-katalógus. A tesztteák és az elkészítési számok kizárólag felületellenőrzésre valók; a privát tárolót ez az oldal nem olvassa és nem módosítja.</p>
         <nav aria-label="Tesztkatalógus mérete">{[0,1,2,9,10,11].map(n=><Link key={n} href={`/admin/kaori/preview?count=${n}`} aria-current={qaCount===n?"page":undefined}>{n} tea</Link>)}<Link href="/admin/kaori">Vissza az adminba</Link></nav>
       </aside>}
-      <nav className={styles.back}><Link href="/">← Kincstartó</Link></nav>
+      <nav className={`${styles.back} ${showGuide && qaCount === undefined ? styles.guideBack : ""}`}><Link href="/">← Kincstartó</Link>{showGuide && qaCount === undefined && !selected && !preparing && <RoomCompass roomName="Kaori" palette="kaori" placement="inline" steps={kaoriGuideSteps} scopeRef={guideScopeRef} />}</nav>
       <header className={styles.header}>
         <span className={styles.monSeal} aria-hidden="true"><Image src="/symbols/mon-kaori-ink.svg" alt="" width={76} height={76} className={styles.mon}/></span>
         <div className={styles.headingCopy}><span className={styles.eyebrow}>香り · KAORI</span><h1>A teásdoboz</h1><p>Válassz egy teát, és készítsd el a saját ritmusodban.</p></div>
         <Image src="/symbols/hanko-kaori.svg" alt="" width={42} height={42} className={styles.hanko}/>
       </header>
-      <div className={styles.tools}>
+      <div data-guide-anchor="kaori-tools" className={styles.tools}>
         <label className={styles.search}><span className={styles.visuallyHidden}>Keresés a teák között</span><input type="search" placeholder="Tea vagy alapanyag keresése…" value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}} /></label>
         <label className={styles.filter}>Ízjegy <select value={filter} onChange={e=>{setFilter(e.target.value);setPage(0);}}><option value={ALL}>Mindegyik</option>{flavorIds.map(id=><option key={id} value={id}>{flavorNames[id]}</option>)}</select></label>
       </div>
       {unavailable?<div className={styles.notice} role="alert">A Kaori-katalógus most nem érhető el. A teák helyett nem jelenítünk meg régi vagy mintaadatot.</div>:<>
         {catalog.teas.length===0&&<p className={styles.notice}>A teásdoboz még üres. Az első saját recepteket a Kaori Unifieddel állítjuk össze és publikáljuk.</p>}
         {catalog.teas.length>0&&filtered.length===0&&<p className={styles.notice}>Erre a keresésre nem találok teát. <button onClick={()=>{setQuery("");setFilter(ALL);setPage(0);}}>Szűrők törlése</button></p>}
-        <div className={styles.teaBox} aria-label="Rekeszes teásdoboz">
+        <div data-guide-anchor="kaori-box" className={styles.teaBox} aria-label="Rekeszes teásdoboz">
           {Array.from({length:count},(_,i)=>{
             const tea=pageTeas[i];
             const visual=tea?teaVisuals.get(tea.id):null;
             const top=visual?.topFlavor??(tea&&flavorList(tea.tasteProfile)[0])??"fresh";
             return <div key={i} className={styles.compartment}>
-              {tea?<button type="button" className={styles.teaCard} onClick={()=>{setDetails(false);setSelected(tea);}} style={{
+              {tea?<button data-guide-anchor="kaori-tea" type="button" className={styles.teaCard} onClick={()=>{setDetails(false);setSelected(tea);}} style={{
                 "--flavor":flavorColors[top],
                 "--mandala-image":`url(${visual?.mandalaPath??"/kaori/teacard_background/Mandala.svg"})`,
                 "--mandala-position-x":`${((visual?.focusX??0.5)*100).toFixed(2)}%`,
@@ -224,7 +227,7 @@ export default function KaoriApp({catalog,unavailable=false,qaCount}:{catalog:Pu
             </div>;
           })}
         </div>
-        <div className={styles.pagination}>
+        <div data-guide-anchor="kaori-pagination" className={styles.pagination}>
           <span>{filtered.length} tea · {current+1} / {pages}. oldal</span>
           <div><button disabled={current===0} onClick={()=>setPage(current-1)}>← Előző</button><button disabled={current>=pages-1} onClick={()=>setPage(current+1)}>Következő →</button></div>
         </div>

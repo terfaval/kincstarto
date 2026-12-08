@@ -187,3 +187,6 @@
   .dialogFooter{padding-bottom:max(13px,env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){.teaCard{transition:none}.teaCard:hover{transform:none}}
+
+/* G04: reserve a real top-row slot, never cover the seal or search. */
+.guideBack{display:flex;align-items:center;justify-content:space-between;min-height:44px;gap:12px}

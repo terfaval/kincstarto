@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { ArrowLeft, BookOpen, Flower2, Leaf, Pencil, Sparkles } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import styles from "../styles/YasuragiSurface.module.css";
 
-type Props = { children: ReactNode; isAdmin: boolean; showOtherSpaces?: boolean; preview?: boolean; previewTheme?: "morning" | "evening" };
+type Props = { children: ReactNode; guide?: ReactNode; guideScopeRef?: RefObject<HTMLElement | null>; isAdmin: boolean; showOtherSpaces?: boolean; preview?: boolean; previewTheme?: "morning" | "evening" };
 
 /** Shared public/admin presentation shell. Admin rights change the controls, never the public dataset. */
-export default function YasuragiSurface({ children, isAdmin, showOtherSpaces = true, preview = false, previewTheme }: Props) {
-  return <main className={styles.root} data-yasuragi-preview-theme={preview ? (previewTheme === "evening" ? "night" : "day") : undefined}>
+export default function YasuragiSurface({ children, guide, guideScopeRef, isAdmin, showOtherSpaces = true, preview = false, previewTheme }: Props) {
+  return <main ref={guideScopeRef} className={styles.root} data-yasuragi-preview-theme={preview ? (previewTheme === "evening" ? "night" : "day") : undefined}>
     <div className={styles.wrap}>
       <header className={styles.topbar}>
         <Link href="/yasuragi" className={styles.brand} aria-label="Yasuragi – gyakorlások">
@@ -21,6 +21,7 @@ export default function YasuragiSurface({ children, isAdmin, showOtherSpaces = t
           <Link href="/tamayura" className={styles.navlink}><Sparkles size={17} aria-hidden="true"/> Tamayura</Link>
         </nav>
         {isAdmin && <div className={styles.adminNav} role="group" aria-label="Adminisztráció"><Link className={styles.adminLink} href="/admin/yasuragi/ui-preview"><BookOpen size={15} aria-hidden="true"/> UI-próba</Link><Link className={styles.adminLink} href="/admin/yasuragi/workshop"><Pencil size={15} aria-hidden="true"/> Műhely</Link></div>}
+        {guide}
       </header>
       {children}
       {showOtherSpaces && <footer className={styles.footer}>
