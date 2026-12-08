@@ -79,6 +79,7 @@ export const livingFamilies: Record<string, string[]> = {
 // Natural linen is a shared neutral option in the illustration-first style only.
 export function familyPalettes(family:string, styleVersion:string=LIVING_STYLE): string[] {
   const values=Object.hasOwn(livingFamilies,family)?livingFamilies[family]:[];
+  if(styleVersion===FINISHED_STYLE) return values.length?Object.keys(livingPalettes):[];
   return styleVersion===ILLUSTRATION_STYLE && values.length && !values.includes("natural_linen")?[...values,"natural_linen"]:values;
 }
 export function validFamilyPalette(family: unknown, palette: unknown, styleVersion:string=LIVING_STYLE): boolean {
@@ -94,7 +95,7 @@ export function livingEditionCredit(book: {id:string; author:string; author_disp
 }
 // A known edition credit can still be displayed for an anonymous original.
 export function visibleSpineCredit(credit:string,styleVersion?:string):string {
-  return styleVersion===ILLUSTRATION_STYLE && /^(ismeretlen|unknown)( szerző| author)?$/iu.test(credit.trim())?"":credit;
+  return (styleVersion===ILLUSTRATION_STYLE||styleVersion===FINISHED_STYLE) && /^(ismeretlen|unknown)( szerző| author)?$/iu.test(credit.trim())?"":credit;
 }
 export type ActiveCoverView = { revisionId: string; url: string; thumbnailUrl?: string; cloth?: string; text?: string; spineTone?: string; styleVersion?: string };
 export type RoomCoverPreview = { bookId:string; cover:ActiveCoverView };
@@ -153,7 +154,14 @@ export function encodeLivingContrastReport(report:LivingContrastReport):StoredLi
 }
 
 export const ILLUSTRATION_STYLE = "shiori-cover-living-v3";
-export const isLivingStyle = (version: unknown) => version === LIVING_STYLE || version === ILLUSTRATION_STYLE;
+export const FINISHED_STYLE = "shiori-cover-curated-v1";
+export const isLivingStyle = (version: unknown) => version === LIVING_STYLE || version === ILLUSTRATION_STYLE || version === FINISHED_STYLE;
+export type FinishedDesign = { hanko: "add" | "embedded"; reviewed: true };
+export function validFinishedDesign(value:unknown):value is FinishedDesign {
+  if(!value || typeof value!=="object" || Array.isArray(value))return false;
+  const v=value as Record<string,unknown>;
+  return Object.keys(v).length===2 && (v.hanko==="add"||v.hanko==="embedded") && v.reviewed===true;
+}
 export type IllustrationDesign = { scalePct:number; verticalAlign:"upper"|"center"|"lower"; ink:LivingTypography["ink"]; titleLayout?:"editorial"; emphasisWord?:number };
 export const defaultIllustrationDesign:IllustrationDesign = {scalePct:72,verticalAlign:"center",ink:"auto"};
 // Omission deliberately preserves the original v3 renderer and revision identity.

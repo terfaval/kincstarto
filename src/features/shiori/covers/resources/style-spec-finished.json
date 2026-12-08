@@ -1,0 +1,44 @@
+{
+  "styleVersion": "shiori-cover-curated-v1",
+  "palettes": {
+    "jade": {
+      "cloth": "#3F8171",
+      "text": "#FFF9ED"
+    },
+    "indigo": {
+      "cloth": "#465B83",
+      "text": "#F4EFE4"
+    },
+    "night_blue": {
+      "cloth": "#303E58",
+      "text": "#F4EFE4"
+    },
+    "sage": {
+      "cloth": "#8C9E88",
+      "text": "#293330"
+    },
+    "terracotta": {
+      "cloth": "#B87659",
+      "text": "#293330"
+    },
+    "cinnabar": {
+      "cloth": "#AD5244",
+      "text": "#FFF9ED"
+    },
+    "plum": {
+      "cloth": "#79617D",
+      "text": "#F4EFE4"
+    },
+    "natural_linen": {
+      "cloth": "#E4DBCA",
+      "text": "#293330"
+    }
+  },
+  "layout": "F",
+  "source": "opaque portrait PNG, 512-2048 pixels per side, ratio 3:5 to 5:6",
+  "hanko": [
+    "add",
+    "embedded"
+  ],
+  "note": "Palette is spine only. No title overlay or recoloring."
+}

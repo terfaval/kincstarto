@@ -46,7 +46,7 @@ test('07: preview-first UI retains explicit gates and offers opt-in typography',
 });
 
  test('08: illustration-only mode, bounded controls, source reuse and mobile front',()=>{
-  assert.match(studio,/useState<string>\(ILLUSTRATION_STYLE\)/);
+  assert.match(studio,/useState<string>\(FINISHED_STYLE\)/);
   assert.match(studio,/singleIllustrationManifest\(startup,digest,single,design\)/);
   assert.match(studio,/min=\{45\} max=\{85\}/);
   assert.match(studio,/fetch\(p\.masterUrl/);
@@ -56,3 +56,13 @@ test('07: preview-first UI retains explicit gates and offers opt-in typography',
   assert.match(app,/showPreviewFront/);
   assert.match(shelf,/activeCovers=\{activeCovers\}/);
  });
+
+test('CL02: finished front is first-class but original compositor and gates remain',()=>{
+ assert.match(studio,/\[FINISHED_STYLE,"Kész borító"\],\[ILLUSTRATION_STYLE,"Borító összeállítása"\]/);
+ assert.match(studio,/singleFinishedManifest\(startup,digest,single,\{hanko:hankoMode,reviewed:true\}\)/);
+ assert.match(studio,/expected\.title!==actual\.title\|\|expected\.author!==actual\.author\|\|expected\.translator!==actual\.translator/);
+ assert.match(studio,/finished&&!frontReviewed/);assert.match(studio,/Gerincszín \(a front változatlan\)/);
+ assert.match(studio,/Aktív kész borító újrahasználata/);assert.match(studio,/thumbnailUrl:p\.thumbnailUrl/);
+ assert.match(route,/styleVersion!==FINISHED_STYLE/);assert.match(route,/requireAdmin\(request\)/);
+ assert.match(css,/\.bookCover\.finishedCover \.activeCoverImage \{object-fit:contain;object-position:center bottom/);
+});

@@ -10,7 +10,7 @@ import { sha256 } from "./core.ts";
 
 const MAX_FILE = 20_000_000, MAX_TOTAL = 260_000_000, MAX_ENTRIES = 350;
 const crc32 = createRequire(import.meta.url)("buffer-crc32") as typeof import("buffer-crc32");
-const schemas = ["cover-startup.schema.json", "cover-result.schema.json", "cover-startup-v2.schema.json", "cover-result-v2.schema.json", "cover-direct.schema.json", "cover-startup-v3.schema.json", "cover-illustration-direct.schema.json"].map(name => JSON.parse(readFileSync(join(process.cwd(), "src/features/shiori/covers/resources", name), "utf8")));
+const schemas = ["cover-startup.schema.json", "cover-result.schema.json", "cover-startup-v2.schema.json", "cover-result-v2.schema.json", "cover-direct.schema.json", "cover-startup-v3.schema.json", "cover-illustration-direct.schema.json", "cover-startup-finished.schema.json", "cover-finished-direct.schema.json"].map(name => JSON.parse(readFileSync(join(process.cwd(), "src/features/shiori/covers/resources", name), "utf8")));
 const ajv = new Ajv2020({ allErrors: true, strict: false, validateFormats: false });
 const validateStartupSchema = ajv.compile(schemas[0]);
 const validateResultSchema = ajv.compile(schemas[1]);
@@ -19,6 +19,8 @@ const validateResultV2 = ajv.compile(schemas[3]);
 const validateDirect = ajv.compile(schemas[4]);
 const validateStartupV3 = ajv.compile(schemas[5]);
 const validateDirectV3 = ajv.compile(schemas[6]);
+const validateStartupFinished = ajv.compile(schemas[7]);
+const validateDirectFinished = ajv.compile(schemas[8]);
 const formatOf = (v: unknown) => v && typeof v === "object" ? (v as {format?: string}).format : undefined;
 
 // Duplicate object keys are invisible after JSON.parse. This scanner validates structure
@@ -62,12 +64,12 @@ export function parseStrictJson(bytes: Uint8Array): unknown {
   checkNumbers(parsed); return parsed;
 }
 export function validateStartup(value: unknown): asserts value is Record<string, unknown> {
-  const validator = formatOf(value) === "shiori.cover-startup.v3" ? validateStartupV3 : formatOf(value) === "shiori.cover-startup.v2" ? validateStartupV2 : validateStartupSchema;
+  const validator = formatOf(value) === "shiori.cover-startup.v4" ? validateStartupFinished : formatOf(value) === "shiori.cover-startup.v3" ? validateStartupV3 : formatOf(value) === "shiori.cover-startup.v2" ? validateStartupV2 : validateStartupSchema;
   if (!validator(value) || !value || typeof value !== "object") throw new Error(`Invalid Startup schema: ${ajv.errorsText(validator.errors)}`);
   if (!Number.isFinite(Date.parse((value as { createdAt: string }).createdAt))) throw new Error("Invalid Startup date-time");
 }
 export function validateResult(value: unknown): asserts value is Record<string, unknown> {
-  const validator = formatOf(value) === "shiori.cover-direct.v2" ? validateDirectV3 : formatOf(value) === "shiori.cover-direct.v1" ? validateDirect : formatOf(value) === "shiori.cover-result.v2" ? validateResultV2 : validateResultSchema;
+  const validator = formatOf(value) === "shiori.cover-direct.v3" ? validateDirectFinished : formatOf(value) === "shiori.cover-direct.v2" ? validateDirectV3 : formatOf(value) === "shiori.cover-direct.v1" ? validateDirect : formatOf(value) === "shiori.cover-result.v2" ? validateResultV2 : validateResultSchema;
   if (!validator(value) || !value || typeof value !== "object") throw new Error(`Invalid Result schema: ${ajv.errorsText(validator.errors)}`);
 }
 export type Descriptor = { path: string; sha256: string; bytes: number };

@@ -1,4 +1,4 @@
-import { validLivingTypography, validIllustrationDesign, type IllustrationDesign, type LivingTypography } from "./styles.ts";
+import { validFinishedDesign, type FinishedDesign, validLivingTypography, validIllustrationDesign, type IllustrationDesign, type LivingTypography } from "./styles.ts";
 export const DIRECT_MAGIC = "SHIORI2!";
 export const DIRECT_MAX_JSON = 250_000;
 export const DIRECT_MAX_FILE = 20_000_000;
@@ -11,7 +11,7 @@ export async function directUploadFile(manifest: File, images: File[]) {
   if(new Set(sorted.map(f=>f.name)).size!==sorted.length || sorted.some(f=>!DIRECT_NAME.test(f.name)||f.size<1||f.size>DIRECT_MAX_FILE)) throw new Error("Minden kép egyedi sNNN.png nevű és legfeljebb 20 MB lehet.");
   // Advisory UX only: server validates the original, unmodified manifest bytes strictly.
   const parsed=JSON.parse(await manifest.text()) as {format?:string;covers?:{outcome?:string;slotId?:string;artwork?:{filename?:string}}[]};
-  if((parsed.format!=="shiori.cover-direct.v1"&&parsed.format!=="shiori.cover-direct.v2") || !Array.isArray(parsed.covers)) throw new Error("Nem közvetlen Living Cloth Result JSON.");
+  if((parsed.format!=="shiori.cover-direct.v1"&&parsed.format!=="shiori.cover-direct.v2"&&parsed.format!=="shiori.cover-direct.v3") || !Array.isArray(parsed.covers)) throw new Error("Nem közvetlen Living Cloth Result JSON.");
   const expected=parsed.covers.filter(x=>x.outcome==="proposal").map(x=>x.artwork?.filename).sort();
   if(expected.length!==sorted.length||expected.some((x,i)=>x!==sorted[i].name)) throw new Error("A PNG fájlnevek nem egyeznek a JSON javaslataival.");
   const encoder=new TextEncoder();
@@ -24,7 +24,7 @@ export async function directUploadFile(manifest: File, images: File[]) {
 
 // Build a one-book Result from the authenticated export, never from hand-entered
 // IDs or a synthetic catalogue version. Server-side preflight remains authoritative.
-export type SingleCoverSelection = {bookId:string;preferredLayout:"B"|"D";preferredPalette:string;preferredVisualFamily:string;visualBrief:string};
+export type SingleCoverSelection = {bookId:string;preferredLayout:"B"|"D"|"F";preferredPalette:string;preferredVisualFamily:string;visualBrief:string};
 export function singleCoverManifest(startup: unknown, startupSha:string, choice:SingleCoverSelection, typography?:LivingTypography) {
   if(typography!==undefined && !validLivingTypography(typography)) throw new Error("Érvénytelen tipográfia.");
   const s=startup as {format?:string;origin?:string;styleVersion?:string;exportId?:string;baseSha?:string;books?:{slotId:string;book:{id:string};coverInputSha:string;expectedActiveRevision:string|null;preferredLayout:string;preferredPalette:string;preferredVisualFamily?:string;visualBrief:string}[]};
@@ -42,4 +42,12 @@ export function singleIllustrationManifest(startup:unknown,startupSha:string,cho
   // Reuse the exact one-slot identity checks without changing the original bytes/hash.
   const legacy=singleCoverManifest({...s,format:"shiori.cover-startup.v2",styleVersion:"shiori-cover-living-v2"},startupSha,choice);
   return {...legacy,format:"shiori.cover-direct.v2",styleVersion:"shiori-cover-living-v3",covers:legacy.covers.map(item=>({...item,illustrationDesign:design}))};
+}
+
+export function singleFinishedManifest(startup:unknown,startupSha:string,choice:SingleCoverSelection,design:FinishedDesign){
+  if(!validFinishedDesign(design)||choice.preferredLayout!=="F")throw new Error("Ellenőrzött kész borító szükséges.");
+  const s=startup as {format?:string;styleVersion?:string};
+  if(!s||s.format!=="shiori.cover-startup.v4"||s.styleVersion!=="shiori-cover-curated-v1")throw new Error("Érvénytelen kész borító Startup.");
+  const base=singleCoverManifest({...s,format:"shiori.cover-startup.v2",styleVersion:"shiori-cover-living-v2"},startupSha,choice);
+  return {...base,format:"shiori.cover-direct.v3",styleVersion:"shiori-cover-curated-v1",covers:base.covers.map(item=>({...item,finishedDesign:design}))};
 }

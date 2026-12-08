@@ -1470,3 +1470,7 @@
   .mobileList[data-cover-grid="true"] .mobileBookItem { padding-inline:7px; }
   .mobileViewToggle { padding-inline:8px; }
 }
+
+/* CL02: preserve the finished front's intrinsic proportions; no framing/tint. */
+.bookCover.bookCoverActive.livingCover.finishedCover {width:min(100%,272px,83.333cqh);height:auto;aspect-ratio:5/6;background:transparent;box-shadow:none;}
+.bookCover.finishedCover .activeCoverImage {object-fit:contain;object-position:center bottom;filter:drop-shadow(2px 3px 4px rgba(35,24,19,.25));}

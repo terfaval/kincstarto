@@ -7,11 +7,12 @@ import yazl from "yazl";
 import type { SpiritLibrary } from "@/lib/spiritSchema";
 import { PREFIX, SHA, STYLE_VERSION, activeCoverForBook, assertRegistry, coverInputSha, displaySha, projectCoverBook, revisionId, transitionRegistry, type CoverRegistry, type CoverRevision } from "./core.ts";
 import { parseStrictJson, validateStartup, validateResult, verifyDescriptor, inspectReviewMarkdown, openCoverZip, type Descriptor } from "./package.ts";
-import { LIVING_STYLE, ILLUSTRATION_STYLE, isLivingStyle, validIllustrationDesign, type IllustrationDesign, livingPalettes, livingSpinePalette, validFamilyPalette, type ActiveCoverView } from "./styles.ts";
+import { LIVING_STYLE, ILLUSTRATION_STYLE, FINISHED_STYLE, validFinishedDesign, type FinishedDesign, isLivingStyle, validIllustrationDesign, type IllustrationDesign, livingPalettes, livingSpinePalette, validFamilyPalette, type ActiveCoverView } from "./styles.ts";
 import { openDirectPayload } from "./direct-reader.ts";
 import { defaultLivingTypography, encodeLivingContrastReport, decodeLivingContrastReport, type LivingTypography, type LivingContrastReport, type StoredLivingContrastReport } from "./styles.ts";
 import { inspectImportedPreview, inspectMaster, renderCover, RENDERER_VERSION, LIVING_RENDERER_VERSION } from "./renderer.ts";
 import { inspectIllustration, renderIllustrationCover, illustrationRendererVersion } from "./illustration-renderer.ts";
+import { inspectFinishedCover, renderFinishedCover, FINISHED_RENDERER_VERSION } from "./finished-renderer.ts";
 import { saveImmutable, type CoverStore } from "./store.ts";
 
 const resources = join(process.cwd(), "src/features/shiori/covers/resources");
@@ -20,6 +21,7 @@ const instructionsBytes = readFileSync(join(resources, "instructions.md"));
 const referenceBytes = readFileSync(join(resources, "approved-shelf.png"));
 function styleResources(version: string) {
   if(version===STYLE_VERSION) return {styleBytes,instructionsBytes,referenceBytes};
+  if(version===FINISHED_STYLE) return {styleBytes:readFileSync(join(resources,"style-spec-finished.json")),instructionsBytes:readFileSync(join(resources,"instructions-finished.md")),referenceBytes:null};
   if(version===ILLUSTRATION_STYLE) return {styleBytes:readFileSync(join(resources,"style-spec-living-v3.json")),instructionsBytes:readFileSync(join(resources,"instructions-living-v3.md")),referenceBytes:null};
   if(version===LIVING_STYLE) return {styleBytes:readFileSync(join(resources,"style-spec-living-v2.json")),instructionsBytes:readFileSync(join(resources,"instructions-living-v2.md")),referenceBytes:null};
   throw new Error("Unknown cover style");
@@ -28,9 +30,9 @@ const descriptor = (path: string, bytes: Uint8Array): Descriptor => ({ path, byt
 function awaitHash(bytes: Uint8Array) { return requireHash(bytes); }
 import { sha256 as requireHash, REGISTRY_PATH } from "./core.ts";
 export type LiveCatalog = { library: SpiritLibrary; sha256: string; schemaCompatible: boolean };
-export type Selection = { bookId: string; preferredLayout: "B" | "D"; preferredPalette: string; visualBrief: string; preferredVisualFamily?: string };
-export type StartupSlot = { slotId: string; book: ReturnType<typeof projectCoverBook>["book"]; display: ReturnType<typeof projectCoverBook>["display"]; coverInputSha: string; expectedActiveRevision: string | null; preferredLayout: "B" | "D"; preferredPalette: string; existingArtwork: Descriptor | null; visualBrief: string; preferredVisualFamily?: string };
-export type Startup = { format: "shiori.cover-startup.v1" | "shiori.cover-startup.v2" | "shiori.cover-startup.v3"; exportId: string; baseSha: string; styleVersion: string; origin: "live"; createdAt: string; styleSpec: Descriptor; instructions: Descriptor; references: Descriptor[]; books: StartupSlot[] };
+export type Selection = { bookId: string; preferredLayout: "B" | "D" | "F"; preferredPalette: string; visualBrief: string; preferredVisualFamily?: string };
+export type StartupSlot = { slotId: string; book: ReturnType<typeof projectCoverBook>["book"]; display: ReturnType<typeof projectCoverBook>["display"]; coverInputSha: string; expectedActiveRevision: string | null; preferredLayout: "B" | "D" | "F"; preferredPalette: string; existingArtwork: Descriptor | null; visualBrief: string; preferredVisualFamily?: string };
+export type Startup = { format: "shiori.cover-startup.v1" | "shiori.cover-startup.v2" | "shiori.cover-startup.v3" | "shiori.cover-startup.v4"; exportId: string; baseSha: string; styleVersion: string; origin: "live"; createdAt: string; styleSpec: Descriptor; instructions: Descriptor; references: Descriptor[]; books: StartupSlot[] };
 export type Ledger = { version: 1; startupSha: string; startup: Startup };
 const exportPath = (id: string) => `${PREFIX}exports/${id}.json`;
 const preflightPath = (id: string) => `${PREFIX}preflights/${id}.json`;
@@ -63,12 +65,13 @@ export async function createStartup(store: CoverStore, live: LiveCatalog, select
   if (!Array.isArray(selection) || selection.length < 1 || selection.length > 12 || new Set(selection.map(s => s.bookId)).size !== selection.length) throw new Error("1–12 egyedi könyv választható.");
   const { registry } = await readRegistry(store), byId = new Map(live.library.books.map(b => [b.id, b]));
   const {styleBytes,instructionsBytes,referenceBytes}=styleResources(styleVersion);
-  const living=isLivingStyle(styleVersion),illustration=styleVersion===ILLUSTRATION_STYLE;
+  const living=isLivingStyle(styleVersion),illustration=styleVersion===ILLUSTRATION_STYLE,finished=styleVersion===FINISHED_STYLE;
   if(illustration && (selection.length!==1||!jsonOnly)) throw new Error("A v3 csak egykönyves közvetlen műhelyben használható.");
+  if(finished && (selection.length!==1||!jsonOnly)) throw new Error("A kész front csak egykönyves közvetlen műhelyben használható.");
   const style = JSON.parse(styleBytes.toString("utf8")) as { palettes: Record<string, unknown> };
   const books: StartupSlot[] = [];
   for (const [index, choice] of selection.entries()) {
-    if (!choice || !["B", "D"].includes(choice.preferredLayout) || !Object.hasOwn(style.palettes, choice.preferredPalette) || typeof choice.visualBrief !== "string" || choice.visualBrief.length > 2000) throw new Error("Érvénytelen layout, paletta vagy brief.");
+    if (!choice || !(finished?["F"]:["B","D"]).includes(choice.preferredLayout) || !Object.hasOwn(style.palettes, choice.preferredPalette) || typeof choice.visualBrief !== "string" || choice.visualBrief.length > 2000) throw new Error("Érvénytelen layout, paletta vagy brief.");
     if(living && !validFamilyPalette(choice.preferredVisualFamily,choice.preferredPalette,styleVersion)) throw new Error("Érvénytelen vizuális család/paletta.");
     const source = byId.get(choice.bookId); if (!source) throw new Error(`Ismeretlen könyv: ${choice.bookId}`);
     const { book, display } = projectCoverBook(source as unknown as Record<string, unknown>, styleVersion);
@@ -77,17 +80,17 @@ export async function createStartup(store: CoverStore, live: LiveCatalog, select
     let existingArtwork: Descriptor | null = null;
     if (currentId) {
       const current = registry.revisions[currentId]; if (!current || current.status !== "active") throw new Error("Sérült aktív borító.");
-      if((current.styleVersion===ILLUSTRATION_STYLE)===illustration){
+      if(finished ? current.styleVersion===FINISHED_STYLE : current.styleVersion!==FINISHED_STYLE && (current.styleVersion===ILLUSTRATION_STYLE)===illustration){
       const path = assetPath("master", current.assets.master, "png");
       const stored = await store.read(path, 20_000_000);
       if (!stored || requireHash(stored.bytes) !== current.assets.master) throw new Error("Hiányzó aktív master.");
-      if(illustration) await inspectIllustration(stored.bytes,current.layout); else await inspectMaster(stored.bytes);
+      if(finished) await inspectFinishedCover(stored.bytes); else if(illustration && current.layout!=="F") await inspectIllustration(stored.bytes,current.layout); else await inspectMaster(stored.bytes);
       existingArtwork = descriptor(`existing-covers/${slotId}.png`, stored.bytes);
       }
     }
-    books.push({ slotId, book, display, coverInputSha: coverInputSha(book, display), expectedActiveRevision: currentId, preferredLayout: choice.preferredLayout, preferredPalette: choice.preferredPalette, existingArtwork, visualBrief: choice.visualBrief.trim() || `Könyvspecifikus, feliratmentes festmény a ${living ? "Living Cloth" : "Classic Cloth"} stílusban.`, ...(living ? {preferredVisualFamily:choice.preferredVisualFamily} : {}) });
+    books.push({ slotId, book, display, coverInputSha: coverInputSha(book, display), expectedActiveRevision: currentId, preferredLayout: choice.preferredLayout, preferredPalette: choice.preferredPalette, existingArtwork, visualBrief: choice.visualBrief.trim() || (finished?"Könyvspecifikus, teljes szerkesztői frontborító.":`Könyvspecifikus, feliratmentes festmény a ${living ? "Living Cloth" : "Classic Cloth"} stílusban.`), ...(living ? {preferredVisualFamily:choice.preferredVisualFamily} : {}) });
   }
-  const startup: Startup = { format: illustration ? "shiori.cover-startup.v3" : living ? "shiori.cover-startup.v2" : "shiori.cover-startup.v1", exportId: randomUUID().replaceAll("-", ""), baseSha: live.sha256, styleVersion, origin: "live", createdAt: new Date().toISOString(), styleSpec: descriptor("style-spec.json", styleBytes), instructions: descriptor("instructions.md", instructionsBytes), references: referenceBytes ? [descriptor("references/approved-shelf.png", referenceBytes)] : [], books };
+  const startup: Startup = { format: finished ? "shiori.cover-startup.v4" : illustration ? "shiori.cover-startup.v3" : living ? "shiori.cover-startup.v2" : "shiori.cover-startup.v1", exportId: randomUUID().replaceAll("-", ""), baseSha: live.sha256, styleVersion, origin: "live", createdAt: new Date().toISOString(), styleSpec: descriptor("style-spec.json", styleBytes), instructions: descriptor("instructions.md", instructionsBytes), references: referenceBytes ? [descriptor("references/approved-shelf.png", referenceBytes)] : [], books };
   validateStartup(startup);
   const startupBytes = Buffer.from(JSON.stringify(startup), "utf8"), startupSha = requireHash(startupBytes);
   const ledger: Ledger = { version: 1, startupSha, startup };
@@ -99,7 +102,7 @@ export async function createStartup(store: CoverStore, live: LiveCatalog, select
 }
 export async function startupZip(store: CoverStore, ledger: Ledger) {
   const {startup}=ledger;
-  if(startup.styleVersion===ILLUSTRATION_STYLE) throw new Error("V3 ZIP export nem támogatott.");
+  if(startup.styleVersion===ILLUSTRATION_STYLE||startup.styleVersion===FINISHED_STYLE) throw new Error("V3/kész front ZIP export nem támogatott.");
   const {styleBytes,instructionsBytes,referenceBytes}=styleResources(startup.styleVersion);
   const startupBytes=Buffer.from(JSON.stringify(startup),"utf8");
   if(requireHash(startupBytes)!==ledger.startupSha) throw new Error("Startup SHA mismatch");
@@ -120,7 +123,7 @@ export async function startupZip(store: CoverStore, ledger: Ledger) {
   zip.end();return zip.outputStream;
 }
 
-type Proposal = { slotId: string; bookId: string; coverInputSha: string; expectedActiveRevision: string | null; outcome: "proposal"; layout: "B" | "D"; palette: string; concept: string; artwork: Descriptor | {filename:string}; preview?: Descriptor; visualFamily?: string; reviewNotes?: string; typography?:LivingTypography; illustrationDesign?:IllustrationDesign };
+type Proposal = { slotId: string; bookId: string; coverInputSha: string; expectedActiveRevision: string | null; outcome: "proposal"; layout: "B" | "D" | "F"; palette: string; concept: string; artwork: Descriptor | {filename:string}; preview?: Descriptor; visualFamily?: string; reviewNotes?: string; typography?:LivingTypography; illustrationDesign?:IllustrationDesign; finishedDesign?:FinishedDesign };
 type Skipped = { slotId: string; bookId: string; coverInputSha: string; expectedActiveRevision: string | null; outcome: "skipped"; reason: string };
 type Result = { format: string; exportId: string; baseSha: string; styleVersion: string; origin: string; startupSha: string; covers: (Proposal | Skipped)[]; review?: Descriptor };
 export type Prepared = { slotId: string; bookId: string; revision: CoverRevision; paths: Record<string, string>; contrastReport?:LivingContrastReport };
@@ -148,7 +151,8 @@ export async function preflightResult(store: CoverStore, live: LiveCatalog, zipP
     if(manifestBytes.length>250_000) throw new Error("Result JSON exceeds limit");
     const result = parseStrictJson(manifestBytes); validateResult(result);
     const manifest = result as Result;
-    const direct=manifest.format==="shiori.cover-direct.v1"||manifest.format==="shiori.cover-direct.v2", living=isLivingStyle(manifest.styleVersion),illustration=manifest.styleVersion===ILLUSTRATION_STYLE;
+    const direct=manifest.format==="shiori.cover-direct.v1"||manifest.format==="shiori.cover-direct.v2"||manifest.format==="shiori.cover-direct.v3", living=isLivingStyle(manifest.styleVersion),illustration=manifest.styleVersion===ILLUSTRATION_STYLE,finished=manifest.styleVersion===FINISHED_STYLE;
+    if(finished && (!directPayload||!validFinishedDesign(manifest.covers[0]?.outcome==="proposal"?manifest.covers[0].finishedDesign:undefined))) throw new Error("Érvénytelen kész frontborító.");
     if(illustration && (!directPayload||!validIllustrationDesign(manifest.covers[0]?.outcome==="proposal"?manifest.covers[0].illustrationDesign:undefined))) throw new Error("Érvénytelen v3 közvetlen illusztráció.");
     if (manifest.origin !== "live" || (directPayload && !direct)) throw new Error("Offline vagy eltérő stílusú Result.");
     const ledger = await readLedger(store, manifest.exportId), { registry, etag } = await readRegistry(store);
@@ -174,14 +178,15 @@ export async function preflightResult(store: CoverStore, live: LiveCatalog, zipP
       if(item.outcome==="skipped") continue;
       const slot=bySlot.get(item.slotId)!;
       const artPath=`covers/${item.slotId}.png`, previewPath=`previews/${item.slotId}.webp`;
-      const master=await archive.read(artPath); if(!illustration) await inspectMaster(master);
+      const master=await archive.read(artPath); if(!illustration&&!finished) await inspectMaster(master);
       let importedPreview:Buffer|undefined;
       if(!direct) {
         if(!("path" in item.artwork)||!item.preview) throw new Error("Missing legacy preview");
         importedPreview=await archive.read(previewPath);
         verifyDescriptor(item.artwork,master);verifyDescriptor(item.preview,importedPreview);await inspectImportedPreview(importedPreview);
       }
-      const rendered=illustration?await renderIllustrationCover(master,slot.display,item.layout,item.palette,item.illustrationDesign!):await renderCover(master,slot.display,item.layout,item.palette,manifest.styleVersion,item.typography);
+      if((item.layout==="F")!==finished) throw new Error("Invalid cover layout for style");
+      const rendered: {composed:Buffer;preview:Buffer;thumbnail:Buffer;contrastReport?:LivingContrastReport}=finished ? await renderFinishedCover(master,item.finishedDesign!) : item.layout==="F" ? (()=>{throw new Error("Invalid illustration layout");})() : illustration ? await renderIllustrationCover(master,slot.display,item.layout,item.palette,item.illustrationDesign!) : await renderCover(master,slot.display,item.layout,item.palette,manifest.styleVersion,item.typography);
       const saved = {
         master: await saveImmutable(store, "master", master, "png", "image/png"),
         ...(importedPreview ? {importedPreview:await saveImmutable(store,"imported-preview",importedPreview,"webp","image/webp")} : {}),
@@ -189,7 +194,7 @@ export async function preflightResult(store: CoverStore, live: LiveCatalog, zipP
         preview: await saveImmutable(store, "preview", rendered.preview, "webp", "image/webp"),
         thumbnail: await saveImmutable(store, "thumbnail", rendered.thumbnail, "webp", "image/webp"),
       };
-      const immutable = { bookId: slot.book.id, artworkSha: saved.master.hash, coverInputSha: slot.coverInputSha, displaySha: displaySha(slot.display), layout: item.layout, palette: item.palette, styleVersion:manifest.styleVersion, rendererVersion:illustration ? illustrationRendererVersion(item.illustrationDesign!) : living ? LIVING_RENDERER_VERSION : RENDERER_VERSION, ...(illustration ? {visualFamily:item.visualFamily,illustrationDesign:item.illustrationDesign} : living ? {visualFamily:item.visualFamily,typography:item.typography??defaultLivingTypography} : {}) };
+      const immutable = { bookId: slot.book.id, artworkSha: saved.master.hash, coverInputSha: slot.coverInputSha, displaySha: displaySha(slot.display), layout: item.layout, palette: item.palette, styleVersion:manifest.styleVersion, rendererVersion:finished ? FINISHED_RENDERER_VERSION : illustration ? illustrationRendererVersion(item.illustrationDesign!) : living ? LIVING_RENDERER_VERSION : RENDERER_VERSION, ...(finished ? {visualFamily:item.visualFamily,finishedDesign:item.finishedDesign} : illustration ? {visualFamily:item.visualFamily,illustrationDesign:item.illustrationDesign} : living ? {visualFamily:item.visualFamily,typography:item.typography??defaultLivingTypography} : {}) };
       const revision: CoverRevision = { ...immutable, revisionId: revisionId(immutable), status: "staged", parentRevision: slot.expectedActiveRevision, sourceExportId: manifest.exportId, createdAt: new Date().toISOString(), concept: item.concept, assets: { master: saved.master.hash, ...(saved.importedPreview ? {importedPreview:saved.importedPreview.hash} : {}), composed: saved.composed.hash, preview: saved.preview.hash, thumbnail: saved.thumbnail.hash } };
       prepared.push({ slotId: item.slotId, bookId: item.bookId, revision, ...("contrastReport" in rendered && rendered.contrastReport ? {contrastReport:rendered.contrastReport}:{}), paths: Object.fromEntries(Object.entries(saved).map(([role, asset]) => [role, asset.path])) });
     }

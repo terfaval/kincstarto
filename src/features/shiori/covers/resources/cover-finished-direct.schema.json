@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shiori:cover-direct:v3",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "shiori.cover-direct.v3"
+    },
+    "exportId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+    },
+    "baseSha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "styleVersion": {
+      "const": "shiori-cover-curated-v1"
+    },
+    "origin": {
+      "const": "live"
+    },
+    "startupSha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "covers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slotId": {
+            "type": "string",
+            "pattern": "^s[0-9]{3}$"
+          },
+          "bookId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "coverInputSha": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "expectedActiveRevision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "const": "proposal"
+          },
+          "layout": {
+            "const": "F"
+          },
+          "palette": {
+            "enum": [
+              "jade",
+              "indigo",
+              "night_blue",
+              "sage",
+              "terracotta",
+              "cinnabar",
+              "plum",
+              "natural_linen"
+            ]
+          },
+          "concept": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "artwork": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "filename": {
+                "type": "string",
+                "pattern": "^s[0-9]{3}\\.png$"
+              }
+            },
+            "required": [
+              "filename"
+            ]
+          },
+          "reviewNotes": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "visualFamily": {
+            "enum": [
+              "taoist_classics",
+              "taoist_inner_alchemy",
+              "chan_zen",
+              "tibetan",
+              "indian_philosophy_yoga",
+              "meditation_presence",
+              "psychology_self_knowledge",
+              "literature_myth"
+            ]
+          },
+          "finishedDesign": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "hanko": {
+                "enum": [
+                  "add",
+                  "embedded"
+                ]
+              },
+              "reviewed": {
+                "const": true
+              }
+            },
+            "required": [
+              "hanko",
+              "reviewed"
+            ]
+          }
+        },
+        "required": [
+          "slotId",
+          "bookId",
+          "coverInputSha",
+          "expectedActiveRevision",
+          "outcome",
+          "layout",
+          "palette",
+          "concept",
+          "artwork",
+          "visualFamily",
+          "finishedDesign"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 1
+    }
+  },
+  "required": [
+    "format",
+    "exportId",
+    "baseSha",
+    "styleVersion",
+    "origin",
+    "startupSha",
+    "covers"
+  ]
+}
