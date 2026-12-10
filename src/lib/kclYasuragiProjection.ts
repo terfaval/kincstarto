@@ -117,7 +117,7 @@ export async function projectKclYasuragi(repo = process.cwd()) {
     files, counts: { practices: summaries.length, poses: assets.size, equipmentImages: equipmentAssets.size, covers: covers.size, legacyPractices: legacyPracticeCount },
     missingLegacyInventory: !legacy, provenance: "fixture" as const,
     releaseBlockers: ["A v2 elfogadási proveniencia igazolt migrációs kapuja még nincs megvalósítva.",
-      ...(!legacy ? ["A natív v1 migrációs leltár hiányzik."] : !legacy.evidenceVerified ? ["A natív v1 leltár független forrásbizonyítéka hiányzik; a tárolt source címke önmagában nem elegendő."] : [])],
+      ...(!legacy ? ["A natív v1 migrációs leltár hiányzik."] : !legacy.liveProvenance ? ["A natív v1 leltár igazolt éles forrásbizonyítéka hiányzik; a tárolt source címke vagy a fixture-nyugta önmagában nem elegendő."] : [])],
     acceptedDraftIds, acceptedPractices: summaries };
   });
 }
