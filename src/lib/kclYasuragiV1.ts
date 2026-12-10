@@ -34,6 +34,23 @@ function validateReleases(releases: PublicRelease[], expectedIds: string[]) {
 function imageRefs(releases: PublicRelease[]) {
   return [...new Set(releases.flatMap(release => Object.values(release.poses).map(pose => pose.imageUrl)))].sort();
 }
+/** Read-only offline inventory export; no workspace or legacy Blob access. */
+export async function deriveKclV1EvidenceBody(releases: PublicRelease[], expectedActiveIds: string[], imageBytes: Record<string, Buffer>,
+  sourceKind: KclEvidenceBody["sourceKind"], sourceIdentity: string, sourceRevision: string): Promise<KclEvidenceBody> {
+  const inventorySha = validateReleases(releases, expectedActiveIds);
+  const refs = imageRefs(releases);
+  if (refs.length > 2000 || Object.keys(imageBytes).sort().join("|") !== refs.join("|")) throw new Error("V1 image inventory incomplete");
+  const assetHashes: Record<string, string> = {};
+  for (const ref of refs) {
+    const bytes = imageBytes[ref];
+    if (!Buffer.isBuffer(bytes)) throw new Error(`Missing v1 image bytes: ${ref}`);
+    const metadata = await sharp(bytes, { failOn: "error", limitInputPixels: 24_000_000 }).metadata();
+    if (metadata.format !== "png" && metadata.format !== "webp") throw new Error("Unsupported v1 image format");
+    assetHashes[ref] = digest(bytes);
+  }
+  return { module: "yasuragi", sourceKind, sourceIdentity, sourceRevision,
+    exportSha: digest(JSON.stringify(releases)), inventorySha, activeIds: expectedActiveIds.slice().sort(), assetHashes };
+}
 function expectedEvidence(source: "fixture" | "verified-live", releases: PublicRelease[], ids: string[], inventorySha: string,
   assets: Record<string, Asset>, body: KclEvidenceBody): KclEvidenceBody {
   return { ...body, module: "yasuragi", sourceKind: source === "verified-live" ? "operator-live" : "fixture",

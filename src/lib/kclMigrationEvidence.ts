@@ -37,6 +37,7 @@ function validBody(value: unknown): asserts value is KclEvidenceBody {
   if (new Set(ids).size !== ids.length) throw new Error("Duplicate migration evidence ID");
   if (ids.join("|") !== ids.slice().sort().join("|")) throw new Error("Migration evidence IDs must be sorted");
 }
+export function assertKclEvidenceBody(value: unknown): asserts value is KclEvidenceBody { validBody(value); }
 
 /** Checks a signed inventory against independently computed source identity. The caller supplies only a preconfigured trusted public key. */
 export function verifyKclMigrationEvidence(value: unknown, expected: KclEvidenceBody, trustedPublicKey: string) {

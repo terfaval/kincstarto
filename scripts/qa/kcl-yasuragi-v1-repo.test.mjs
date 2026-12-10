@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
-import { initializeKclV1Migration, projectKclYasuragiV1 } from '../../src/lib/kclYasuragiV1.ts';
+import { deriveKclV1EvidenceBody, initializeKclV1Migration, projectKclYasuragiV1 } from '../../src/lib/kclYasuragiV1.ts';
 import { initializeKclPoseCatalogue } from '../../src/lib/kclYasuragiCatalogue.ts';
 import { projectKclYasuragi } from '../../src/lib/kclYasuragiProjection.ts';
 import { listRepoKclV1Practices, readRepoKclV1Practice } from '../../src/lib/kclYasuragiV1Repo.ts';
@@ -87,6 +87,7 @@ test('signed synthetic v1 inventory verifies exact source and assets but fixture
     const body = { module: 'yasuragi', sourceKind: 'fixture', sourceIdentity: 'isolated-v1-fixture', sourceRevision: 'fixture-r1',
       exportSha: digest(JSON.stringify([release])), inventorySha: digest(JSON.stringify([{ id: release.practiceId, sha: digestRelease(release) }])),
       activeIds: [release.practiceId], assetHashes: { [imageRef]: digest(bytes) } };
+    assert.deepEqual(await deriveKclV1EvidenceBody([release], [release.practiceId], { [imageRef]: bytes }, 'fixture', 'isolated-v1-fixture', 'fixture-r1'), body);
     const evidence = { format: 'kcl.migration-evidence.v1', body,
       signature: sign(null, Buffer.from(canonicalKclEvidence(body)), privateKey).toString('base64') };
     await assert.rejects(() => initializeKclV1Migration([release], [release.practiceId], { [imageRef]: bytes }, 'verified-live', evidence), /identity|source/i);

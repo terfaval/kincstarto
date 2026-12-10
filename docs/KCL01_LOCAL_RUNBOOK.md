@@ -42,6 +42,16 @@ A Shiori offline, natív publikus katalógusból a `deriveShioriEvidenceBody` sz
 
 A Kaori offline, natív katalógusából a `deriveKaoriEvidenceBody` számolja a teljes export és a publikált tea/profil/összetevő/módszer leltár hashét. Az `initializeVerifiedKaori` ugyanilyen független aláírt bizonyítékkal, csak explicit helyi módban és új, üres munkatárban hoz létre egyszeri alapot. A helyi katalógus és a későbbi CAS-kiadási nyugták az alap SHA-ját hordozzák; jelölő nélküli fixture vagy sérült utolsó backup nem igazolható. Normál import API/CLI, valós operátori export és Kaori kiadási readiness még nincs.
 
+A három modul offline fixture-leltára a munkatártól és a hálózattól függetlenül ellenőrizhető:
+
+```powershell
+node --experimental-strip-types --import ./scripts/qa/kaori-ts-import-hook.mjs --experimental-loader ./scripts/qa/shiori-cover-test-loader.mjs scripts/kcl-migration-inventory.mjs shiori 'C:\absolute\fixture-shiori.json' fixture offline-shiori rev-1
+node --experimental-strip-types --import ./scripts/qa/kaori-ts-import-hook.mjs --experimental-loader ./scripts/qa/shiori-cover-test-loader.mjs scripts/kcl-migration-inventory.mjs kaori 'C:\absolute\fixture-kaori.json' fixture offline-kaori rev-1
+node --experimental-strip-types --import ./scripts/qa/kaori-ts-import-hook.mjs --experimental-loader ./scripts/qa/shiori-cover-test-loader.mjs scripts/kcl-migration-inventory.mjs yasuragi 'C:\absolute\fixture-yasuragi.json' fixture offline-yasuragi rev-1
+```
+
+A Yasuragi-bundle `{releases,expectedActiveIds,imageFiles}` alakú; az `imageFiles` minden tényleges képforrásrefet a bundle-könyvtárban lévő helyi PNG/WebP fájlhoz rendel. A kimenet csak leltár és `releaseEligible=false`; nem képez operátori jóváhagyást vagy éles provenienciát. A tényleges éles read-only source reader/export még hiányzik, éles tárolóhoz ebben a körben nem csatlakozunk.
+
 1. Az aktuális, hiteles katalógusleltárt külön ellenőrizni kell. A repó `data/spirit/library.json` állománya tesztfixture, és önmagában nem éles forrás.
 2. A hitelesített `POST /api/admin/kcl/shiori` jelenleg csak fixture egyszeri inicializálását fogadja: `{ "action": "initialize", "source": "fixture", "library": <natív, személyes mező nélküli Shiori-katalógus> }`. A kliens által állított `verified-live` elutasított; régi, ilyen címkéjű munkatár sem kiadható független bizonyíték nélkül. Az igazolt migrációs bizonyíték és import külön C02 feladat, jelenleg nincs pozitív éles importparancs.
 3. A hitelesített `GET /api/admin/kcl/shiori` a helyi forrás státuszát, a `GET /api/admin/kcl/shiori/projection` a memóriában számított publikus jelölt fájllistáját, méretét és SHA-256 értékeit adja. Az előnézet nem ír a repóba, nem commitol, és nem vált publikus forrást.
