@@ -7,7 +7,7 @@ import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { persistKclReleaseJournal, readKclReleaseJournal } from '../../src/lib/kclReleaseJournal.ts';
-import { commitKclRelease } from '../../src/lib/kclReleaseTransaction.ts';
+import { commitKclRelease, recoverKclRelease } from '../../src/lib/kclReleaseTransaction.ts';
 
 const run = promisify(execFile);
 const git = (repo, ...args) => run('git', ['-C', repo, ...args]);
@@ -55,5 +55,61 @@ test('isolated frozen journal commits exactly selected content once and leaves r
     assert.equal((await git(repo, 'rev-parse', 'HEAD')).stdout.trim(), result.commit);
     assert.equal((await git(repo, 'status', '--porcelain')).stdout.trim(), '');
     assert.equal((await readKclReleaseJournal(root, frozen.candidate.candidateSha, repo)).state, 'local-committed');
+  } finally { await rm(repo, { recursive: true, force: true }); await rm(bare, { recursive: true, force: true }); await rm(root, { recursive: true, force: true }); }
+});
+
+test('interrupted exact staging recovers only owned bytes; foreign edit stops recovery', async () => {
+  const repo = await mkdtemp(join(tmpdir(), 'kcl-release-recover-repo-'));
+  const bare = await mkdtemp(join(tmpdir(), 'kcl-release-recover-bare-'));
+  const root = await mkdtemp(join(tmpdir(), 'kcl-release-recover-workspace-'));
+  try {
+    await git(bare, 'init', '--bare'); await git(repo, 'init', '-b', 'main');
+    await git(repo, 'config', 'user.name', 'KCL Fixture'); await git(repo, 'config', 'user.email', 'kcl-fixture@example.invalid');
+    await put(repo, 'data/content/kaori/catalog.json', 'before');
+    await git(repo, 'add', '--', 'data/content/kaori/catalog.json'); await git(repo, 'commit', '-m', 'fixture base');
+    await git(repo, 'remote', 'add', 'origin', bare); await git(repo, 'push', '-u', 'origin', 'main');
+    const base = (await git(repo, 'rev-parse', 'HEAD')).stdout.trim();
+    const bytes = Buffer.from('after');
+    const projected = [{ module: 'kaori', readyForRelease: true, acceptedSha: sha('accepted'),
+      files: [{ path: 'data/content/kaori/catalog.json', bytes, sha256: sha(bytes) }] }];
+    const frozen = await persistKclReleaseJournal(root, repo, projected, { remoteUrl: bare });
+    await assert.rejects(() => commitKclRelease(root, repo, frozen.candidate.candidateSha, bare, async () => projected, true,
+      { beforeGitCommit: async () => { throw new Error('injected interruption'); } }), /injected interruption/);
+    assert.equal((await readKclReleaseJournal(root, frozen.candidate.candidateSha, repo)).state, 'recovery-required');
+    await put(repo, 'data/content/kaori/catalog.json', 'foreign change');
+    await assert.rejects(() => recoverKclRelease(root, repo, frozen.candidate.candidateSha, true), /foreign|unexpected/i);
+    assert.equal(await readFile(join(repo, 'data/content/kaori/catalog.json'), 'utf8'), 'foreign change');
+    await put(repo, 'data/content/kaori/catalog.json', bytes);
+    const recovered = await recoverKclRelease(root, repo, frozen.candidate.candidateSha, true);
+    assert.equal(recovered.state, 'recovered');
+    assert.equal(await readFile(join(repo, 'data/content/kaori/catalog.json'), 'utf8'), 'before');
+    assert.equal((await git(repo, 'status', '--porcelain')).stdout.trim(), '');
+    assert.equal((await git(repo, 'rev-parse', 'HEAD')).stdout.trim(), base);
+    assert.equal((await git(bare, 'rev-parse', 'refs/heads/main')).stdout.trim(), base);
+  } finally { await rm(repo, { recursive: true, force: true }); await rm(bare, { recursive: true, force: true }); await rm(root, { recursive: true, force: true }); }
+});
+
+test('restart after commit but before journal CAS identifies the one existing commit', async () => {
+  const repo = await mkdtemp(join(tmpdir(), 'kcl-release-after-commit-repo-'));
+  const bare = await mkdtemp(join(tmpdir(), 'kcl-release-after-commit-bare-'));
+  const root = await mkdtemp(join(tmpdir(), 'kcl-release-after-commit-workspace-'));
+  try {
+    await git(bare, 'init', '--bare'); await git(repo, 'init', '-b', 'main');
+    await git(repo, 'config', 'user.name', 'KCL Fixture'); await git(repo, 'config', 'user.email', 'kcl-fixture@example.invalid');
+    await put(repo, 'data/content/kaori/catalog.json', 'before');
+    await git(repo, 'add', '--', 'data/content/kaori/catalog.json'); await git(repo, 'commit', '-m', 'fixture base');
+    await git(repo, 'remote', 'add', 'origin', bare); await git(repo, 'push', '-u', 'origin', 'main');
+    const bytes = Buffer.from('after');
+    const projected = [{ module: 'kaori', readyForRelease: true, acceptedSha: sha('accepted'),
+      files: [{ path: 'data/content/kaori/catalog.json', bytes, sha256: sha(bytes) }] }];
+    const frozen = await persistKclReleaseJournal(root, repo, projected, { remoteUrl: bare });
+    await assert.rejects(() => commitKclRelease(root, repo, frozen.candidate.candidateSha, bare, async () => projected, true,
+      { afterGitCommit: async () => { throw new Error('injected journal interruption'); } }), /injected journal interruption/);
+    const committed = (await git(repo, 'rev-parse', 'HEAD')).stdout.trim();
+    assert.equal((await readKclReleaseJournal(root, frozen.candidate.candidateSha, repo)).state, 'recovery-required');
+    const recovered = await recoverKclRelease(root, repo, frozen.candidate.candidateSha, true);
+    assert.equal(recovered.state, 'local-committed'); assert.equal(recovered.commit, committed);
+    assert.equal((await git(repo, 'rev-parse', 'HEAD')).stdout.trim(), committed);
+    assert.equal((await git(bare, 'rev-parse', 'refs/heads/main')).stdout.trim(), frozen.candidate.head);
   } finally { await rm(repo, { recursive: true, force: true }); await rm(bare, { recursive: true, force: true }); await rm(root, { recursive: true, force: true }); }
 });

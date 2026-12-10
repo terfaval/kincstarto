@@ -52,7 +52,8 @@ const same = (left: string[], right: string[]) => left.slice().sort().join("\0")
 
 /** Local content commit only. The caller must be an authenticated, separately confirmed release action. */
 export async function commitKclRelease(root: string, repo: string, candidateSha: string, remoteUrl: string,
-  projectCurrent: () => Promise<readonly KclModuleProjection[]>, confirmed: boolean) {
+  projectCurrent: () => Promise<readonly KclModuleProjection[]>, confirmed: boolean,
+  options?: { beforeGitCommit?: () => Promise<void>; afterGitCommit?: () => Promise<void> }) {
   if (!confirmed) throw new Error("Explicit KCL local release commit confirmation required");
   const workspace = fileWorkspace(root, repo);
   return workspace.withReleaseLock(async () => {
@@ -102,11 +103,13 @@ export async function commitKclRelease(root: string, repo: string, candidateSha:
         if (sha(bytes) !== file.sha256) throw new Error("KCL release staged bytes mismatch");
       }
       for (const file of frozen.removed) if ((await git(repo, "ls-files", "--", file.path)).trim()) throw new Error("KCL release staged deletion mismatch");
+      if (options?.beforeGitCommit) await options.beforeGitCommit();
       await git(repo, "commit", "-m", `KCL content release ${candidateSha.slice(0, 12)}`);
       const commit = (await git(repo, "rev-parse", "HEAD")).trim();
       const parent = (await git(repo, "rev-parse", "HEAD^")).trim();
       const committed = (await git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD")).trim().split(/\r?\n/).filter(Boolean);
       if (parent !== frozen.head || !same(committed, expectedPaths)) throw new Error("KCL release commit identity uncertain");
+      if (options?.afterGitCommit) await options.afterGitCommit();
       journal = await advanceKclReleaseJournal(root, repo, journal, { state: "local-committed", parent, commit });
       return { state: journal.state, commit, parent };
     } catch (error) {
@@ -114,5 +117,74 @@ export async function commitKclRelease(root: string, repo: string, candidateSha:
         recoveryReason: error instanceof Error ? error.message.slice(0, 300) : "unknown" }).catch(() => undefined);
       throw error;
     }
+  });
+}
+
+/** Recover a interrupted local commit only when every touched byte is either the frozen before or after image. */
+export async function recoverKclRelease(root: string, repo: string, candidateSha: string, confirmed: boolean) {
+  if (!confirmed) throw new Error("Explicit KCL release recovery confirmation required");
+  const workspace = fileWorkspace(root, repo);
+  return workspace.withReleaseLock(async () => {
+    const journal = await readKclReleaseJournal(root, candidateSha, repo);
+    if (journal.state === "recovered" || journal.state === "local-committed") return { state: journal.state, commit: journal.commit ?? null };
+    if (journal.state !== "applying" && journal.state !== "recovery-required") throw new Error("KCL release has no interrupted operation");
+    const frozen = journal.candidate;
+    if ((await git(repo, "symbolic-ref", "--quiet", "--short", "HEAD")).trim() !== frozen.branch ||
+        (await git(repo, "remote", "get-url", "origin")).trim() !== journal.remoteUrl)
+      throw new Error("KCL release recovery branch or remote changed");
+    const expectedPaths = [...frozen.files.filter(file => file.change !== "same").map(file => file.path), ...frozen.removed.map(file => file.path)];
+    const head = (await git(repo, "rev-parse", "HEAD")).trim();
+    if (head !== frozen.head) {
+      const parent = (await git(repo, "rev-parse", "HEAD^")).trim();
+      const message = (await git(repo, "log", "-1", "--format=%s")).trim();
+      const committed = (await git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD")).trim().split(/\r?\n/).filter(Boolean);
+      if (parent !== frozen.head || message !== `KCL content release ${candidateSha.slice(0, 12)}` || !same(committed, expectedPaths) ||
+          (await git(repo, "status", "--porcelain=v1", "--untracked-files=all")).trim()) throw new Error("KCL release recovery found foreign commit or worktree change");
+      for (const file of frozen.files) if (sha((await existing(repo, file.path)) ?? Buffer.alloc(0)) !== file.sha256)
+        throw new Error("KCL release committed bytes mismatch");
+      for (const file of frozen.removed) if (await existing(repo, file.path)) throw new Error("KCL release committed deletion mismatch");
+      await advanceKclReleaseJournal(root, repo, journal, { state: "local-committed", parent, commit: head });
+      return { state: "local-committed" as const, commit: head };
+    }
+    const staged = (await git(repo, "diff", "--cached", "--name-only", "-z")).split("\0").filter(Boolean);
+    const dirty = (await git(repo, "diff", "--name-only", "-z")).split("\0").filter(Boolean);
+    const untracked = (await git(repo, "ls-files", "--others", "--exclude-standard", "-z")).split("\0").filter(Boolean);
+    if ([...staged, ...dirty, ...untracked].some(path => !expectedPaths.includes(path))) throw new Error("KCL release recovery found foreign worktree path");
+    for (const path of staged) {
+      const file = frozen.files.find(item => item.path === path);
+      if (file) {
+        if (sha(await gitBytes(repo, "show", `:${path}`)) !== file.sha256) throw new Error("KCL release recovery found foreign staged bytes");
+      } else if ((await git(repo, "ls-files", "--", path)).trim()) throw new Error("KCL release recovery found foreign staged deletion");
+    }
+    for (const file of frozen.files.filter(file => file.change !== "same")) {
+      const bytes = await existing(repo, file.path);
+      const actual = bytes ? sha(bytes) : null;
+      if (actual !== file.sha256 && actual !== file.beforeSha256) throw new Error("KCL release recovery found unexpected foreign file bytes");
+    }
+    for (const file of frozen.removed) {
+      const bytes = await existing(repo, file.path);
+      if (bytes && sha(bytes) !== file.beforeSha256) throw new Error("KCL release recovery found unexpected foreign deleted bytes");
+    }
+    // At this point every path has proven ownership. Restore the exact base bytes; never use reset --hard or clean.
+    for (const file of frozen.files.filter(file => file.change !== "same")) {
+      const current = await existing(repo, file.path);
+      if (!current || sha(current) !== file.sha256) continue;
+      if (file.beforeSha256) {
+        const old = await workspace.read(`releases/objects/${file.beforeSha256}.bin`, 20_000_000);
+        if (!old || old.sha !== file.beforeSha256) throw new Error("KCL release recovery backup missing");
+        await atomicWrite(repo, file.path, old.bytes);
+      } else await unlink(await safeTarget(repo, file.path));
+    }
+    for (const file of frozen.removed) {
+      if (await existing(repo, file.path)) continue;
+      const old = await workspace.read(`releases/objects/${file.beforeSha256}.bin`, 20_000_000);
+      if (!old || old.sha !== file.beforeSha256) throw new Error("KCL release recovery backup missing");
+      await atomicWrite(repo, file.path, old.bytes);
+    }
+    if (staged.length) await git(repo, "--literal-pathspecs", "restore", "--staged", "--", ...staged);
+    if ((await git(repo, "status", "--porcelain=v1", "--untracked-files=all")).trim() ||
+        (await git(repo, "rev-parse", "HEAD")).trim() !== frozen.head) throw new Error("KCL release recovery outcome uncertain");
+    await advanceKclReleaseJournal(root, repo, journal, { state: "recovered", parent: frozen.head });
+    return { state: "recovered" as const, commit: null };
   });
 }
