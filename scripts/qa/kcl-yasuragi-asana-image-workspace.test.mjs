@@ -28,7 +28,7 @@ test('local review correction reads actual workspace master, saves corrected byt
     await assert.rejects(readKclReviewImage('https://x.public.blob.vercel-storage.com/yogi/images/a.png'),/távoli/);
     await assert.rejects(readKclReviewImage('/api/admin/kcl/yasuragi/image/'+'0'.repeat(64)+'.png'));
     const route=await readFile(new URL('../../src/app/api/admin/yasuragi/asanas/review-apply/route.ts',import.meta.url),'utf8');
-    assert.match(route,/if \(local\) assertKclReviewScaleOnly\(body.result\)/);
+    assert.match(route,/if \(local\) \{\s*assertKclReviewScaleOnly\(body.result\);\s*await verifyKclAsanaImageResult/);
     assert.match(route,/local \? readKclReviewImage : readApplyImage/);
     assert.match(route,/local\?await saveKclPoseImageAsset\(bytes,"png"\):await saveYogiImageAsset/);
   }finally{

@@ -132,5 +132,13 @@ export async function createAsanaReviewExport(signal: AbortSignal, progress: (te
   add(jsonFile("manifest.json",{schema:"yasuragi.asana-review.startup.v1",exportId,generatedAt,catalogueRevision:start.revision,scope:targetPoseId?"selected-pose":"current-catalogue-all-statuses",...(targetPoseId?{targetPoseId}:{}),proposalOnly:true,counts,files:fileIndex,savedQA:{status:registry?registry.draft?"saved":"not_saved":"unavailable",active:checked.active.length,inactive:checked.stale.length,path:"catalogue/qa-review.json"},scalePolicy:{mode:"character-relative",normalizeBoundingBox:false,targetCanvas:[1536,1536],calibration:"pending"},references:{masterRegistry:"not_configured",conceptAnchor}}));
   const finalSnapshot=await snapshot(signal);
   if(finalSnapshot.revision!==start.revision||JSON.stringify(finalSnapshot.poses)!==JSON.stringify(start.poses))throw new Error("Az ászanatár export közben megváltozott. Indíts új exportot.");
+  const included = rows.filter(row => row.checksum).map(row => ({ poseId: row.poseId, slot: row.slot, checksum: row.checksum }));
+  if (included.length) {
+    const receipt = await fetch("/api/admin/kcl/yasuragi/asana-image-export", { method: "POST", cache: "no-store", credentials: "same-origin", signal,
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ exportId, targetPoseId: targetPoseId || null, revision: start.revision, rows: included }) });
+    if (!receipt.ok) throw new Error("A képi export szerveroldali forrásnyugtája nem rögzíthető. Frissítsd az ászanatárat, és indíts új exportot.");
+    const registered = await receipt.json();
+    if (registered.enabled && registered.exportId !== exportId) throw new Error("Eltérő képi exportnyugta.");
+  }
   signal.throwIfAborted(); return {blob:buildReviewZip(files),filename:`yasuragi-asana-review-startup_${exportId}.zip`,counts};
 }
