@@ -7,7 +7,7 @@ import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { persistKclReleaseJournal, readKclReleaseJournal } from '../../src/lib/kclReleaseJournal.ts';
-import { commitKclRelease, recoverKclRelease } from '../../src/lib/kclReleaseTransaction.ts';
+import { commitKclRelease, recoverKclRelease, pushKclRelease, reconcileKclPush } from '../../src/lib/kclReleaseTransaction.ts';
 
 const run = promisify(execFile);
 const git = (repo, ...args) => run('git', ['-C', repo, ...args]);
@@ -55,6 +55,19 @@ test('isolated frozen journal commits exactly selected content once and leaves r
     assert.equal((await git(repo, 'rev-parse', 'HEAD')).stdout.trim(), result.commit);
     assert.equal((await git(repo, 'status', '--porcelain')).stdout.trim(), '');
     assert.equal((await readKclReleaseJournal(root, frozen.candidate.candidateSha, repo)).state, 'local-committed');
+    await assert.rejects(() => pushKclRelease(root, repo, frozen.candidate.candidateSha, false), /confirmation/i);
+    await git(repo, 'remote', 'set-url', '--push', 'origin', `${bare}-unexpected`);
+    await assert.rejects(() => pushKclRelease(root, repo, frozen.candidate.candidateSha, true), /remote/i);
+    await git(repo, 'config', '--unset-all', 'remote.origin.pushurl');
+    const tree = (await git(bare, 'rev-parse', `${base}^{tree}`)).stdout.trim();
+    const concurrent = (await git(bare, 'commit-tree', tree, '-p', base, '-m', 'concurrent fixture')).stdout.trim();
+    await git(bare, 'update-ref', 'refs/heads/main', concurrent);
+    await assert.rejects(() => pushKclRelease(root, repo, frozen.candidate.candidateSha, true), /tip/i);
+    await git(bare, 'update-ref', 'refs/heads/main', base);
+    const pushed = await pushKclRelease(root, repo, frozen.candidate.candidateSha, true);
+    assert.equal(pushed.state, 'pushed'); assert.equal(pushed.commit, result.commit);
+    assert.equal((await git(bare, 'rev-parse', 'refs/heads/main')).stdout.trim(), result.commit);
+    assert.equal((await readKclReleaseJournal(root, frozen.candidate.candidateSha, repo)).state, 'pushed');
   } finally { await rm(repo, { recursive: true, force: true }); await rm(bare, { recursive: true, force: true }); await rm(root, { recursive: true, force: true }); }
 });
 
@@ -111,5 +124,13 @@ test('restart after commit but before journal CAS identifies the one existing co
     assert.equal(recovered.state, 'local-committed'); assert.equal(recovered.commit, committed);
     assert.equal((await git(repo, 'rev-parse', 'HEAD')).stdout.trim(), committed);
     assert.equal((await git(bare, 'rev-parse', 'refs/heads/main')).stdout.trim(), frozen.candidate.head);
+    await assert.rejects(() => pushKclRelease(root, repo, frozen.candidate.candidateSha, true,
+      { afterPushBeforeReadback: async () => { throw new Error('injected readback interruption'); } }), /injected readback interruption/);
+    assert.equal((await readKclReleaseJournal(root, frozen.candidate.candidateSha, repo)).state, 'push-pending');
+    await git(repo, 'remote', 'set-url', '--push', 'origin', `${bare}-unexpected`);
+    await assert.rejects(() => reconcileKclPush(root, repo, frozen.candidate.candidateSha), /remote/i);
+    await git(repo, 'config', '--unset-all', 'remote.origin.pushurl');
+    const reconciled = await reconcileKclPush(root, repo, frozen.candidate.candidateSha);
+    assert.equal(reconciled.state, 'pushed'); assert.equal(reconciled.commit, committed);
   } finally { await rm(repo, { recursive: true, force: true }); await rm(bare, { recursive: true, force: true }); await rm(root, { recursive: true, force: true }); }
 });

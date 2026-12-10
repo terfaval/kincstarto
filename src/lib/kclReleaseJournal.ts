@@ -8,7 +8,7 @@ const digest = (value: Uint8Array | string) => createHash("sha256").update(value
 const journalKey = (sha: string) => { if (!SHA.test(sha)) throw new Error("Invalid release candidate ID"); return `releases/candidates/${sha}.json`; };
 const objectKey = (sha: string) => { if (!SHA.test(sha)) throw new Error("Invalid release object hash"); return `releases/objects/${sha}.bin`; };
 type Candidate = Awaited<ReturnType<typeof freezeKclCandidate>>;
-type JournalState = "frozen" | "applying" | "local-committed" | "recovery-required" | "recovered";
+type JournalState = "frozen" | "applying" | "local-committed" | "recovery-required" | "recovered" | "push-pending" | "push-failed" | "pushed";
 type Journal = { format: "kcl.release-journal.v1"; state: JournalState; createdAt: string;
   candidate: Candidate; objects: Array<{ path: string; sha256: string; bytes: number }>;
   remoteUrl?: string; parent?: string; commit?: string; recoveryReason?: string };
@@ -51,7 +51,7 @@ export async function readKclReleaseJournal(root: string, candidateSha: string, 
   const keys = Object.keys(record ?? {});
   if (!record || keys.some(key => !["candidate", "createdAt", "format", "objects", "state", "remoteUrl", "parent", "commit", "recoveryReason"].includes(key)) ||
       !["candidate", "createdAt", "format", "objects", "state"].every(key => keys.includes(key)) ||
-      record.format !== "kcl.release-journal.v1" || !["frozen", "applying", "local-committed", "recovery-required", "recovered"].includes(record.state) ||
+      record.format !== "kcl.release-journal.v1" || !["frozen", "applying", "local-committed", "recovery-required", "recovered", "push-pending", "push-failed", "pushed"].includes(record.state) ||
       (record.remoteUrl !== undefined && (typeof record.remoteUrl !== "string" || !record.remoteUrl || record.remoteUrl.length > 2000)) ||
       (record.parent !== undefined && !/^[a-f0-9]{40,64}$/.test(record.parent)) ||
       (record.commit !== undefined && !/^[a-f0-9]{40,64}$/.test(record.commit)) ||
@@ -80,7 +80,9 @@ export async function advanceKclReleaseJournal(root: string, repo: string, curre
     current.state === "applying" && next.state === "local-committed" && !!next.commit && next.parent === current.parent ||
     current.state === "applying" && next.state === "recovery-required" && !!next.recoveryReason ||
     (current.state === "applying" || current.state === "recovery-required") && next.state === "recovered" && next.parent === current.candidate.head ||
-    current.state === "recovery-required" && next.state === "local-committed" && !!next.commit && next.parent === current.parent;
+    current.state === "recovery-required" && next.state === "local-committed" && !!next.commit && next.parent === current.parent ||
+    (current.state === "local-committed" || current.state === "push-failed") && next.state === "push-pending" && next.commit === current.commit ||
+    current.state === "push-pending" && (next.state === "pushed" || next.state === "push-failed") && next.commit === current.commit;
   if (!allowed) throw new Error("Invalid KCL release journal transition");
   const { sha, files, ...record } = current;
   const updated: Journal = { ...record, state: next.state,

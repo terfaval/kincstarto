@@ -188,3 +188,89 @@ export async function recoverKclRelease(root: string, repo: string, candidateSha
     return { state: "recovered" as const, commit: null };
   });
 }
+
+async function optionalGit(repo: string, ...args: string[]) {
+  try { return await git(repo, ...args); }
+  catch (error) { if ((error as { code?: number }).code === 1) return ""; throw error; }
+}
+async function remoteTip(repo: string, branch: string) {
+  const raw = (await git(repo, "ls-remote", "--heads", "origin", `refs/heads/${branch}`)).trim();
+  const fields = raw.split(/\s+/);
+  if (fields.length !== 2 || fields[1] !== `refs/heads/${branch}` || !/^[a-f0-9]{40,64}$/.test(fields[0]))
+    throw new Error("KCL remote tip cannot be verified");
+  return fields[0];
+}
+async function verifyPushIdentity(repo: string, journal: Awaited<ReturnType<typeof readKclReleaseJournal>>) {
+  const { candidate, commit, remoteUrl } = journal;
+  if (!commit || !remoteUrl) throw new Error("KCL push journal lacks exact commit or remote");
+  if (/^https?:\/\//i.test(remoteUrl)) {
+    const url = new URL(remoteUrl);
+    if (url.username || url.password || url.search || url.hash) throw new Error("KCL push remote URL contains forbidden credentials or parameters");
+  }
+  if ((await git(repo, "symbolic-ref", "--quiet", "--short", "HEAD")).trim() !== candidate.branch ||
+      (await git(repo, "rev-parse", "HEAD")).trim() !== commit ||
+      (await git(repo, "rev-parse", "HEAD^")).trim() !== candidate.head) throw new Error("KCL push branch, commit or parent changed");
+  if ((await git(repo, "status", "--porcelain=v1", "--untracked-files=all")).trim()) throw new Error("KCL push worktree or index is not clean");
+  const fetchUrl = (await git(repo, "remote", "get-url", "origin")).trim();
+  const pushUrls = (await git(repo, "remote", "get-url", "--push", "--all", "origin")).trim().split(/\r?\n/).filter(Boolean);
+  if (fetchUrl !== remoteUrl || pushUrls.length !== 1 || pushUrls[0] !== remoteUrl) throw new Error("KCL push remote target changed");
+  if ((await optionalGit(repo, "config", "--get-regexp", "^url\\..*\\.(insteadof|pushinsteadof)$")).trim() ||
+      (await optionalGit(repo, "config", "--get-all", "remote.origin.push")).trim() ||
+      (await optionalGit(repo, "config", "--get-all", "remote.origin.mirror")).trim() === "true")
+    throw new Error("KCL push rewrite, refspec or mirror forbidden");
+}
+async function verifyPushBoundary(repo: string, journal: Awaited<ReturnType<typeof readKclReleaseJournal>>) {
+  await verifyPushIdentity(repo, journal);
+  const { candidate } = journal;
+  const upstream = (await git(repo, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")).trim();
+  if (upstream !== `origin/${candidate.branch}`) throw new Error("KCL push upstream changed");
+  const outbound = Number((await git(repo, "rev-list", "--count", `${upstream}..HEAD`)).trim());
+  if (outbound !== 1) throw new Error("KCL push requires exactly one outbound commit");
+  if (await remoteTip(repo, candidate.branch) !== candidate.head) throw new Error("KCL push remote tip changed");
+}
+
+/** Push only the one previously confirmed content commit. No deploy or source activation follows. */
+export async function pushKclRelease(root: string, repo: string, candidateSha: string, confirmed: boolean,
+  options?: { afterPushBeforeReadback?: () => Promise<void> }) {
+  if (!confirmed) throw new Error("Explicit KCL push confirmation required");
+  const workspace = fileWorkspace(root, repo);
+  return workspace.withReleaseLock(async () => {
+    let journal = await readKclReleaseJournal(root, candidateSha, repo);
+    if (journal.state === "pushed") return { state: journal.state, commit: journal.commit! };
+    if (journal.state !== "local-committed" && journal.state !== "push-failed") throw new Error("KCL push journal is not ready; reconcile uncertain result first");
+    await verifyPushBoundary(repo, journal);
+    journal = await advanceKclReleaseJournal(root, repo, journal, { state: "push-pending", parent: journal.parent, commit: journal.commit });
+    let pushError: unknown = null;
+    try { await git(repo, "push", "origin", `${journal.commit}:refs/heads/${journal.candidate.branch}`); }
+    catch (error) { pushError = error; }
+    if (options?.afterPushBeforeReadback) await options.afterPushBeforeReadback();
+    await verifyPushIdentity(repo, journal);
+    let tip: string;
+    try { tip = await remoteTip(repo, journal.candidate.branch); }
+    catch { throw new Error("KCL push outcome uncertain; read back the remote before any retry"); }
+    if (tip === journal.commit) {
+      journal = await advanceKclReleaseJournal(root, repo, journal, { state: "pushed", parent: journal.parent, commit: journal.commit });
+      return { state: journal.state, commit: journal.commit! };
+    }
+    if (tip === journal.candidate.head) {
+      await advanceKclReleaseJournal(root, repo, journal, { state: "push-failed", parent: journal.parent, commit: journal.commit });
+      throw new Error(pushError ? "KCL push rejected; local commit preserved" : "KCL push did not advance remote; local commit preserved");
+    }
+    throw new Error("KCL push remote diverged; local commit preserved, manual reconciliation required");
+  });
+}
+
+/** A pending push is read back only; this function never retries a network write. */
+export async function reconcileKclPush(root: string, repo: string, candidateSha: string) {
+  const workspace = fileWorkspace(root, repo);
+  return workspace.withReleaseLock(async () => {
+    const journal = await readKclReleaseJournal(root, candidateSha, repo);
+    if (journal.state !== "push-pending" || !journal.commit) throw new Error("KCL push has no uncertain result");
+    await verifyPushIdentity(repo, journal);
+    const tip = await remoteTip(repo, journal.candidate.branch);
+    if (tip !== journal.commit && tip !== journal.candidate.head) throw new Error("KCL push remote diverged; manual reconciliation required");
+    const state = tip === journal.commit ? "pushed" : "push-failed";
+    await advanceKclReleaseJournal(root, repo, journal, { state, parent: journal.parent, commit: journal.commit });
+    return { state, commit: journal.commit, remoteTip: tip };
+  });
+}
