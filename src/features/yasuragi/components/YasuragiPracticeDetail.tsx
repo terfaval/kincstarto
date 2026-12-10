@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Clock3, Leaf, Sun, BookOpen } from "lucide-react
 import YasuragiSurface from "./YasuragiSurface";
 import { YasuragiCoverMedia, YasuragiFeaturedPoses } from "./YasuragiPracticeMedia";
 import YasuragiEquipmentGallery from "./YasuragiEquipmentGallery";
+import type { KclEquipmentView } from "@/lib/kclYasuragiEquipment";
 import styles from "../styles/YasuragiPracticeDetail.module.css";
 
 type PoseVisual = { id: string; name: string; imageUrl: string | null };
@@ -19,6 +20,7 @@ type Shared = {
 type V2Details = {
   coverUrl: string | null; intensity: string; times: readonly string[]; focusTags: readonly string[];
   equipmentKeys: readonly string[]; allPoseIds: readonly string[]; poses: Readonly<Record<string, PoseVisual>>;
+  equipment?: Readonly<Record<string, KclEquipmentView>>;
   flowNotes: readonly string[]; posePreviewsUnavailable: boolean; blockedReason?: string;
 };
 type Props = Shared & (
@@ -70,7 +72,7 @@ export default function YasuragiPracticeDetail(props: Props) {
         <div className={styles.extras}>
           <section aria-labelledby="yasuragi-detail-equipment">
             <h2 id="yasuragi-detail-equipment">Amire szükséged lehet</h2>
-            {detailData.equipmentKeys.length ? <YasuragiEquipmentGallery keys={detailData.equipmentKeys} /> : <p>Nincs megadott eszköz.</p>}
+            {detailData.equipmentKeys.length ? <YasuragiEquipmentGallery keys={detailData.equipmentKeys} equipment={detailData.equipment} /> : <p>Nincs megadott eszköz.</p>}
           </section>
           {detailData.flowNotes.length > 0 && <section aria-labelledby="yasuragi-detail-flow">
             <h2 id="yasuragi-detail-flow">A gyakorlás menete</h2>

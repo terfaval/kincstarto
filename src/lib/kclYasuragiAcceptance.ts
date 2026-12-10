@@ -24,7 +24,7 @@ function fingerprint(snapshot: Awaited<ReturnType<typeof readKclV2InventoryForSo
 }
 function semanticFingerprint(snapshot: Awaited<ReturnType<typeof readKclV2InventoryForSource>>) {
   return sha({ draftSha: snapshot.draftSha, dependentPoseSemanticHashes: snapshot.dependentPoseSemanticHashes,
-    coverHash: snapshot.coverHash, inventory: { ...snapshot.inventory,
+    equipmentSemanticHashes: snapshot.equipmentSemanticHashes, coverHash: snapshot.coverHash, inventory: { ...snapshot.inventory,
       poses: snapshot.inventory.poses.map(({ imageUrl, ...pose }) => pose) } });
 }
 

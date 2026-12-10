@@ -17,7 +17,7 @@ const moduleRoots: Record<KclModule, string[]> = {
 };
 const shioriFile = /^(?:data\/content\/shiori\/(?:library|covers)\.json|public\/content\/shiori\/covers\/[a-f0-9]{64}\.(?:png|webp))$/;
 const kaoriFile = /^data\/content\/kaori\/catalog\.json$/;
-const yasuragiFile = /^(?:data\/content\/yasuragi\/(?:catalog\.json|v1\/catalog\.json|v[12]\/(?!catalog\.json$)[A-Za-z0-9][A-Za-z0-9_-]{0,79}\.json)|public\/content\/yasuragi\/(?:poses|covers)\/[a-f0-9]{64}\.(?:png|webp))$/;
+const yasuragiFile = /^(?:data\/content\/yasuragi\/(?:catalog\.json|v1\/catalog\.json|v[12]\/(?!catalog\.json$)[A-Za-z0-9][A-Za-z0-9_-]{0,79}\.json)|public\/content\/yasuragi\/(?:poses|covers|equipment)\/[a-f0-9]{64}\.(?:png|webp))$/;
 const safePath = /^(?:data|public)\/content\/[a-z0-9_-]+\/[A-Za-z0-9_./-]+$/;
 const hash = /^[a-f0-9]{64}$/;
 const gitOid = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;

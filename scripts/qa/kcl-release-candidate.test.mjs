@@ -58,6 +58,14 @@ test('isolated Git candidate freezes only selected module files and detects stal
       files: v1Files.map(path => ({ path, bytes, sha256: sha(bytes) })) };
     const v1Frozen = await freezeKclCandidate(repo, [v1Projected]);
     assert.deepEqual(v1Frozen.files.map(item => item.path), v1Files);
+    const equipmentPath = `public/content/yasuragi/equipment/${sha(bytes)}.png`;
+    const equipmentFrozen = await freezeKclCandidate(repo, [{ ...v1Projected, files: [
+      ...v1Projected.files, { path: equipmentPath, bytes, sha256: sha(bytes) },
+    ] }]);
+    assert.ok(equipmentFrozen.files.some(item => item.path === equipmentPath));
+    await assert.rejects(() => freezeKclCandidate(repo, [{ ...v1Projected, files: [
+      { path: 'public/content/yasuragi/equipment/private.png', bytes, sha256: sha(bytes) },
+    ] }]), /Invalid KCL projection file/);
     await assert.rejects(() => freezeKclCandidate(repo, [{ ...v1Projected, files: [
       { path: 'data/content/yasuragi/v1/private/secret.json', bytes, sha256: sha(bytes) },
     ] }]), /Invalid KCL projection file/);

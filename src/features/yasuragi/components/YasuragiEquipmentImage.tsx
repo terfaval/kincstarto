@@ -19,10 +19,10 @@ const shapes: Record<string, string> = {
   "csuklótámasz": "M20 49Q32 26 54 27Q76 26 88 49L78 62H30Z M32 49Q54 37 76 49",
 };
 /** Same public prop artwork contract in detail and player; no private image access. */
-export default function YasuragiEquipmentImage({ label }: { label: string }) {
+export default function YasuragiEquipmentImage({ label, src }: { label: string; src?: string | null }) {
   const known = ALLOWED_PROPS.includes(label);
   const [failedPath, setFailedPath] = useState<string | null>(null);
-  const path = known ? `/yogi/props/${propLabelToSlug(label)}.png` : null;
+  const path = src ?? (known ? `/yogi/props/${propLabelToSlug(label)}.png` : null);
   return path && failedPath !== path ? <img src={path} alt="" onError={() => setFailedPath(path)} /> :
     known && Object.hasOwn(shapes,label) ? <svg viewBox="0 0 108 80" aria-hidden="true"><path d={shapes[label]} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg> : <span aria-hidden="true">—</span>;
 }

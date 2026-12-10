@@ -50,7 +50,7 @@ export default async function YasuragiPracticeDetailPage({ params }: Props) {
       const poses = Object.fromEntries(Object.entries(local.poses).map(([id, pose]) => [id, { id, name: pose.name, imageUrl: pose.imageUrl }]));
       return <YasuragiPracticeDetail {...facts} mode="public" isAdmin
         accent={visualVariant(practiceId)} backHref="/yasuragi" backLabel="Vissza a gyakorlásokhoz"
-        v2={{ ...facts, coverUrl: local.coverUrl, poses, posePreviewsUnavailable: false }}
+        v2={{ ...facts, coverUrl: local.coverUrl, poses, equipment: local.equipment, posePreviewsUnavailable: false }}
         startHref={`/yasuragi/${encodeURIComponent(practiceId)}/play`} startLabel="Indítás" />;
     }
     notFound();
@@ -64,7 +64,7 @@ export default async function YasuragiPracticeDetailPage({ params }: Props) {
       const poses = Object.fromEntries(Object.entries(release.poses).map(([id, pose]) => [id, { id, name: pose.name, imageUrl: pose.imageUrl }]));
       return <YasuragiPracticeDetail {...facts} mode="public" isAdmin={await isAdminRequest()}
         accent={visualVariant(practiceId)} backHref="/yasuragi" backLabel="Vissza a gyakorlásokhoz"
-        v2={{ ...facts, coverUrl: release.coverUrl, poses, posePreviewsUnavailable: false }}
+        v2={{ ...facts, coverUrl: release.coverUrl, poses, equipment: release.equipment, posePreviewsUnavailable: false }}
         startHref={`/yasuragi/${encodeURIComponent(practiceId)}/play`} startLabel="Indítás" />;
     }
   }

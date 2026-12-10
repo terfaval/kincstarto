@@ -21,14 +21,14 @@ export default async function YasuragiPublicPlayer({ params }: Props) {
   if (mode === "local") {
     if (!(await isAdminRequest())) notFound();
     const local = await readLocalKclAcceptedV2(practiceId);
-    if (local) return <YasuragiV2Player key={local.summary.releaseId} script={local.script} poses={local.poses} switchGuides={local.switchGuides} mode="public" returnHref={`/yasuragi/${encodeURIComponent(practiceId)}`} />;
+    if (local) return <YasuragiV2Player key={local.summary.releaseId} script={local.script} poses={local.poses} switchGuides={local.switchGuides} equipmentRecords={local.equipment} mode="public" returnHref={`/yasuragi/${encodeURIComponent(practiceId)}`} />;
     notFound();
   }
   if (mode === "repo" || mode === "gradual") {
     const listed = await listRepoKclV2Practices();
     if (listed.some(item => item.practiceId === practiceId)) {
       const publicV2 = await readRepoKclV2Practice(process.cwd(), practiceId);
-      return <YasuragiV2Player key={practiceId} script={publicV2.script} poses={publicV2.poses} switchGuides={publicV2.switchGuides} mode="public" returnHref={`/yasuragi/${encodeURIComponent(practiceId)}`} />;
+      return <YasuragiV2Player key={practiceId} script={publicV2.script} poses={publicV2.poses} switchGuides={publicV2.switchGuides} equipmentRecords={publicV2.equipment} mode="public" returnHref={`/yasuragi/${encodeURIComponent(practiceId)}`} />;
     }
   }
   const release = mode === "repo"

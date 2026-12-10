@@ -12,6 +12,7 @@ import {
   type V2Event, type V2Session, type V2HoldSwitch,
 } from "../lib/practice-v2-runtime";
 import YasuragiEquipmentImage from "./YasuragiEquipmentImage";
+import type { KclEquipmentView } from "@/lib/kclYasuragiEquipment";
 import { holdSwitchChoices, requestableHoldSwitch, type V2HoldSwitchGuides } from "../lib/practice-v2-hold-switch";
 import { advanceBrowserClock } from "../lib/practice-v2-browser-clock";
 import { mountMiniWindow, requestMiniWindow, supportsMiniWindow, type MiniWindowHost } from "../lib/practice-v2-mini-window";
@@ -31,12 +32,13 @@ type Props = {
   script: V2Practice;
   poses: Record<string, PosePreview>;
   switchGuides: V2HoldSwitchGuides;
+  equipmentRecords?: Readonly<Record<string, KclEquipmentView>>;
   mode: "private-preview" | "public";
   returnHref?: string;
 };
 
 /** Player-shaped private browser rehearsal; no saved state, telemetry, or release reads. */
-export default function YasuragiV2Player({ script, poses, switchGuides, mode, returnHref: requestedReturnHref }: Props) {
+export default function YasuragiV2Player({ script, poses, switchGuides, equipmentRecords, mode, returnHref: requestedReturnHref }: Props) {
   const router = useRouter();
   const returnHref = requestedReturnHref ?? (mode === "public" ? "/yasuragi" : ADMIN_RETURN);
   const [session, setSession] = useState<V2Session>(() => createV2Session(script));
@@ -477,7 +479,7 @@ export default function YasuragiV2Player({ script, poses, switchGuides, mode, re
                       setLoadedExitImages(previous => previous.has(key) ? previous : new Set([...previous, key]));
                     }
                   }} onError={() => noteImageFailed(poseId)}/> : <span className={styles.missing}>Kép nem érhető el: {poseId}</span>}
-                  {index === 0 && visibleEquipment.length > 0 && !info && <button type="button" ref={equipmentTriggerRef} className={styles.equipmentButton} aria-controls="yasuragi-equipment-tip" aria-expanded={equipment !== null} aria-label="Eszköztipp" onClick={() => setEquipment(current => current ? null : visibleEquipment[0])}><YasuragiEquipmentImage label={visibleEquipment[0].catalogKey}/></button>}
+                  {index === 0 && visibleEquipment.length > 0 && !info && <button type="button" ref={equipmentTriggerRef} className={styles.equipmentButton} aria-controls="yasuragi-equipment-tip" aria-expanded={equipment !== null} aria-label="Eszköztipp" onClick={() => setEquipment(current => current ? null : visibleEquipment[0])}><YasuragiEquipmentImage label={visibleEquipment[0].catalogKey} src={equipmentRecords?.[visibleEquipment[0].catalogKey]?.imageUrl}/></button>}
                 </div>
                 <figcaption className={view.exitStep ? styles.exitPoseCaption : styles.srOnly}>{view.exitStep ? (view.visiblePoseIds.length > 1 ? `${index + 1}. ` : "") : node?.type === "sequence" && <span className={styles.srOnly}>{index + 1}. kép: </span>}{pose?.name ?? poseId}</figcaption>
                 {node?.type === "hold" && alternatives.length > 1 && view.phase === "active" && !info && <div className={styles.holdVariants}>
@@ -503,8 +505,8 @@ export default function YasuragiV2Player({ script, poses, switchGuides, mode, re
             <button type="button" aria-label="Eszköztipp bezárása" onClick={closeEquipment}>✕</button>
             <span className={styles.equipmentEyebrow}>ESZKÖZTIPP · NEM ÁLLÍTJA MEG AZ ÓRÁT</span>
             <div className={styles.tipBody}>
-              <div className={styles.tipArtwork}><YasuragiEquipmentImage label={equipment.catalogKey}/></div>
-              <div className={styles.tipCopy}><strong>{equipment.catalogKey}</strong><p>{equipment.tip}</p></div>
+              <div className={styles.tipArtwork}><YasuragiEquipmentImage label={equipment.catalogKey} src={equipmentRecords?.[equipment.catalogKey]?.imageUrl}/></div>
+              <div className={styles.tipCopy}><strong>{equipmentRecords?.[equipment.catalogKey]?.label ?? equipment.catalogKey}</strong><p>{equipment.tip}</p></div>
             </div>
             {visibleEquipment.length > 1 && <div className={styles.tipChoices}>{visibleEquipment.map(item => <button type="button" key={item.catalogKey} onClick={() => setEquipment(item)} aria-pressed={equipment.catalogKey === item.catalogKey}>{item.catalogKey}</button>)}</div>}
           </aside>}

@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { fileWorkspace, kclLocalRoot } from "./kclWorkspace";
+import { resolveKclEquipmentDependencies } from "./kclYasuragiEquipment";
 import { readAcceptedV2 } from "./kclYasuragiAccepted";
 import { readKclPoseCatalogue } from "./kclYasuragiCatalogue";
 import { verifyKclLocalPoseImages } from "./kclYasuragiImages";
@@ -40,6 +41,7 @@ export async function readKclV2InventoryForSource(practiceId: string, draftId: s
   const referenced = new Set([...preliminary.requiredPoseIds, ...preliminary.alternativePoseIds]);
   const evidence = await verifyKclLocalPoseImages(repo, catalogue.poses.filter(pose => referenced.has(pose.id)));
   const inventory = inspectKclV2Inventory(draft.script, catalogue.poses, evidence.verified);
+  const equipment = await resolveKclEquipmentDependencies(inventory.equipmentKeys, repo);
   const coverId = draft.script.catalogue.coverAssetId;
   const cover = coverId ? await readPrivateYasuragiCover(coverId) : null;
   if (coverId && !cover) throw new Error("V2 cover asset missing");
@@ -55,6 +57,7 @@ export async function readKclV2InventoryForSource(practiceId: string, draftId: s
   const catalogueAfter = await readKclPoseCatalogue();
   if (catalogueAfter?.sha !== catalogue.sha) throw new Error("Yasuragi catalogue changed during inventory");
   return { practiceId, draftId: draft.draftId, draftSha: draft.sha256, catalogueSha: catalogue.sha,
-    catalogueProvenance: catalogue.source, imageHashes: evidence.hashes, dependentPoseHashes, dependentPoseSemanticHashes, coverHash, inventory };
+    catalogueProvenance: catalogue.source, imageHashes: evidence.hashes, dependentPoseHashes, dependentPoseSemanticHashes,
+    equipmentSemanticHashes: equipment.semanticHashes, equipmentImageHashes: equipment.imageHashes, coverHash, inventory };
   });
 }

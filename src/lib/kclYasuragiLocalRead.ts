@@ -10,6 +10,7 @@ import { inspectPracticeV2 } from "@/features/yasuragi/lib/practice-v2-validator
 import { coverPrivatePreviewUrl } from "@/features/yasuragi/lib/practice-cover-id";
 import type { PublicPracticeSummary } from "@/features/yasuragi/lib/practice-release-core";
 import { ALLOWED_PROPS } from "./yogiPropCatalog";
+import { resolveKclEquipmentDependencies } from "./kclYasuragiEquipment";
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/;
 
@@ -34,6 +35,9 @@ export async function readLocalKclAcceptedV2(practiceId: string, repo = process.
   const ids = new Set([...snapshot.inventory.requiredPoseIds, ...snapshot.inventory.alternativePoseIds]);
   const poses = Object.fromEntries(Object.entries(all).filter(([id]) => ids.has(id)));
   const guides = buildKclV2HoldSwitchGuides(report.script, catalogue.poses, poses, new Set(Object.keys(snapshot.imageHashes)));
+  const equipment = await resolveKclEquipmentDependencies(snapshot.inventory.equipmentKeys, repo);
+  if (JSON.stringify(equipment.semanticHashes) !== JSON.stringify(snapshot.equipmentSemanticHashes) ||
+      JSON.stringify(equipment.imageHashes) !== JSON.stringify(snapshot.equipmentImageHashes)) throw new Error("Accepted local equipment changed");
   const coverUrl = coverPrivatePreviewUrl(draft.script.catalogue.coverAssetId);
   const summary: PublicPracticeSummary = { practiceId, title: draft.script.title, version: draft.script.version,
     durationSec: report.report.durationEstimate.typicalSec, publishedAt: accepted.acceptedAt, releaseId: accepted.sha, coverUrl };
@@ -44,7 +48,7 @@ export async function readLocalKclAcceptedV2(practiceId: string, repo = process.
   ]);
   if (!acceptanceAfter?.current || acceptanceAfter.sha !== accepted.sha ||
       JSON.stringify(snapshotAfter) !== JSON.stringify(snapshot)) throw new Error("Accepted local v2 source changed during playback read");
-  return { summary, script: report.script, report: report.report, poses, switchGuides: guides, coverUrl };
+  return { summary, script: report.script, report: report.report, poses, switchGuides: guides, coverUrl, equipment: equipment.localRecords };
   });
 }
 

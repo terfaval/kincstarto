@@ -15,6 +15,7 @@ import { saveKclPoseImageAsset } from '../../src/lib/kclYasuragiImages.ts';
 import { savePrivateYasuragiCover } from '../../src/features/yasuragi/lib/practice-cover-store.ts';
 import { listLocalKclAcceptedV2, readLocalKclAcceptedV2 } from '../../src/lib/kclYasuragiLocalRead.ts';
 import { fileWorkspace } from '../../src/lib/kclWorkspace.ts';
+import { readEquipmentCatalogue, saveEquipmentCatalogue } from '../../src/lib/kclEquipmentStore.ts';
 
 test('selected fixture draft reads one local canonical pose and verified image without repo writes', async () => {
   const root = await mkdtemp(join(tmpdir(), 'kcl01-read-workspace-'));
@@ -31,13 +32,16 @@ test('selected fixture draft reads one local canonical pose and verified image w
     const coverBytes = await sharp({ create: { width: 400, height: 240, channels: 4, background: '#ffffff' } }).png().toBuffer();
     const cover = await savePrivateYasuragiCover(coverBytes);
     const privateImage = await saveKclPoseImageAsset(imageBytes, 'png');
+    const equipmentBefore = await readEquipmentCatalogue(root);
+    await saveEquipmentCatalogue(root, equipmentBefore, { ...equipmentBefore.catalogue,
+      records: equipmentBefore.catalogue.records.map(row => row.key === 'takaró' ? { ...row, imageRef: privateImage.url } : row) });
     altPose.mannequin_angled = { ...altPose.mannequin_angled, status: 'verified', asset_ref: privateImage.url };
     await initializeKclPoseCatalogue([pose, altPose], 'fixture');
     await mkdir(join(repo, 'public/yogi-images'), { recursive: true });
     await writeFile(join(repo, 'public/yogi-images/fixture.png'), imageBytes);
     const text = { full: 'Lassan mozogj.', mini: 'Lassan.' };
     const script = { format: 'yasuragi.practice.v2', status: 'draft', version: '2.0-fixture', practiceId: 'kcl_read_fixture', title: 'Próba', locale: 'hu-HU',
-      catalogue: { summaryShort: 'Technikai próba.', intensity: 'gentle', primaryTimeOfDay: 'evening', coverAssetId: cover.assetId }, entry: { type: 'direct', nextNodeId: 'begin' }, endNodeId: 'END',
+      catalogue: { summaryShort: 'Technikai próba.', intensity: 'gentle', primaryTimeOfDay: 'evening', coverAssetId: cover.assetId, equipmentKeys: ['takaró'] }, entry: { type: 'direct', nextNodeId: 'begin' }, endNodeId: 'END',
       nodes: [{ id: 'begin', type: 'hold', name: 'Kezdés', poseId: pose.id, alternatives: [altPose.id], timing: { mode: 'fixed', durationSec: 60 }, guidance: { t: text, cues: [] }, nextNodeId: 'END' }] };
     const draft = await savePracticeV2Draft(script);
     await selectAcceptedV2(null, draft.draftId, draft.sha256);
@@ -53,6 +57,7 @@ test('selected fixture draft reads one local canonical pose and verified image w
     assert.equal(accepted.current, true);
     assert.equal((await listLocalKclAcceptedV2(repo))[0].practiceId, script.practiceId);
     assert.equal((await readLocalKclAcceptedV2(script.practiceId, repo)).coverUrl, `/api/admin/yasuragi/covers?id=${cover.assetId}`);
+    assert.equal((await readLocalKclAcceptedV2(script.practiceId, repo)).equipment.takaró.imageUrl, privateImage.url);
     assert.equal(accepted.readyForRelease, false);
     assert.equal((await readKclV2Acceptance(script.practiceId, repo)).sha, accepted.sha);
     const snapshotLock = join(root, 'yasuragi', 'snapshot-guard.json.lock');
@@ -111,12 +116,14 @@ test('selected fixture draft reads one local canonical pose and verified image w
     assert.ok(projection.files.some(item => item.path === `data/content/yasuragi/v2/${script.practiceId}.json`));
     assert.equal(JSON.parse(projection.files.find(item => item.path === 'data/content/yasuragi/catalog.json').bytes).practices[0].title, script.title);
     assert.ok(projection.files.some(item => /^public\/content\/yasuragi\/poses\/[a-f0-9]{64}\.png$/.test(item.path)));
+    assert.ok(projection.files.some(item => item.path === `public/content/yasuragi/equipment/${privateImage.sha}.png`));
     assert.ok(!projection.files.some(item => /private|draft|accepted-practices/.test(item.path)));
     await selectAcceptedV2((await readAcceptedV2()).sha, secondDraft.draftId, secondDraft.sha256);
     const secondInventory = await readKclV2Inventory(secondScript.practiceId, repo);
     const secondAccepted = await acceptKclV2Practice(secondScript.practiceId, null,
       { fullPreviewChecked: true, miniPreviewChecked: true, ownerAccepted: true }, repo, secondInventory.inventorySha);
     const independentScript = { ...script, practiceId: 'kcl_independent_fixture', title: 'Független',
+      catalogue: { ...script.catalogue, equipmentKeys: [] },
       nodes: [{ ...script.nodes[0], poseId: secondPose.id, alternatives: [fourthPose.id] }] };
     const independentDraft = await savePracticeV2Draft(independentScript);
     await selectAcceptedV2((await readAcceptedV2()).sha, independentDraft.draftId, independentDraft.sha256);
@@ -164,6 +171,20 @@ test('selected fixture draft reads one local canonical pose and verified image w
     assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, false, 'corrupt image bytes cannot inherit acceptance');
     await historicalStore.cas(imageKey, (await historicalStore.read(imageKey)).sha, nextBytes);
     assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, true);
+    const equipmentNow = await readEquipmentCatalogue(root);
+    await saveEquipmentCatalogue(root, equipmentNow, { ...equipmentNow.catalogue, records: equipmentNow.catalogue.records.map(row =>
+      row.key === 'takaró' ? { ...row, use: `${row.use} Szerkesztett.` } : row) });
+    assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, false, 'used equipment meaning needs review');
+    assert.equal((await readKclV2Acceptance(secondScript.practiceId, repo)).current, false);
+    assert.equal((await readKclV2Acceptance(independentScript.practiceId, repo)).current, true);
+    await saveEquipmentCatalogue(root, await readEquipmentCatalogue(root), equipmentNow.catalogue);
+    assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, true);
+    const equipmentReplacement = await saveKclPoseImageAsset(await sharp({ create: { width: 2, height: 2, channels: 4, background: '#dddddd' } }).png().toBuffer(), 'png');
+    const equipmentImageBefore = await readEquipmentCatalogue(root);
+    await saveEquipmentCatalogue(root, equipmentImageBefore, { ...equipmentImageBefore.catalogue, records: equipmentImageBefore.catalogue.records.map(row =>
+      row.key === 'takaró' ? { ...row, imageRef: equipmentReplacement.url } : row) });
+    assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, true, 'approved equipment image remains visual-only');
+    assert.equal((await readLocalKclAcceptedV2(script.practiceId, repo)).equipment.takaró.imageUrl, equipmentReplacement.url);
     for (const file of projection.files) {
       const target = join(repo, ...file.path.split('/'));
       await mkdir(join(target, '..'), { recursive: true });
@@ -176,6 +197,11 @@ test('selected fixture draft reads one local canonical pose and verified image w
     delete process.env.KCL_LOCAL_MODE;
     assert.equal((await listRepoKclV2Practices(repo))[0].practiceId, script.practiceId);
     const publicPractice = await readRepoKclV2Practice(repo, script.practiceId);
+    assert.equal(publicPractice.equipment.takaró.imageUrl, `/content/yasuragi/equipment/${privateImage.sha}.png`);
+    const equipmentFile = join(repo, 'public/content/yasuragi/equipment', `${privateImage.sha}.png`);
+    await writeFile(equipmentFile, 'corrupted');
+    await assert.rejects(() => readRepoKclV2Practice(repo, script.practiceId), /Corrupt public v2 equipment image/);
+    await writeFile(equipmentFile, imageBytes);
     assert.equal(publicPractice.coverUrl, `/content/yasuragi/covers/${cover.assetId.slice(3, 67)}.png`);
     const coverFile = join(repo, 'public/content/yasuragi/covers', `${cover.assetId.slice(3, 67)}.png`);
     await writeFile(coverFile, 'corrupted');

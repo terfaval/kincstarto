@@ -14,6 +14,7 @@ import { activeV2HoldSwitchPoseIds, type V2HoldSwitchGuides } from "@/features/y
 import { inspectPracticeV2 } from "@/features/yasuragi/lib/practice-v2-validator";
 import { readPrivateYasuragiCover } from "@/features/yasuragi/lib/practice-cover-store";
 import { parseCoverAssetId } from "@/features/yasuragi/lib/practice-cover-id";
+import { resolveKclEquipmentDependencies } from "./kclYasuragiEquipment";
 
 const digest = (data: Uint8Array | string) => createHash("sha256").update(data).digest("hex");
 const json = (value: unknown) => Buffer.from(`${JSON.stringify(value, null, 2)}\n`, "utf8");
@@ -33,9 +34,10 @@ export async function projectKclYasuragi(repo = process.cwd()) {
   const files: Projected[] = [];
   const add = (path: string, bytes: Buffer) => files.push({ path, bytes, sha256: digest(bytes) });
   const assets = new Set<string>();
+  const equipmentAssets = new Set<string>();
   const covers = new Set<string>();
   const summaries: Array<{ practiceId: string; title: string; summaryShort: string; version: string; durationSec: number; publishedAt: string; releaseId: string; coverUrl: string | null }> = [];
-  const sources: Array<{ practiceId: string; sha: string }> = [];
+  const sources: Array<{ practiceId: string; sha: string; equipmentSha: string }> = [];
   const acceptedDraftIds: string[] = [];
   const previewAll = buildYasuragiPosePreviews(catalogue.poses);
   for (const name of names) {
@@ -44,6 +46,10 @@ export async function projectKclYasuragi(repo = process.cwd()) {
     if (!accepted?.current) throw new Error(`Stale accepted v2 practice: ${practiceId}`);
     const snapshot = await readKclV2InventoryForSource(practiceId, accepted.draftId, accepted.sourceSha, repo);
     if (!snapshot.inventory.readyForOwnerReview || snapshot.catalogueSha !== catalogue.sha) throw new Error("V2 dependency snapshot changed");
+    const equipment = await resolveKclEquipmentDependencies(snapshot.inventory.equipmentKeys, repo);
+    if (JSON.stringify(equipment.semanticHashes) !== JSON.stringify(snapshot.equipmentSemanticHashes) ||
+        JSON.stringify(equipment.imageHashes) !== JSON.stringify(snapshot.equipmentImageHashes)) throw new Error("V2 equipment changed during projection");
+    for (const file of equipment.files) if (!equipmentAssets.has(file.path)) { files.push(file); equipmentAssets.add(file.path); }
     const draft = await readPracticeV2Draft(accepted.draftId);
     if (!draft || draft.sha256 !== accepted.sourceSha) throw new Error("V2 source changed");
     const coverId = draft.script.catalogue.coverAssetId;
@@ -81,13 +87,13 @@ export async function projectKclYasuragi(repo = process.cwd()) {
       guides[id] = { name: pose.name_hu, imageUrl: preview.imageUrl, setup: pose.setup, entry: pose.entry, exit: pose.exit,
         painNotes: pose.pain_notes, validated: pose.validated };
     }
-    add(`data/content/yasuragi/v2/${practiceId}.json`, json({ format: "kcl.yasuragi.public-v2.v1", practiceId,
-      script: draft.script, poses, switchGuides: guides, coverUrl }));
+    add(`data/content/yasuragi/v2/${practiceId}.json`, json({ format: "kcl.yasuragi.public-v2.v2", practiceId,
+      script: draft.script, poses, switchGuides: guides, equipment: equipment.publicRecords, coverUrl }));
     const report = inspectPracticeV2(draft.script, { poses }).report;
     if (!report.ok || !report.durationEstimate) throw new Error("Invalid v2 duration projection");
     summaries.push({ practiceId, title: draft.script.title, summaryShort: draft.script.catalogue.summaryShort, version: draft.script.version,
       durationSec: report.durationEstimate.typicalSec, publishedAt: accepted.acceptedAt, releaseId: accepted.sha, coverUrl });
-    sources.push({ practiceId, sha: accepted.sha });
+    sources.push({ practiceId, sha: accepted.sha, equipmentSha: digest(json({ semantic: equipment.semanticHashes, images: equipment.imageHashes })) });
     acceptedDraftIds.push(accepted.draftId);
   }
   add("data/content/yasuragi/catalog.json", json({ format: "kcl.yasuragi.catalog.v1", practices: summaries }));
@@ -108,7 +114,7 @@ export async function projectKclYasuragi(repo = process.cwd()) {
   if (after?.sha !== catalogue.sha) throw new Error("Yasuragi catalogue changed during projection");
   files.sort((a, b) => a.path.localeCompare(b.path));
   return { module: "yasuragi" as const, readyForRelease: false, acceptedSha: digest(json({ catalogueSha: catalogue.sha, sources, legacySha: legacy?.sha ?? null })),
-    files, counts: { practices: summaries.length, poses: assets.size, covers: covers.size, legacyPractices: legacyPracticeCount },
+    files, counts: { practices: summaries.length, poses: assets.size, equipmentImages: equipmentAssets.size, covers: covers.size, legacyPractices: legacyPracticeCount },
     missingLegacyInventory: !legacy, provenance: "fixture" as const,
     releaseBlockers: ["A v2 elfogadási proveniencia és a végleges kép-/eszközprojekció kiadási kapuja még nincs megvalósítva.",
       ...(!legacy ? ["A natív v1 migrációs leltár hiányzik."] : legacy.source !== "verified-live" ? ["A natív v1 leltár még nem igazolt éles átvétel."] : [])],
