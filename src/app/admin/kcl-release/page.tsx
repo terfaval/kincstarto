@@ -16,11 +16,12 @@ import { requestedKclModules } from "@/lib/kclReleaseSelection";
 import { frozenFileSummary, releaseFileSummary, releaseModuleLabels, releaseModuleLinks, releaseRecordChanges, releaseSize, type ReleaseChange } from "@/lib/kclReleaseOverview";
 import { readKclGitOverview } from "@/lib/kclReleaseGitOverview";
 import KclReleaseFreeze from "./KclReleaseFreeze";
+import KclReleaseJournalControls from "./KclReleaseJournalControls";
 import styles from "./release.module.css";
 
 export const metadata: Metadata = { title: "KCL Kiadáskezelő · Kincstartó", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
-type Props = { searchParams: Promise<{ modules?: string | string[]; submitted?: string | string[] }> };
+type Props = { searchParams: Promise<{ modules?: string | string[]; submitted?: string | string[]; candidateSha?: string | string[] }> };
 const modules = ["shiori", "yasuragi", "kaori"] as const;
 const changeLabels = { added: "Új", removed: "Eltávolított", changed: "Módosult" } as const;
 const fileLabels = { add: "Új", modify: "Módosul", same: "Változatlan" } as const;
@@ -66,6 +67,7 @@ export default async function KclReleasePage({ searchParams }: Props) {
   if (yasuragi?.readyForRelease) projections.push(yasuragi);
   const ready = projections.map(item => item.module);
   const query = await searchParams;
+  const journalCandidate = typeof query.candidateSha === "string" && /^[a-f0-9]{64}$/.test(query.candidateSha) ? query.candidateSha : null;
   const requested = requestedKclModules(query.modules, query.submitted, ready);
   const selected = projections.filter(item => requested.includes(item.module));
   let frozen: Awaited<ReturnType<typeof freezeKclCandidate>> | null = null;
@@ -95,6 +97,8 @@ export default async function KclReleasePage({ searchParams }: Props) {
     <Link href="/admin">← Admin főmenü</Link>
     <header><span className={styles.eyebrow}>KCL-01 · HELYI ELŐNÉZET</span><h1>Kiadáskezelő</h1><p>Az elfogadott helyi tartalom teljes modulonként kerülhet kiadásra. A szerkesztés alatt álló verziók nem kerülnek a jelöltbe.</p><p className={styles.note}>Ez csak olvasható előnézet, nem kiadási művelet. A jelenleg telepített verziót nem ellenőrzi.</p></header>
     <section className={styles.summary} aria-label="Kiadási állapot"><div><strong>{ready.length} / {modules.length}</strong><span>tartalmilag kész modul</span></div><div><strong>{selected.length}</strong><span>kijelölt modul</span></div><div><strong>{git ? git.blockers.length : "—"}</strong><span>észlelt helyi Git-akadály</span></div></section>
+    <section className={styles.panel}><h2>Tartós jelölt megnyitása</h2><form method="get"><label>Jelölt SHA <input name="candidateSha" defaultValue={journalCandidate ?? ""} pattern="[a-f0-9]{64}" required /></label><button type="submit">Journal megnyitása</button></form>
+      {journalCandidate && <KclReleaseJournalControls candidateSha={journalCandidate} />}</section>
     <form method="get" className={styles.form}>
       <input type="hidden" name="submitted" value="1" />
       <section aria-label="Modulonkénti tartalom" className={styles.modules}>

@@ -48,7 +48,10 @@ export async function GET(request: Request) {
     return reply({ candidateSha, state: journal.state, createdAt: journal.createdAt,
       modules: journal.candidate.modules, branch: journal.candidate.branch, head: journal.candidate.head,
       files: journal.candidate.files, removed: journal.candidate.removed,
-      rollbackOf: journal.rollbackOf ?? null, commit: journal.commit ?? null, recoveryReason: journal.recoveryReason ?? null });
+      rollbackOf: journal.rollbackOf ?? null, commit: journal.commit ?? null, recoveryReason: journal.recoveryReason ?? null,
+      gitAvailable: process.env.KCL_RELEASE_GIT_ENABLED === "1" &&
+        process.env.KCL_RELEASE_APPROVED_REMOTE === journal.remoteUrl &&
+        process.env.KCL_RELEASE_APPROVED_BRANCH === journal.candidate.branch });
   } catch { return reply({ error: "Frozen candidate is missing or inconsistent" }, 409); }
 }
 

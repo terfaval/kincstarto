@@ -2,6 +2,13 @@
 
 Állapot: fejlesztés alatt. Az éles leltárból történő átvétel, hárommodulos kiadás és forrásváltás nincs végrehajtva. A mérföldkövek pontos állapota a [KCL01_IMPLEMENTATION_LOG.md](./KCL01_IMPLEMENTATION_LOG.md) fájlban van.
 
+## Tartós kiadásjelölt és izolált Git-próba
+
+- A hitelesített `/admin/kcl-release` előnézet továbbra is csak olvas; a külön **Jelölt befagyasztása** gomb a `POST /api/admin/kcl/release` útvonalon, az előnézet pontos SHA-jával és modulválasztásával a külső munkatár `releases/` névterébe ír. A `GET /api/admin/kcl/release?candidateSha=<sha>` restart után hash-ellenőrzötten olvassa vissza a journal állapotát. A jelölt SHA-ja alapján az oldalon a journal újra megnyitható.
+- A Git-műveletek API-ja külön `/api/admin/kcl/release/transaction`. Csak helyi tartalommódban, `KCL_RELEASE_GIT_ENABLED=1`, valamint a pontos `KCL_RELEASE_APPROVED_REMOTE` és `KCL_RELEASE_APPROVED_BRANCH` egyezésekor érhető el. Az admin session, azonos eredetű kérés és műveletenkénti külön `X-KCL-Release-Confirmed` érték szükséges. A lehetséges műveletek: `commit`, `recover`, `push`, `reconcile`, `prepare-rollback`. Az aktuális checkoutban ezt a kapcsolót **ne kapcsold be**; éles push nincs engedélyezve. A teszt csak izolált fixture-repót és bare remote-ot használ.
+- A `commit` csak a frozen jelölt pontos bájtjait stage-eli és új helyi tartalomcommitot készít. A `push` külön megerősítés és távoli readback; bizonytalan kimenetnél nincs automatikus ismétlés, csak `reconcile`. A `prepare-rollback` kizárólag pusholt, aktuális HEAD-ű kiadásból, kiválasztott modulokra készít új forward jelöltet; az editorial workspace megmarad. A Git-tranzakciók sem bizonyítanak deployt vagy éles adatforrásváltást.
+- Ellenőrzés: `node --experimental-strip-types --import ./scripts/qa/kaori-ts-import-hook.mjs --experimental-loader ./scripts/qa/shiori-cover-test-loader.mjs --test scripts/qa/kcl-release-journal.test.mjs scripts/qa/kcl-release-transaction.test.mjs scripts/qa/kcl-release-api-boundary.test.mjs`; a HTTP negatív kapu `node --experimental-strip-types --test scripts/qa/kcl-release-http-gates.test.mjs`. A pozitív termékbeli HTTP-tranzakciós és telepített állapot próbája még nyitott.
+
 ## Helyi források és határok
 
 - `KCL_LOCAL_MODE=1` és abszolút `KCL_WORKSPACE_DIR` együtt kell. A könyvtár a repón kívül legyen. A mód production környezetben zárt.

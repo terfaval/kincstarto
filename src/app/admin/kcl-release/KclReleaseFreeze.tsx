@@ -34,7 +34,7 @@ export default function KclReleaseFreeze({ candidateSha, modules, disabled }: Pr
     <button type="button" onClick={freeze} disabled={disabled || busy || state !== null}>
       {busy ? "Ellenőrzés és mentés…" : state ? "Befagyasztott jelölt" : "Jelölt befagyasztása"}
     </button>
-    {state && <p role="status">Tartós jelölt: <code>{candidateSha}</code> · {state}. A Git-index és a remote változatlan.</p>}
+    {state && <p role="status">Tartós jelölt: <code>{candidateSha}</code> · {state}. A Git-index és a remote változatlan. <a href={`/admin/kcl-release?candidateSha=${candidateSha}`}>Jelölt megnyitása</a></p>}
     {error && <p role="alert">{error}</p>}
   </div>;
 }

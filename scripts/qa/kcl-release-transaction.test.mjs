@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { persistKclReleaseJournal, readKclReleaseJournal } from '../../src/lib/kclReleaseJournal.ts';
 import { commitKclRelease, recoverKclRelease, pushKclRelease, reconcileKclPush } from '../../src/lib/kclReleaseTransaction.ts';
-import { prepareKclRollback } from '../../src/lib/kclReleaseRollback.ts';
+import { prepareKclRollback, readKclRollbackProjections } from '../../src/lib/kclReleaseRollback.ts';
 
 const run = promisify(execFile);
 const git = (repo, ...args) => run('git', ['-C', repo, ...args]);
@@ -76,6 +76,7 @@ test('isolated frozen journal commits exactly selected content once and leaves r
     await writeFile(join(root, 'yasuragi', 'practice-v2-drafts', 'new-draft.json'), 'editorial untouched');
     const rollback = await prepareKclRollback(root, repo, frozen.candidate.candidateSha, ['kaori']);
     assert.deepEqual(rollback.journal.candidate.modules, ['kaori']);
+    assert.deepEqual(await readKclRollbackProjections(root, repo, frozen.candidate.candidateSha, ['kaori']), rollback.projections);
     const rollbackCommit = await commitKclRelease(root, repo, rollback.journal.candidate.candidateSha, bare,
       async () => rollback.projections, true);
     assert.notEqual(rollbackCommit.commit, result.commit);
