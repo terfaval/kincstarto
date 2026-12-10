@@ -4,8 +4,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import yazl from "yazl";
+import { buildStartupZip } from "@/lib/kclStartupZip";
+import type { StartupFile, StartupContext } from "@/lib/kclStartupManifest";
 import type { SpiritLibrary } from "@/lib/spiritSchema";
-import { PREFIX, SHA, STYLE_VERSION, activeCoverForBook, assertRegistry, coverInputSha, displaySha, projectCoverBook, revisionId, transitionRegistry, type CoverRegistry, type CoverRevision } from "./core.ts";
+import { PREFIX, SHA, STYLE_VERSION, activeCoverForBook, assertRegistry, coverInputSha, coverVisibilitySha, displaySha, projectCoverBook, revisionId, transitionRegistry, type CoverRegistry, type CoverRevision } from "./core.ts";
 import { parseStrictJson, validateStartup, validateResult, verifyDescriptor, inspectReviewMarkdown, openCoverZip, type Descriptor } from "./package.ts";
 import { LIVING_STYLE, ILLUSTRATION_STYLE, FINISHED_STYLE, validFinishedDesign, type FinishedDesign, isLivingStyle, validIllustrationDesign, type IllustrationDesign, livingPalettes, livingSpinePalette, validFamilyPalette, type ActiveCoverView } from "./styles.ts";
 import { openDirectPayload } from "./direct-reader.ts";
@@ -123,6 +125,37 @@ export async function startupZip(store: CoverStore, ledger: Ledger) {
   zip.end();return zip.outputStream;
 }
 
+/** Outer KCL envelope for the native one-book direct contract; original ledger bytes remain authoritative. */
+export async function singleCoverStartupPackage(store: CoverStore, ledger: Ledger) {
+  const { startup } = ledger;
+  const finished = startup.styleVersion === FINISHED_STYLE;
+  if ((!finished && startup.styleVersion !== ILLUSTRATION_STYLE) || startup.books.length !== 1) throw new Error("Csak a kész front vagy a v3 egykönyves export csomagolható.");
+  const slot = startup.books[0];
+  const { styleBytes, instructionsBytes, referenceBytes } = styleResources(startup.styleVersion);
+  const nativeBytes = Buffer.from(JSON.stringify(startup), "utf8");
+  if (requireHash(nativeBytes) !== ledger.startupSha) throw new Error("Startup SHA mismatch");
+  verifyDescriptor(startup.styleSpec, styleBytes); verifyDescriptor(startup.instructions, instructionsBytes);
+  if (referenceBytes || startup.references.length) throw new Error("Unexpected Startup reference");
+  const resultFormat = finished ? "shiori.cover-direct.v3" : "shiori.cover-direct.v2";
+  const context: StartupContext = { taskId: startup.exportId, module: "shiori", task: finished ? "finished_cover" : "cover_illustration", createdAt: startup.createdAt, baseSha: startup.baseSha, targetIds: [slot.book.id], relatedIds: [], context: `Egy könyv: ${slot.book.title}. ${startup.styleVersion}; natív ledger: ${startup.exportId}.`, nativeFormat: startup.format, resultFormat, imageSlots: [slot.slotId], limitations: ["A natív JSON bájtjai változatlanok. A külső ZIP nem natív Result ZIP.", "A feliratok és a Hanko ellenőrzése, illetve a natív képátvétel és aktiválás a Borítóműhelyben történik."] };
+  const files: StartupFile[] = [
+    {path:"TASK.md",role:"task-brief",bytes:Buffer.from(`# Shiori – ${slot.book.title}\n\nExport: ${startup.exportId}\nStartup SHA-256: ${ledger.startupSha}\nKéphely: ${slot.slotId}\n\n${finished ? "Teljes, fedett, álló kész frontborító PNG." : "Önálló, feliratmentes illusztráció PNG a natív layout szerint."}\nA startup.json a natív szerződés, az instructions.md és style-spec.json az irányadó stílusanyag. A schemas/ mappa az aktuális natív sémákat tartalmazza. A GPT-ben készített PNG-t ugyanahhoz az exporthoz vedd át a Borítóműhelyben; a natív Resultot az app az eredeti ledgerből állítja elő. A korábbi master, ha szerepel, referencia, nem új elfogadás.\n`)},
+    {path:"startup.json",role:"native-startup",bytes:nativeBytes},
+    {path:"style-spec.json",role:"style-spec",bytes:styleBytes},
+    {path:"instructions.md",role:"native-instructions",bytes:instructionsBytes},
+    {path:"schemas/startup.schema.json",role:"native-startup-schema",bytes:readFileSync(join(resources,finished?"cover-startup-finished.schema.json":"cover-startup-v3.schema.json"))},
+    {path:"schemas/result.schema.json",role:"native-result-schema",bytes:readFileSync(join(resources,finished?"cover-finished-direct.schema.json":"cover-illustration-direct.schema.json"))},
+  ];
+  if (slot.existingArtwork) {
+    const art = slot.existingArtwork;
+    const saved = await store.read(assetPath("master",art.sha256,"png"),20_000_000);
+    if (!saved) throw new Error("Existing master missing");
+    verifyDescriptor(art,saved.bytes);
+    files.push({path:art.path,role:"existing-artwork",bytes:saved.bytes});
+  }
+  return buildStartupZip(context,files);
+}
+
 type Proposal = { slotId: string; bookId: string; coverInputSha: string; expectedActiveRevision: string | null; outcome: "proposal"; layout: "B" | "D" | "F"; palette: string; concept: string; artwork: Descriptor | {filename:string}; preview?: Descriptor; visualFamily?: string; reviewNotes?: string; typography?:LivingTypography; illustrationDesign?:IllustrationDesign; finishedDesign?:FinishedDesign };
 type Skipped = { slotId: string; bookId: string; coverInputSha: string; expectedActiveRevision: string | null; outcome: "skipped"; reason: string };
 type Result = { format: string; exportId: string; baseSha: string; styleVersion: string; origin: string; startupSha: string; covers: (Proposal | Skipped)[]; review?: Descriptor };
@@ -194,7 +227,7 @@ export async function preflightResult(store: CoverStore, live: LiveCatalog, zipP
         preview: await saveImmutable(store, "preview", rendered.preview, "webp", "image/webp"),
         thumbnail: await saveImmutable(store, "thumbnail", rendered.thumbnail, "webp", "image/webp"),
       };
-      const immutable = { bookId: slot.book.id, artworkSha: saved.master.hash, coverInputSha: slot.coverInputSha, displaySha: displaySha(slot.display), layout: item.layout, palette: item.palette, styleVersion:manifest.styleVersion, rendererVersion:finished ? FINISHED_RENDERER_VERSION : illustration ? illustrationRendererVersion(item.illustrationDesign!) : living ? LIVING_RENDERER_VERSION : RENDERER_VERSION, ...(finished ? {visualFamily:item.visualFamily,finishedDesign:item.finishedDesign} : illustration ? {visualFamily:item.visualFamily,illustrationDesign:item.illustrationDesign} : living ? {visualFamily:item.visualFamily,typography:item.typography??defaultLivingTypography} : {}) };
+      const immutable = { bookId: slot.book.id, artworkSha: saved.master.hash, coverInputSha: slot.coverInputSha, displaySha: displaySha(slot.display), visibilitySha: coverVisibilitySha(slot.book, slot.display), layout: item.layout, palette: item.palette, styleVersion:manifest.styleVersion, rendererVersion:finished ? FINISHED_RENDERER_VERSION : illustration ? illustrationRendererVersion(item.illustrationDesign!) : living ? LIVING_RENDERER_VERSION : RENDERER_VERSION, ...(finished ? {visualFamily:item.visualFamily,finishedDesign:item.finishedDesign} : illustration ? {visualFamily:item.visualFamily,illustrationDesign:item.illustrationDesign} : living ? {visualFamily:item.visualFamily,typography:item.typography??defaultLivingTypography} : {}) };
       const revision: CoverRevision = { ...immutable, revisionId: revisionId(immutable), status: "staged", parentRevision: slot.expectedActiveRevision, sourceExportId: manifest.exportId, createdAt: new Date().toISOString(), concept: item.concept, assets: { master: saved.master.hash, ...(saved.importedPreview ? {importedPreview:saved.importedPreview.hash} : {}), composed: saved.composed.hash, preview: saved.preview.hash, thumbnail: saved.thumbnail.hash } };
       prepared.push({ slotId: item.slotId, bookId: item.bookId, revision, ...("contrastReport" in rendered && rendered.contrastReport ? {contrastReport:rendered.contrastReport}:{}), paths: Object.fromEntries(Object.entries(saved).map(([role, asset]) => [role, asset.path])) });
     }
@@ -262,7 +295,11 @@ export async function applyTransition(store: CoverStore, live: LiveCatalog, expe
       if (!revision || !source) throw new Error("Aktiválás: könyv vagy revízió hiányzik.");
       if (action === "activate" && revision.parentRevision !== (registry.activeRevisionByBook[revision.bookId] ?? null)) throw new Error("Az export expectedActiveRevision értéke elavult; új export szükséges.");
       const projected = projectCoverBook(source as unknown as Record<string, unknown>, revision.styleVersion);
-      if (revision.coverInputSha !== coverInputSha(projected.book, projected.display) || revision.displaySha !== displaySha(projected.display)) throw new Error("Elavult címsor vagy könyvinput; új export szükséges.");
+      const currentDisplaySha = displaySha(projected.display);
+      const compatible = action === "activate"
+        ? revision.coverInputSha === coverInputSha(projected.book, projected.display)
+        : revision.visibilitySha ? revision.visibilitySha === coverVisibilitySha(projected.book, projected.display) : revision.coverInputSha === coverInputSha(projected.book, projected.display);
+      if (!compatible || revision.displaySha !== currentDisplaySha) throw new Error("Elavult címsor vagy könyvinput; új export szükséges.");
       const ledger = await readLedger(store, revision.sourceExportId);
       if (action === "activate" && ledger.startup.baseSha !== live.sha256) throw new Error("A katalógus baseSha változott; új export szükséges.");
       const composed = await store.read(assetPath("composed", revision.assets.composed, "png"), 20_000_000);
@@ -276,11 +313,28 @@ export async function applyTransition(store: CoverStore, live: LiveCatalog, expe
   for (const id of revisionIds) if (verified.registry.revisions[id].status !== next.revisions[id].status || verified.registry.activeRevisionByBook[next.revisions[id].bookId] !== next.activeRevisionByBook[next.revisions[id].bookId]) throw new Error("Registry outcome uncertain");
   return { etag: verified.etag, revisions: revisionIds.map(id => verified.registry.revisions[id]) };
 }
-export function activeView(registry: CoverRegistry, live: LiveCatalog) {
+/** Read-only compatibility for historical revision IDs; a missing or invalid ledger keeps the strict original fallback. */
+export async function legacyVisibilityByRevision(store: CoverStore, registry: CoverRegistry): Promise<Record<string, string>> {
+  const result: Record<string, string> = {};
+  const ledgers = new Map<string, Promise<Ledger>>();
+  for (const id of Object.values(registry.activeRevisionByBook)) {
+    const revision = registry.revisions[id];
+    if (!revision || revision.visibilitySha) continue;
+    try {
+      let ledger = ledgers.get(revision.sourceExportId);
+      if (!ledger) { ledger = readLedger(store, revision.sourceExportId); ledgers.set(revision.sourceExportId, ledger); }
+      const source = (await ledger).startup;
+      const slot = source.books.find(item => item.book.id === revision.bookId && item.coverInputSha === revision.coverInputSha && displaySha(item.display) === revision.displaySha);
+      if (source.styleVersion === revision.styleVersion && slot) result[id] = coverVisibilitySha(slot.book, slot.display);
+    } catch { /* The historical cover remains subject to its original full-input guard. */ }
+  }
+  return result;
+}
+export function activeView(registry: CoverRegistry, live: LiveCatalog, legacyVisibility: Record<string, string> = {}) {
   const byId: Record<string, ActiveCoverView> = {};
   for (const source of live.library.books) {
     const { book, display } = projectCoverBook(source as unknown as Record<string, unknown>, registry.revisions[registry.activeRevisionByBook[source.id]]?.styleVersion);
-    const revision = activeCoverForBook(registry, book, display);
+    const revision = activeCoverForBook(registry, book, display, legacyVisibility);
     if (revision) byId[book.id] = { revisionId: revision.revisionId, url: `/api/shiori/cover?bookId=${encodeURIComponent(book.id)}&revisionId=${revision.revisionId}&size=cover`, thumbnailUrl: `/api/shiori/cover?bookId=${encodeURIComponent(book.id)}&revisionId=${revision.revisionId}&size=thumbnail`, ...(isLivingStyle(revision.styleVersion) && Object.hasOwn(livingPalettes,revision.palette) ? {styleVersion:revision.styleVersion, ...livingSpinePalette(revision.palette)} : {}) };
   }
   return byId;

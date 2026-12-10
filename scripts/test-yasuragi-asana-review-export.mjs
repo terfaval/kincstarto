@@ -56,7 +56,8 @@ test('export orchestration: original bytes, missing/unavailable slots, manifest 
   const {createAsanaReviewExport}=await import('../src/features/yasuragi/lib/asana-review-export.ts');
   const png=new Uint8Array([137,80,78,71,13,10,26,10,...Array(16).fill(0)]);
   const pose=(id,ref)=>({id,slug:id,name_hu:id,name_en:id,status:'active',content_status:'published',validated:false,mannequin_angled:{asset_ref:ref,status:ref?'verified':'missing'}});
-  const poses=[pose('ok','/yogi-images/ok.png'),pose('missing',null),pose('unavailable','https://invalid.example/a.png')];
+  const localRef='/api/admin/kcl/yasuragi/image/'+'a'.repeat(64)+'.png';
+  const poses=[pose('ok',localRef),pose('missing',null),pose('unavailable','https://invalid.example/a.png')];
   let stale=false, reads=0, qaMode="saved", qaReads=0;
   const {blankReview,reviewRows}=await import('../src/features/yasuragi/lib/asana-review-workspace.ts');
   const reviewed={...blankReview(reviewRows(poses)[0],await sha256(png)),notes:'saved QA'};
@@ -66,7 +67,7 @@ test('export orchestration: original bytes, missing/unavailable slots, manifest 
   t.mock.method(globalThis,'fetch',async url=>{
     if(url==='/api/admin/yogi-knowledge/poses') return Response.json({poses,revision:stale&&++reads>1?'changed':'r1'});
     if(url==='/api/admin/yasuragi/asanas/review-registry'){if(qaMode==='unavailable')return new Response('',{status:503});return Response.json(qaMode==='changed'&&++qaReads>1?{...registry,version:'v2'}:registry);}
-    if(url==='/yogi-images/ok.png') return new Response(png);
+    if(url===localRef) return new Response(png);
     throw Error('unexpected network URL');
   });
   const previousDoc=globalThis.document, previousBitmap=globalThis.createImageBitmap;
@@ -84,6 +85,21 @@ test('export orchestration: original bytes, missing/unavailable slots, manifest 
     assert.deepEqual(entries.get('images/published/0001-ok-mannequin_angled.png'),Buffer.from(png));
     const saved=JSON.parse(entries.get('catalogue/qa-review.json'));assert.equal(saved.status,'saved');assert.equal(saved.draft.catalogueRevision,'r1');assert.deepEqual(saved.draft.reviews,[reviewed,oldMissing]);assert.equal(saved.inactive[0].reason,'unavailable');assert.equal(manifest.savedQA.active,2);assert.equal(manifest.savedQA.inactive,1);
     for(const f of manifest.files)assert.equal(await sha256(new Uint8Array(entries.get(f.path))),f.sha256);
+    const targeted=await createAsanaReviewExport(new AbortController().signal,()=>{},undefined,'ok');
+    assert.deepEqual(targeted.counts,{poses:1,slots:1,included:1,missing:0,unavailable:0,measurementPending:0});
+    const single=Buffer.from(await targeted.blob.arrayBuffer()), targetEntries=new Map();let pos=0;
+    while(single.readUInt32LE(pos)===0x04034b50){const n=single.readUInt16LE(pos+26),size=single.readUInt32LE(pos+18);targetEntries.set(single.toString('utf8',pos+30,pos+30+n),single.subarray(pos+30+n,pos+30+n+size));pos+=30+n+size;}
+    const targetManifest=JSON.parse(targetEntries.get('manifest.json'));
+    assert.equal(targetManifest.scope,'selected-pose');assert.equal(targetManifest.targetPoseId,'ok');
+    assert.deepEqual(JSON.parse(targetEntries.get('catalogue/assets.json')).map(x=>x.poseId),['ok']);
+    assert.equal(JSON.parse(targetEntries.get('catalogue/poses.json')).length,3);
+    assert.deepEqual(JSON.parse(targetEntries.get('catalogue/qa-review.json')).draft.reviews,[reviewed]);
+    assert.deepEqual(JSON.parse(targetEntries.get('task-context.json')).targetIds,['ok']);
+    assert.ok(targetEntries.has('TASK.md'));
+    for(const f of targetManifest.files)assert.equal(await sha256(new Uint8Array(targetEntries.get(f.path))),f.sha256);
+    await assert.rejects(createAsanaReviewExport(new AbortController().signal,()=>{},undefined,'absent'),/nem található/);
+    const missing=await createAsanaReviewExport(new AbortController().signal,()=>{},undefined,'missing');
+    assert.equal(missing.counts.missing,1);assert.equal(missing.counts.included,0);
     qaMode='changed';qaReads=0;await assert.rejects(createAsanaReviewExport(new AbortController().signal,()=>{}),/QA export közben megváltozott/);
     qaMode='unavailable';const offline=await createAsanaReviewExport(new AbortController().signal,()=>{});assert.ok(Buffer.from(await offline.blob.arrayBuffer()).includes(Buffer.from('"status": "unavailable"')));
     qaMode='saved';stale=true;reads=0;await assert.rejects(createAsanaReviewExport(new AbortController().signal,()=>{}),/export közben megváltozott/);

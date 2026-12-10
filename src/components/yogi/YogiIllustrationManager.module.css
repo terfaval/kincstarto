@@ -6,7 +6,7 @@
 .heading { display:block; margin-bottom:0; }
 .heading h1 { margin:3px 0 6px; font-size:clamp(1.7rem,4vw,2.7rem); font-weight:600; }
 .heading p { margin:0; max-width:650px; line-height:1.55; }
-.eyebrow { letter-spacing:.16em; font-size:.72rem; font-weight:700; color:#B83312; }
+.eyebrow { letter-spacing:.16em; font-size:.72rem; font-weight:700; color:#ED3E1A; }
 .layout { display:grid; grid-template-columns:minmax(240px,320px) minmax(0,1fr); gap:20px; align-items:start; }
 .listPane,.editor { background:var(--surface); border:1px solid var(--line); box-shadow:var(--shadow); border-radius:18px; padding:18px; }
 .listPane { position:sticky; top:16px; }
@@ -15,7 +15,7 @@
 .poseList { margin-top:14px; display:flex; flex-direction:column; gap:7px; max-height:65vh; overflow:auto; }
 .poseItem { text-align:left; width:100%; color:var(--foreground); background:transparent; border:1px solid transparent; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:2px; cursor:pointer; font:inherit; }
 .poseItem:hover { background:var(--surface-2); }
-.poseItemActive { background:var(--surface-2); border-color:#B83312; }
+.poseItemActive { background:var(--surface-2); border-color:#ED3E1A; }
 .poseName { font-weight:600; }
 .poseSub { font-size:.85rem; color:var(--muted); }
 .poseStatus { font-size:.75rem; color:var(--muted); }
@@ -28,23 +28,23 @@
 .previewFrame { aspect-ratio:1; background:linear-gradient(45deg,rgba(80,80,80,.07) 25%,transparent 25%,transparent 75%,rgba(80,80,80,.07) 75%),linear-gradient(45deg,rgba(80,80,80,.07) 25%,transparent 25%,transparent 75%,rgba(80,80,80,.07) 75%); background-color:#f9ead5; background-size:22px 22px; background-position:0 0,11px 11px; border-radius:12px; border:1px solid var(--line); display:grid; place-items:center; overflow:hidden; }
 .previewFrame img { width:100%; height:100%; object-fit:contain; }
 .previewFrame span { color:#5b4e43; padding:22px; text-align:center; }
-.newPreview { border-style:dashed; border-color:#b83312; cursor:text; }
-.newPreview:focus-visible { outline:3px solid #b83312; outline-offset:3px; }
+.newPreview { border-style:dashed; border-color:#ED3E1A; cursor:text; }
+.newPreview:focus-visible { outline:3px solid #ED3E1A; outline-offset:3px; }
 .pasteHint { margin:0 0 8px; font-size:.8rem; line-height:1.45; color:var(--muted); }
 .caption { min-height:36px; color:var(--muted); font-size:.8rem; overflow-wrap:anywhere; }
 .actions { display:flex; flex-direction:column; align-items:flex-start; gap:13px; padding-top:16px; }
-.fileLabel,.primaryButton,.secondaryButton { background:#b83312; color:white; border-radius:10px; padding:11px 16px; font:inherit; font-weight:600; border:1px solid #b83312; cursor:pointer; }
+.fileLabel,.primaryButton,.secondaryButton { background:#ED3E1A; color:white; border-radius:10px; padding:11px 16px; font:inherit; font-weight:600; border:1px solid #ED3E1A; cursor:pointer; }
 .fileLabel { display:inline-block; }
 .fileInput { width:100%; max-width:340px; font-size:.85rem; }
 .primaryButton:disabled,.secondaryButton:disabled { opacity:.45; cursor:not-allowed; }
 .secondaryButton { background:transparent; color:var(--foreground); border-color:var(--line); font-size:.85rem; }
 .checkLabel { display:flex; gap:10px; align-items:flex-start; font-size:.9rem; }
-.checkLabel input { accent-color:#b83312; margin-top:5px; }
+.checkLabel input { accent-color:#ED3E1A; margin-top:5px; }
 .safety { max-width:580px; line-height:1.5; font-size:.8rem; color:var(--muted); margin:0; }
 .empty { color:var(--muted); padding:40px 16px; text-align:center; }
 .muted { color:var(--muted); }
 .error,.success { margin-top:16px; padding:12px 14px; border-radius:10px; font-size:.9rem; overflow-wrap:anywhere; }
-.error { background:rgba(190,45,18,.1); border:1px solid #b83312; }
+.error { background:rgba(190,45,18,.1); border:1px solid #ED3E1A; }
 .success { background:var(--surface-2); border:1px solid var(--line); }
 .success p { margin:6px 0 0; }
 @media (max-width:760px) { .page { padding:18px 12px 50px; } .headerPanel { padding:18px; } .layout { grid-template-columns:minmax(0,1fr); } .listPane { position:static; } .poseList { max-height:220px; } }

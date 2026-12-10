@@ -4,6 +4,7 @@ import { privateShioriReady } from "@/lib/shioriPrivateBlob";
 import { isAdminRequest } from "@/lib/adminAuth";
 import { redirect } from "next/navigation";
 import SpiritLibraryApp from "@/components/spirit/SpiritLibraryApp";
+import { kclLocalRoot } from "@/lib/kclWorkspace";
 import { coverViewForPage } from "@/features/shiori/covers/server";
 
 export const metadata = {
@@ -26,5 +27,5 @@ export default async function SpiritAdminPage() {
   // never pretend to load or enable editing real private state.
   const localStatusPreview = process.env.NODE_ENV === "development" && !privateEnabled;
   const activeCovers = await coverViewForPage(library);
-  return <SpiritLibraryApp library={library} admin privateEnabled={privateEnabled} localStatusPreview={localStatusPreview} activeCovers={activeCovers} />;
+  return <SpiritLibraryApp library={library} admin privateEnabled={privateEnabled} localStatusPreview={localStatusPreview} activeCovers={activeCovers} localAuthoringEnabled={!!kclLocalRoot()} />;
 }

@@ -11,6 +11,27 @@ type SourcePose = { id: string; status: string; content_status: string; name_hu:
 const textReady = (s: unknown): s is string => typeof s === "string" && s.trim().length > 0;
 const safeUrl = (s: unknown): s is string => typeof s === "string" && s.startsWith("/") && !s.startsWith("//") && !s.includes("..") && !s.includes("\\");
 
+/** Hold alternatives reachable from the current entry, excluding blocked future branches. */
+export function activeV2HoldSwitchPoseIds(script: V2Practice): Set<string> {
+  const nodes = new Map(script.nodes.map(node => [node.id, node]));
+  const pending = script.entry.type === "direct" ? [script.entry.nextNodeId]
+    : script.entry.options.filter(option => option.availability !== "blocked_missing_pose").map(option => option.nextNodeId);
+  const seen = new Set<string>(), poses = new Set<string>();
+  while (pending.length) {
+    const id = pending.pop()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const node = nodes.get(id);
+    if (!node) continue;
+    if (node.type === "choice") pending.push(...node.options.filter(option => option.availability !== "blocked_missing_pose").map(option => option.nextNodeId));
+    else {
+      pending.push(node.nextNodeId);
+      if (node.type === "hold" && node.alternatives?.length) for (const poseId of [node.poseId, ...node.alternatives]) poses.add(poseId);
+    }
+  }
+  return poses;
+}
+
 /** A server-resolved preview URL, not a loaded or approved image. */
 export function hasV2ResolvedPoseImage(poseId: string, previews: Readonly<Record<string, PosePreview>>): boolean {
   return Object.hasOwn(previews, poseId) && previews[poseId]?.id === poseId && safeUrl(previews[poseId]?.imageUrl);

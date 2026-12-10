@@ -13,6 +13,7 @@ import meditationStyles from "@/features/meditations/styles/meditations.module.c
 type Props = {
   library: SpiritLibrary;
   admin?: boolean;
+  localAuthoringEnabled?: boolean;
   showGuide?: boolean;
   privateEnabled?: boolean;
   localStatusPreview?: boolean;
@@ -20,7 +21,7 @@ type Props = {
 };
 
 /** Shared Shiori reading room; private controls exist only on the authenticated admin route. */
-export default function SpiritLibraryApp({ library, admin = false, showGuide = false, privateEnabled = false, localStatusPreview = false, activeCovers = {} }: Props) {
+export default function SpiritLibraryApp({ library, admin = false, localAuthoringEnabled = false, showGuide = false, privateEnabled = false, localStatusPreview = false, activeCovers = {} }: Props) {
   // Never reuse admin-private client state when the route switches to public.
   // Reconcile a changed server snapshot before rendering children, not in an effect.
   const [local, setLocal] = useState(() => ({ source: library, snapshot: library }));
@@ -58,6 +59,9 @@ export default function SpiritLibraryApp({ library, admin = false, showGuide = f
   const [showPreviewFront,setShowPreviewFront]=useState(false);
   const [coverBookId,setCoverBookId]=useState<string|null>(null);
   function editCover(bookId:string){if(admin){setOpenedBookId(null);setCoverBookId(bookId);}}
+  const [authoringBookId,setAuthoringBookId]=useState<string|null>(null);
+  const [returnBookId,setReturnBookId]=useState<string|null>(null);
+  function editBook(bookId:string){if(admin){setReturnBookId(openedBookId?bookId:null);setOpenedBookId(null);setAuthoringBookId(bookId);}}
   const [openedBookId, setOpenedBookId] = useState<string | null>(null);
   const openedBook: SpiritBook | null =
     viewLibrary.books.find((book) => book.id === openedBookId) ?? null;
@@ -72,7 +76,7 @@ export default function SpiritLibraryApp({ library, admin = false, showGuide = f
 
       {admin && (
         <div className={styles.fabToolbar} role="group" aria-label="Könyvtár admin eszközök">
-          <SpiritJsonTransfer key={coverBookId??"library"} triggerClassName={styles.addFab} initialCoverBookId={coverBookId??undefined} onCloseRequest={()=>{setCoverBookId(null);setRoomPreview(null);}} roomPreviewActive={!!preview} onPreviewRoom={p=>{setShowPreviewFront(false);setRoomPreview(p);}} />
+          <SpiritJsonTransfer key={authoringBookId?`authoring-${authoringBookId}`:coverBookId??"library"} triggerClassName={styles.addFab} initialCoverBookId={coverBookId??undefined} initialAuthoringBookId={authoringBookId??undefined} localAuthoringEnabled={localAuthoringEnabled} onCloseRequest={()=>{setCoverBookId(null);setRoomPreview(null);setAuthoringBookId(null);if(returnBookId)setOpenedBookId(returnBookId);setReturnBookId(null);}} roomPreviewActive={!!preview} onPreviewRoom={p=>{setShowPreviewFront(false);setRoomPreview(p);}} />
         </div>
       )}
 
@@ -92,6 +96,7 @@ export default function SpiritLibraryApp({ library, admin = false, showGuide = f
         onPathSaved={onPathSaved}
         onOpenBook={(book) => setOpenedBookId(book.id)}
         onEditCover={admin ? editCover : undefined}
+        onEditBook={admin && localAuthoringEnabled ? editBook : undefined}
       />
 
       {preview && <div className={styles.coverPreviewBanner} role="status"><span>Polcpróba · nem aktivált borító</span><button className={styles.mobileFrontToggle} type="button" onClick={()=>setShowPreviewFront(v=>!v)}>{showPreviewFront?"Gerinc":"Borító"}</button><button type="button" onClick={()=>{setShowPreviewFront(false);setRoomPreview(null);}}>Vissza a Borítóműhelybe</button></div>}
@@ -108,6 +113,7 @@ export default function SpiritLibraryApp({ library, admin = false, showGuide = f
           canManagePrivate={canManagePrivate}
           onBookSaved={onBookSaved}
           onEditCover={admin ? editCover : undefined}
+          onEditBook={admin && localAuthoringEnabled ? editBook : undefined}
           onClose={() => setOpenedBookId(null)}
         />
       )}

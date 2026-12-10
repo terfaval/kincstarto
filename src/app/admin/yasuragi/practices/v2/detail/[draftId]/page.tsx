@@ -39,7 +39,7 @@ export default async function YasuragiV2DetailPage({ params }: Props) {
     report.warnings.some(item => item.code === "UNKNOWN_EQUIPMENT") ? "A tervezetben ismeretlen eszközkulcs van. Ellenőrizd a Műhelyben." :
     "A próbalejátszáshoz szükséges ászanaképek még hiányoznak.";
   return <YasuragiPracticeDetail {...facts} mode="private" isAdmin
-    backHref="/admin/yasuragi/practices/v2" backLabel="Vissza a mentett gyakorlásokhoz"
+    backHref={`/admin/yasuragi/practices/v2?draft=${encodeURIComponent(draftId)}`} backLabel="Vissza ehhez a tervezethez"
     coverUrl={coverPrivatePreviewUrl(draft.script.catalogue.coverAssetId)}
     poses={poses} posePreviewsUnavailable={!all}
     startHref={canOpen ? `/admin/yasuragi/practices/v2/preview/${encodeURIComponent(draftId)}` : null}

@@ -1,0 +1,46 @@
+.page { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
+.page header { margin: 2rem 0; }
+.page h1 { font-size: clamp(2rem, 5vw, 3rem); margin: .4rem 0; }
+.page p { line-height: 1.55; }
+.eyebrow { font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1rem; }
+.card { display: grid; grid-template-columns: 90px 1fr; gap: 1rem; border: 1px solid currentColor; border-radius: 12px; padding: 1rem; }
+.card h2 { font-size: 1.1rem; margin: 0; }
+.card p { margin: .5rem 0; }
+.card small { opacity: .7; }
+.image { width: 90px; height: 75px; display: grid; place-items: center; }
+.image img, .image svg { max-width: 100%; max-height: 100%; }
+@media (max-width: 420px) { .page { padding: .8rem; } .card { grid-template-columns: 70px 1fr; gap: .75rem; } .image { width: 70px; height: 65px; } }
+
+.returnLink { display: inline-flex; min-height: 44px; align-items: center; color: inherit; }
+.focused { outline: 2px solid var(--brand-ink); outline-offset: 3px; }
+
+.catalogue { display: grid; gap: 1.5rem; }
+.catalogueLink { display: grid; grid-template-columns: 90px minmax(0,1fr); align-items: center; gap: .8rem; padding: 1rem; min-height: 44px; border: 1px solid currentColor; border-radius: 12px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.catalogueLink:hover, .catalogueLink:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.catalogueLink span, .catalogueLink small, .hint { opacity: .8; }
+.editor { max-width: 760px; display: grid; gap: 1rem; }
+.editor .detailHeading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0; }
+.detailHeading h2 { margin: .4rem 0; overflow-wrap: anywhere; }
+.detailImage { flex: 0 0 100px; height: 100px; display: grid; place-items: center; }
+.detailImage img, .detailImage svg { max-width: 100%; max-height: 100%; object-fit: contain; }
+.fields, .panel { display: grid; gap: .8rem; min-width: 0; border: 1px solid currentColor; padding: 1rem; border-radius: 12px; }
+.panel summary { cursor: pointer; min-height: 44px; font-weight: 600; }
+.panel[open] > * + * { margin-top: .8rem; }
+.fields label, .panel label { display: grid; gap: .3rem; min-width: 0; }
+.fields input, .fields textarea, .panel textarea, .panel input[type=file] { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; font: inherit; color: inherit; background: transparent; padding: .65rem; min-height: 44px; border: 1px solid currentColor; border-radius: 8px; }
+.fields textarea, .panel textarea { resize: vertical; }
+.editor button { font: inherit; min-height: 44px; padding: .55rem .85rem; border: 1px solid currentColor; background: transparent; color: inherit; border-radius: 8px; cursor: pointer; }
+.editor button:disabled { opacity: .45; cursor: not-allowed; }
+.actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.diff { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; border-top: 1px solid currentColor; padding-top: .65rem; }
+.diff strong { grid-column: 1 / -1; }
+.diff p { white-space: pre-wrap; overflow-wrap: anywhere; margin: .3rem 0; }
+.paste { border: 1px dashed currentColor; padding: .8rem; border-radius: 8px; }
+.candidate { width: min(100%, 300px); max-height: 320px; object-fit: contain; justify-self: center; }
+.panel .check { display: flex; align-items: center; min-height: 44px; }
+.notice { border-left: 3px solid currentColor; padding-left: .75rem; overflow-wrap: anywhere; }
+@media (max-width: 420px) { .detailImage { flex-basis: 72px; height: 72px; } .fields, .panel { padding: .75rem; } .diff { grid-template-columns: 1fr; } }
+
+.cardCopy { display: grid; gap: .35rem; min-width: 0; }
+@media (max-width: 420px) { .catalogueLink { grid-template-columns: 70px minmax(0,1fr); } }

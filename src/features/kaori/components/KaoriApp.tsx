@@ -3,6 +3,7 @@ import RoomNavigation from "@/components/guide/RoomNavigation";
 import RoomCompass from "@/components/guide/RoomCompass";
 import { kaoriGuideSteps } from "@/components/guide/g04-guide-copy";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flavorColors, flavorIds, flavorNames, type FlavorId } from "../lib/flavors";
@@ -59,7 +60,8 @@ function FocusDialog({children,onClose,label}:{children:ReactNode;onClose:()=>vo
     <div className={styles.dialog} role="dialog" aria-modal="true" aria-label={label} ref={root}>{children}</div>
   </div>;
 }
-function Preparation({tea,profiles,methods,ingredients,onBack,onLeave,onDone}:{tea:Tea;profiles:Profile[];methods:PublicKaori["methods"];ingredients:PublicKaori["ingredients"];onBack:()=>void;onLeave:()=>void;onDone:()=>void}){
+function Preparation({tea,profiles,methods,ingredients,onBack,onLeave,onDone,trial=false}:{tea:Tea;profiles:Profile[];methods:PublicKaori["methods"];ingredients:PublicKaori["ingredients"];onBack:()=>void;onLeave:()=>void;onDone:()=>void;trial?:boolean}){
+  const [measure,setMeasure]=useState<"kitchen"|"grams">("kitchen");
   const [profileId,setProfileId]=useState(profiles[0]?.id??"");
   const [ml,setMl]=useState(()=>profiles[0]?.baseVolumeMl??250);
   const [stage,setStage]=useState<"choose"|"prepare"|"steep"|"done">("choose");
@@ -119,10 +121,10 @@ function Preparation({tea,profiles,methods,ingredients,onBack,onLeave,onDone}:{t
     </section>}
     {stage==="prepare"&&<section className={styles.dialogBody} ref={bodyRef}>
       <h3>Amire szükséged lesz</h3><p>{method?.equipment.join(" · ")||"A módszerhez nincs megadott eszköz."}</p>
-      <h3>Hozzávalók és víz</h3><ul className={styles.doseList}>{tea.ingredients.map((i,index)=>{
+      <h3>Hozzávalók és víz</h3>{trial&&<label className={styles.field}>Mértékegység nézete<select value={measure} onChange={e=>setMeasure(e.target.value==="grams"?"grams":"kitchen")}><option value="kitchen">Konyhai (ha dokumentált)</option><option value="grams">Gramm és milliliter</option></select></label>}<ul className={styles.doseList}>{tea.ingredients.map((i,index)=>{
         const ingredient=ingredients.find(item=>item.id===i.ingredientId);
         const grams=values?.grams[index];
-        const spoons=grams==null?null:kitchenSpoonDisplay(grams,ingredient?.gramsPerLevelTeaspoon);
+        const spoons=grams==null||measure==="grams"?null:kitchenSpoonDisplay(grams,ingredient?.gramsPerLevelTeaspoon);
         return <li key={i.ingredientId}><span>{ingredient?.name??i.ingredientId}</span><span className={styles.doseAmount}>
           <strong>{spoons??`${grams?.toLocaleString("hu-HU")??"–"} g`}</strong>
           {spoons&&<small>{grams?.toLocaleString("hu-HU")} g</small>}
@@ -140,9 +142,9 @@ function Preparation({tea,profiles,methods,ingredients,onBack,onLeave,onDone}:{t
       </div>:<p className={styles.muted}>Ez a lépés kézzel történik; nincs hozzá mesterséges időzítés.</p>}
       <button className={styles.primary} onClick={next}>{stepIndex+1===(profile?.steps.length??0)?"Elkészült":"Következő művelet"}</button>
     </section>}
-    {stage==="done"&&<section className={styles.dialogBody} ref={bodyRef}><h3>Elkészült a teád.</h3><p>{profile?.servingNotes||"Jó teázást!"}</p><p>Az elkészítés lezárult. Nincs értékelési kötelezettség.</p></section>}
+    {stage==="done"&&<section className={styles.dialogBody} ref={bodyRef}><h3>{trial?"A próba befejeződött.":"Elkészült a teád."}</h3><p>{profile?.servingNotes||"Jó teázást!"}</p><p>{trial?"A próba nem módosította a katalógust, és nem jelent elfogadást.":"Az elkészítés lezárult. Nincs értékelési kötelezettség."}</p></section>}
     <div className={styles.dialogFooter}>
-      {stage==="choose"?<><button onClick={onBack}>Vissza a teához</button><button disabled={!profile||!Number.isFinite(ml)||ml<25||ml>10000} onClick={()=>setStage("prepare")} className={styles.primary}>Tovább az előkészítéshez</button></>:
+      {stage==="choose"?<><button onClick={onBack}>{trial?"Vissza a műhelybe":"Vissza a teához"}</button><button disabled={!profile||!Number.isFinite(ml)||ml<25||ml>10000} onClick={()=>setStage("prepare")} className={styles.primary}>Tovább az előkészítéshez</button></>:
        stage==="prepare"?<><button onClick={()=>setStage("choose")}>Vissza</button><button onClick={()=>{
          setStepIndex(0);
          setTarget(null);
@@ -151,10 +153,24 @@ function Preparation({tea,profiles,methods,ingredients,onBack,onLeave,onDone}:{t
          setStage("steep");
        }} className={styles.primary}>Kezdhetjük</button></>:
        stage==="steep"?<button onClick={()=>{setTarget(null);setStage("prepare");}}>Vissza az előkészítéshez</button>:
-       <><button onClick={onBack}>Vissza a teához</button><button className={styles.primary} onClick={onDone}>Vissza a teásdobozhoz</button></>}
+       <><button onClick={onBack}>{trial?"Vissza a műhelybe":"Vissza a teához"}</button><button className={styles.primary} onClick={onDone}>{trial?"Próba lezárása":"Vissza a teásdobozhoz"}</button></>}
     </div>
     <p className={styles.tiny}>Az oldal újratöltése megszakítja az aktuális elkészítési folyamatot; a háttérben futó időzítő a rendszerórához igazodik, értesítést nem küld.</p>
   </>;
+}
+
+/** Local admin-only caller provides an exact, projected, single-profile snapshot. No persistence. */
+export function KaoriPreparationTrial({catalog,returnHref,accepted,reviewRequired,teaRevision,profileRevision}:{catalog:PublicKaori;returnHref:string;accepted:boolean;reviewRequired:boolean;teaRevision:number;profileRevision:number}){
+  const router=useRouter();
+  const tea=catalog.teas[0];
+  const leave=()=>{if(window.confirm("Megszakítod a próbát? Az időzítő és az aktuális lépés állapota elveszik."))router.replace(returnHref);};
+  return <main className={styles.page}><div className={styles.garden} aria-hidden="true"/><div className={styles.shell}>
+    <aside className={styles.qaBanner} role="note"><strong>PRIVÁT ELKÉSZÍTÉSI PRÓBA · MENTETT HELYI REKORD</strong>
+      <p>{accepted?"A kiválasztott tea, profil és függőségei egyeznek a helyi elfogadott állománnyal.":"Szerkesztői változat: a teljes kiválasztott összeállítás még nem egyezik az elfogadott állománnyal."} Tea rev. {teaRevision} · profil rev. {profileRevision}.</p>
+      <p>{reviewRequired||!accepted?"Nem teljesen elfogadott vagy szakmai felülvizsgálatot igénylő összeállítás: csak száraz működési próba, ne készítsd el fogyasztásra.":"A próba nem új szakmai ellenőrzés vagy fogyasztási ajánlás."} A próba nem ment, nem fogad el és nem publikál.</p>
+    </aside>
+    <div className={`${styles.dialog} ${styles.trialDialog}`} aria-label="Privát elkészítési próba"><Preparation tea={tea} profiles={catalog.preparationProfiles} methods={catalog.methods} ingredients={catalog.ingredients} onBack={leave} onLeave={leave} onDone={()=>router.replace(returnHref)} trial/></div>
+  </div></main>;
 }
 
 export default function KaoriApp({catalog,unavailable=false,qaCount,showGuide=false}:{catalog:PublicKaori;unavailable?:boolean;qaCount?:number;showGuide?:boolean}){

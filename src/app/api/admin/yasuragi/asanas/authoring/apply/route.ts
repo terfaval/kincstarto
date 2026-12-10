@@ -1,3 +1,4 @@
+import { verifyAsanaTask } from "@/lib/kclAsanaTasks";
 /** U07c: one guarded CAS commit for selected GPT editorial edits and new draft asanas. */
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
@@ -37,6 +38,7 @@ export async function POST(request: Request) {
     const { poses, revision } = await store.readPoseSnapshot();
     if (revision !== body.expectedRevision) return reply({ error: "Az ászanatár közben megváltozott. Új előellenőrzés szükséges.", error_code: "POSE_REVISION_CONFLICT" }, 409);
     const plan = planAsanaResult(body.result, poses, revision);
+    await verifyAsanaTask(request.headers.get("X-KCL-Asana-Task"), body.result, revision);
     const staged = prepareAsanaResultApply(plan, poses, body.selectedPoseIds, normalizeSlug,
       (candidate) => {
         const parsed = PoseSchema.safeParse(candidate);

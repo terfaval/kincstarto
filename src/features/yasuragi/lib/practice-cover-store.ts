@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { get, put } from "@vercel/blob";
 import { assertYasuragiPrivateBlobIsolation } from "./practice-blob-isolation";
 import { inspectCoverBytes, parseCoverAssetId, MAX_YASURAGI_COVER_BYTES } from "./practice-cover-core";
+import { fileWorkspace, kclLocalRoot } from "@/lib/kclWorkspace";
 
 /** Separate namespace inside the existing, isolated PRIVATE v2 store. Never public Blob. */
 const PREFIX = "yasuragi/cover-proposals/";
@@ -45,6 +46,14 @@ async function boundedResponse(stream: ReadableStream<Uint8Array>): Promise<Uint
 export async function readPrivateYasuragiCover(assetId: string): Promise<{ bytes: Uint8Array; contentType: string } | null> {
   const id = parseCoverAssetId(assetId);
   if (!id) throw new Error("Érvénytelen borítóazonosító.");
+  const localRoot = kclLocalRoot();
+  if (localRoot) {
+    const stored = await fileWorkspace(localRoot).read(path(id.assetId), MAX_YASURAGI_COVER_BYTES);
+    if (!stored) return null;
+    const inspected = inspectCoverBytes(stored.bytes);
+    if (inspected.assetId !== id.assetId) throw new Error("A borító tartalma nem egyezik az azonosítójával.");
+    return { bytes: stored.bytes, contentType: inspected.contentType };
+  }
   const secret = token();
   let bytes: Uint8Array;
   if (secret) {
@@ -64,6 +73,17 @@ export async function readPrivateYasuragiCover(assetId: string): Promise<{ bytes
 /** Immutably add image bytes. Upload alone does not attach it to any v2 draft. */
 export async function savePrivateYasuragiCover(bytes: Uint8Array) {
   const inspected = inspectCoverBytes(bytes);
+  const localRoot = kclLocalRoot();
+  if (localRoot) {
+    const workspace = fileWorkspace(localRoot);
+    const key = path(inspected.assetId);
+    const existing = await workspace.read(key, MAX_YASURAGI_COVER_BYTES);
+    if (existing && existing.sha !== inspected.assetId.slice(3, 67)) throw new Error("A borító hash-azonossága sérült.");
+    if (!existing) await workspace.create(key, bytes);
+    const confirmed = await readPrivateYasuragiCover(inspected.assetId);
+    if (!confirmed) throw new Error("A helyi borító mentése nem ellenőrizhető.");
+    return inspected;
+  }
   const secret = token();
   if (secret) {
     const existing = await get(path(inspected.assetId), { access: "private", token: secret, useCache: false });

@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
+import { kclLocalRoot, fileWorkspace } from "@/lib/kclWorkspace";
 import { Readable } from "node:stream";
 import { requireAdmin } from "@/lib/adminAuth";
 import { coverEnabled, serverCoverStore } from "@/features/shiori/covers/store";
 import { readLiveCoverCatalog } from "@/features/shiori/covers/server";
-import { activeView, applyTransition, createStartup, importPreflight, initRegistry, readPreflight, readRegistry, readLedger, startupZip, RegistryNotInitialized } from "@/features/shiori/covers/workflow";
+import { activeView, applyTransition, createStartup, importPreflight, initRegistry, legacyVisibilityByRevision, readPreflight, readRegistry, readLedger, startupZip, singleCoverStartupPackage, RegistryNotInitialized } from "@/features/shiori/covers/workflow";
 import { cancelUpload, completeUpload, createUpload, putChunk, readSession, sessionExpired, UploadSessionMissing, MAX_CHUNK } from "@/features/shiori/covers/upload";
 import { parseStrictJson } from "@/features/shiori/covers/package";
 import { LIVING_STYLE, ILLUSTRATION_STYLE, FINISHED_STYLE, livingEditionCredit } from "@/features/shiori/covers/styles";
@@ -29,6 +30,33 @@ export async function GET(request: Request) {
   try {
     const url = new URL(request.url), kind = url.searchParams.get("view") ?? "list";
     const store = serverCoverStore();
+    if (kind === "kcl-startup-zip" || kind === "single-startup" || kind === "single-tasks") {
+      const root = kclLocalRoot();
+      if (!root) return json({error:"Csak helyi tartalommódban érhető el."},403);
+      if (kind === "single-tasks") {
+        const bookId = url.searchParams.get("bookId");
+        if (!bookId) return json({error:"Könyvazonosító szükséges."},400);
+        const names = (await fileWorkspace(root).list(`private/${PREFIX}exports`)).filter(name => /^[a-f0-9]{32}\.json$/.test(name));
+        if (names.length > 2000) return json({error:"Túl sok történeti export. Használd a mentett exportazonosítót."},409);
+        const { registry } = await readRegistry(store);
+        const tasks = [];
+        let unreadable = 0;
+        for (const name of names) {
+          try {
+            const { startup } = await readLedger(store,name.slice(0,-5));
+            if (startup.books.length !== 1 || startup.books[0].book.id !== bookId || (startup.styleVersion !== FINISHED_STYLE && startup.styleVersion !== ILLUSTRATION_STYLE)) continue;
+            const revisions = Object.values(registry.revisions).filter(r => r.sourceExportId === startup.exportId && r.bookId === bookId);
+            tasks.push({id:startup.exportId,createdAt:startup.createdAt,styleVersion:startup.styleVersion,state:revisions.some(r=>r.status==="active"||r.status==="superseded")?"accepted":revisions.some(r=>r.status==="approved"||r.status==="staged")?"review":revisions.length?"rejected":"open"});
+          } catch { unreadable++; }
+        }
+        return json({tasks:tasks.sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,30),total:tasks.length,unreadable});
+      }
+      const ledger = await readLedger(store,url.searchParams.get("id")??"");
+      if (ledger.startup.books.length !== 1 || (ledger.startup.styleVersion !== FINISHED_STYLE && ledger.startup.styleVersion !== ILLUSTRATION_STYLE)) return json({error:"Nem egykönyves készfront/v3 export."},400);
+      if (kind === "single-startup") return new Response(Uint8Array.from(Buffer.from(JSON.stringify(ledger.startup))),{headers:{...headers,"Content-Type":"application/json","X-Shiori-Export-Id":ledger.startup.exportId,"X-Shiori-Startup-Sha":ledger.startupSha}});
+      const pack = await singleCoverStartupPackage(store,ledger);
+      return new Response(new Uint8Array(pack.bytes),{headers:{...headers,"Content-Type":"application/zip","Content-Disposition":`attachment; filename="shiori-cover-${ledger.startup.exportId}.zip"`}});
+    }
     if (kind === "startup-zip") {
       const ledger=await readLedger(store,url.searchParams.get("id")??"");
       const stream=await startupZip(store,ledger);
@@ -64,8 +92,8 @@ export async function GET(request: Request) {
       return new Response(Uint8Array.from(saved.bytes), { headers: { ...headers, "Content-Type": ext === "png" ? "image/png" : "image/webp", "Content-Length": String(saved.bytes.length) } });
     }
     if (kind !== "list") return json({ error: "Ismeretlen nézet." }, 400);
-    const live = await readLiveCoverCatalog(), { registry, etag } = await readRegistry(store), active = activeView(registry, live);
-    return json({ enabled: true, etag, books: live.library.books.map(book => ({ id: book.id, title: book.title, author: book.author, coverAuthor: livingEditionCredit(book), coverDisplay:projectCoverBook(book as unknown as Record<string,unknown>,FINISHED_STYLE).display, summary: book.summary_short, tradition: book.tradition, state: active[book.id] ? "active" : registry.activeRevisionByBook[book.id] ? "stale" : Object.values(registry.revisions).some(r => r.bookId === book.id && r.status === "approved") ? "approved" : Object.values(registry.revisions).some(r => r.bookId === book.id && r.status === "staged") ? "staged" : "fallback", activeRevision: registry.activeRevisionByBook[book.id] ?? null, active: active[book.id] ?? null })), revisions: Object.values(registry.revisions).map(r => ({ revisionId: r.revisionId, bookId: r.bookId, status: r.status, layout: r.layout, palette: r.palette, styleVersion:r.styleVersion, visualFamily:r.visualFamily, concept: r.concept, illustrationDesign:r.illustrationDesign, finishedDesign:r.finishedDesign, sourceExportId: r.sourceExportId, parentRevision: r.parentRevision, createdAt: r.createdAt })) });
+    const live = await readLiveCoverCatalog(), { registry, etag } = await readRegistry(store), active = activeView(registry, live, await legacyVisibilityByRevision(store, registry));
+    return json({ enabled: true, localMode: !!kclLocalRoot(), etag, books: live.library.books.map(book => ({ id: book.id, title: book.title, author: book.author, coverAuthor: livingEditionCredit(book), coverDisplay:projectCoverBook(book as unknown as Record<string,unknown>,FINISHED_STYLE).display, summary: book.summary_short, tradition: book.tradition, state: active[book.id] ? "active" : registry.activeRevisionByBook[book.id] ? "stale" : Object.values(registry.revisions).some(r => r.bookId === book.id && r.status === "approved") ? "approved" : Object.values(registry.revisions).some(r => r.bookId === book.id && r.status === "staged") ? "staged" : "fallback", activeRevision: registry.activeRevisionByBook[book.id] ?? null, active: active[book.id] ?? null })), revisions: Object.values(registry.revisions).map(r => ({ revisionId: r.revisionId, bookId: r.bookId, status: r.status, layout: r.layout, palette: r.palette, styleVersion:r.styleVersion, visualFamily:r.visualFamily, concept: r.concept, illustrationDesign:r.illustrationDesign, finishedDesign:r.finishedDesign, sourceExportId: r.sourceExportId, parentRevision: r.parentRevision, createdAt: r.createdAt })) });
   } catch (error) { if (error instanceof RegistryNotInitialized) return json({error:error.message},409); if (error instanceof UploadSessionMissing) return json({ error: error.message }, 404); console.error("[shiori-cover-admin-get]", error instanceof Error ? error.name : "unknown"); return json({ error: safeError(error) }, 503); }
 }
 export async function PUT(request: Request) {

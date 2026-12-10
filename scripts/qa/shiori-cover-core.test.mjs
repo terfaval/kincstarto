@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { canonicalJson, sha256, projectCoverBook, coverInputSha, revisionId, transitionRegistry, activeCoverForBook } from '../../src/features/shiori/covers/core.ts';
+import { canonicalJson, sha256, projectCoverBook, coverInputSha, coverVisibilitySha, revisionId, transitionRegistry, activeCoverForBook, assertRegistry } from '../../src/features/shiori/covers/core.ts';
+import { LIVING_STYLE, ILLUSTRATION_STYLE, FINISHED_STYLE } from '../../src/features/shiori/covers/styles.ts';
 
 const vectors = JSON.parse(readFileSync(new URL('./fixtures/shiori-cover-vectors.json', import.meta.url), 'utf8'));
 
@@ -40,6 +41,37 @@ test('approval never publishes, activation is atomic and stale books fall back',
   assert.throws(() => transitionRegistry(staleApproved, { action: 'activate', revisionIds: [secondId], expectedActive: { [book.id]: id } }), /stale/);
   assert.equal(activeCoverForBook(active, { ...book, title: 'Edited' }, { ...display, title: 'Edited' }), null);
   assert.equal(initial.activeRevisionByBook[book.id], undefined);
+});
+
+test('active cover keeps its revision for editorial copy but detects an edition change', () => {
+  const { book, display } = vectors.vectors[0].input;
+  const immutable = { bookId: book.id, artworkSha: 'a'.repeat(64), coverInputSha: coverInputSha(book, display), displaySha: sha256(Buffer.from(canonicalJson(display))), visibilitySha: coverVisibilitySha(book, display), layout: 'B', palette: 'deep_petrol_gold', styleVersion: 'shiori-cover-classic-v1', rendererVersion: 'test-v1' };
+  const id = revisionId(immutable);
+  const revision = { ...immutable, revisionId: id, status: 'active', parentRevision: null, sourceExportId: 'ex', assets: { master: 'a'.repeat(64), composed: 'b'.repeat(64), thumbnail: 'c'.repeat(64), preview: 'd'.repeat(64) }, createdAt: '2026-12-06T00:00:00Z' };
+  const registry = { version: 1, revisions: { [id]: revision }, activeRevisionByBook: { [book.id]: id }, receipts: {} };
+  assert.equal(activeCoverForBook(registry, { ...book, summary_short: 'New copy', tags: ['new'] }, display)?.revisionId, id);
+  assert.equal(activeCoverForBook(registry, { ...book, isbn: 'different' }, display), null);
+  assert.equal(activeCoverForBook(registry, { ...book, title: 'New title' }, { ...display, title: 'New title' }), null);
+  assert.throws(() => assertRegistry({ ...registry, revisions: { [id]: { ...revision, visibilitySha: 'f'.repeat(64) } } }), /Corrupt cover revision/);
+});
+
+test('all native edition and displayed fields are part of cover visibility for classic, living and finished covers', () => {
+  const base = { id: 'book', title: 'Cím', author: 'Szerző', translator: 'Fordító', author_display_short: 'Rövid szerző', publisher: 'Kiadó', year: 2020, edition: 'Első', isbn: '9781234567890', language: 'hu', format: 'hardcover', summary_short: 'Ajánló' };
+  for (const style of ['shiori-cover-classic-v1', LIVING_STYLE, ILLUSTRATION_STYLE, FINISHED_STYLE]) {
+    const original = projectCoverBook(base, style);
+    const originalSha = coverVisibilitySha(original.book, original.display);
+    for (const field of ['id', 'publisher', 'year', 'edition', 'isbn', 'language', 'format', 'title', 'translator', 'author_display_short']) {
+      const next = { ...base, [field]: field === 'year' ? 2021 : `${base[field]} más` };
+      const projection = projectCoverBook(next, style);
+      assert.notEqual(coverVisibilitySha(projection.book, projection.display), originalSha, `${style}: ${field}`);
+    }
+    const withoutShort = { ...base, author_display_short: undefined };
+    const beforeAuthor = projectCoverBook(withoutShort, style);
+    const afterAuthor = projectCoverBook({ ...withoutShort, author: 'Másik szerző' }, style);
+    assert.notEqual(coverVisibilitySha(afterAuthor.book, afterAuthor.display), coverVisibilitySha(beforeAuthor.book, beforeAuthor.display), `${style}: author without short credit`);
+    const editorial = projectCoverBook({ ...base, summary_short: 'Új ajánló' }, style);
+    assert.equal(coverVisibilitySha(editorial.book, editorial.display), originalSha, `${style}: editorial copy`);
+  }
 });
 
 

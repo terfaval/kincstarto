@@ -7,6 +7,7 @@ import { assertYasuragiPrivateBlobIsolation } from "./practice-blob-isolation";
 import { HISTORY_PAGE_SIZE, blobHistoryCursor, localHistoryCursor, localHistoryPage, nextBlobHistoryCursor, type HistoryPage } from "./practice-history";
 import { inspectPracticeV2 } from "./practice-v2-validator";
 import type { V2Practice } from "./practice-v2-types";
+import { fileWorkspace, kclLocalRoot } from "@/lib/kclWorkspace";
 
 /** Y1c: independent v2 immutable drafts. Never read or write the v1 draft/release prefix. */
 const PREFIX = "yasuragi/practice-v2-drafts/";
@@ -66,6 +67,11 @@ function parseSaved(raw: string, id: string): SavedPracticeV2Draft {
 }
 export async function readPracticeV2Draft(id: string): Promise<SavedPracticeV2Draft | null> {
   name(id);
+  const localRoot = kclLocalRoot();
+  if (localRoot) {
+    const stored = await fileWorkspace(localRoot).read(`${PREFIX}${id}`, MAX_SAVED_BYTES);
+    return stored ? parseSaved(stored.bytes.toString("utf8"), id) : null;
+  }
   const secret = token();
   if (secret) {
     const response = await get(`${PREFIX}${id}`, { access: "private", token: secret, useCache: false });
@@ -87,6 +93,14 @@ export async function savePracticeV2Draft(script: V2Practice): Promise<SavedPrac
   };
   const serialized = `${JSON.stringify(item, null, 2)}\n`;
   if (Buffer.byteLength(serialized, "utf8") > MAX_SAVED_BYTES) throw new Error("Túl nagy tervezet.");
+  const localRoot = kclLocalRoot();
+  if (localRoot) {
+    const workspace = fileWorkspace(localRoot);
+    await workspace.create(`${PREFIX}${id}`, Buffer.from(serialized, "utf8"));
+    const confirmed = await readPracticeV2Draft(id);
+    if (!confirmed || confirmed.sha256 !== item.sha256) throw new Error("A v2 helyi mentés visszaellenőrzése sikertelen.");
+    return item;
+  }
   const secret = token();
   if (secret) {
     try {
@@ -104,13 +118,20 @@ export async function savePracticeV2Draft(script: V2Practice): Promise<SavedPrac
   return item;
 }
 export async function listPracticeV2Drafts(cursor: string | null = null): Promise<HistoryPage<PracticeV2DraftSummary>> {
-  const secret = token();
+  const localRoot = kclLocalRoot();
+  const secret = localRoot ? null : token();
   let ids: string[];
   let nextCursor: string | null;
   if (secret) {
     const page = await list({ prefix: PREFIX, limit: HISTORY_PAGE_SIZE, token: secret, cursor: blobHistoryCursor(cursor) });
     ids = page.blobs.map(blob => blob.pathname.slice(PREFIX.length)).filter(id => ID.test(id));
     nextCursor = nextBlobHistoryCursor(page.hasMore, page.cursor);
+  } else if (localRoot) {
+    const afterId = localHistoryCursor(cursor, ID);
+    const all = (await fileWorkspace(localRoot).list("yasuragi/practice-v2-drafts")).filter(id => ID.test(id));
+    const page = localHistoryPage(all, afterId);
+    ids = page.items;
+    nextCursor = page.nextCursor;
   } else {
     const afterId = localHistoryCursor(cursor, ID);
     let all: string[];

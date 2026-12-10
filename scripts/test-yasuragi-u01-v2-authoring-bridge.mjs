@@ -107,7 +107,9 @@ test('U01: v2 kit is additive; legacy authoring kit remains available and canoni
   const v1 = await read('src/app/api/admin/yasuragi/authoring-kit/route.ts');
   const helper = await read('src/features/yasuragi/lib/practice-v2-authoring-kit.ts');
   assert.match(v2, /requireAdmin\(\)/);
-  assert.match(v2, /z\.toJSONSchema\(PoseSchema\)/);
+  assert.match(v2, /readNativeV2AuthoringKit\(\)/);
+  const serverKit = await read('src/features/yasuragi/lib/practice-v2-authoring-kit-server.ts');
+  assert.match(serverKit, /z\.toJSONSchema\(PoseSchema\)/);
   assert.match(v1, /buildYasuragiAuthoringKit/);
   assert.match(helper, /yasuragi\.authoring-kit\.v2/);
   assert.match(helper, /"hold", "sequence", "choice"/);

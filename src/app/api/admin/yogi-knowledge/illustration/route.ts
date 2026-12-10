@@ -4,6 +4,8 @@ import { requireAdmin } from "@/lib/adminAuth";
 import { PoseRevisionConflict } from "@/lib/yogiPoseConcurrency";
 import { getYogiKnowledgeStore } from "@/lib/yogiKnowledgeStore";
 import { saveYogiImageAsset } from "@/lib/yogiImageStore";
+import { kclLocalRoot } from "@/lib/kclWorkspace";
+import { saveKclPoseImageAsset } from "@/lib/kclYasuragiImages";
 import { normalizeSlug } from "@/lib/slug";
 import { isBlobEnabled } from "@/lib/jsonStore";
 
@@ -94,6 +96,8 @@ export async function POST(request: Request) {
 
   const poseId = form.get("pose_id");
   const expectedRef = form.get("expected_asset_ref");
+  const expectedRevision = form.get("expected_revision");
+  if (expectedRevision !== null && (typeof expectedRevision !== "string" || !expectedRevision || expectedRevision.length > 512)) return error("Érvénytelen katalógusrevízió.", 400);
   const file = form.get("file");
   if (typeof poseId !== "string" || !poseId.trim() || typeof expectedRef !== "string" || !(file instanceof File)) {
     return error("Hiányzik a pózazonosító, a jelenlegi képhivatkozás vagy a fájl.", 400);
@@ -106,7 +110,8 @@ export async function POST(request: Request) {
   }
 
   const store = getYogiKnowledgeStore();
-  const { poses } = await store.readPoseSnapshot();
+  const { poses, revision: initialRevision } = await store.readPoseSnapshot();
+  if (expectedRevision !== null && expectedRevision !== initialRevision) return error("Az ászanatár megváltozott. Ellenőrizd újra a képet.", 409);
   const target = poses.find((pose) => pose.id === poseId);
   if (!target) return error("A megadott póz nem található.", 404);
   const previousRef = target.mannequin_angled?.asset_ref ?? "";
@@ -124,7 +129,7 @@ export async function POST(request: Request) {
 
   let saved: { url: string; blobPath: string | null };
   try {
-    saved = await saveYogiImageAsset({
+    saved = kclLocalRoot() ? await saveKclPoseImageAsset(buffer, format) : await saveYogiImageAsset({
       slug: normalizeSlug(target.slug) || normalizeSlug(target.id),
       slot: `illustration-${randomUUID().slice(0, 8)}`,
       format,
@@ -138,6 +143,7 @@ export async function POST(request: Request) {
   // Old-image cleanup runs separately after the new reference is committed.
   try {
     const { poses: current, revision } = await store.readPoseSnapshot();
+    if (expectedRevision !== null && revision !== expectedRevision) return error("Az ászanatár feltöltés közben megváltozott. A korábbi kép változatlan.", 409);
     const index = current.findIndex((pose) => pose.id === poseId);
     if (index < 0 || (current[index].mannequin_angled?.asset_ref ?? "") !== expectedRef) {
       return error("Közben másik csere történt. A korábbi kép változatlan; frissítsd az oldalt.", 409);

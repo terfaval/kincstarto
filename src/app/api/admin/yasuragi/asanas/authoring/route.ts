@@ -1,3 +1,5 @@
+import { readEquipmentPolicy } from "@/lib/kclEquipmentStore";
+import { verifyAsanaTask } from "@/lib/kclAsanaTasks";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/adminAuth";
@@ -21,7 +23,7 @@ export async function GET() {
     const { poses, revision } = await getYogiKnowledgeStore().readPoseSnapshot();
     const result = createAsanaStartup(poses, revision, new Date().toISOString());
     const poseSchema = z.toJSONSchema(PoseSchema);
-    return NextResponse.json({ ...result, poseSchema }, { headers: { ...HEADERS, "Content-Disposition": 'attachment; filename="yasuragi-asana-startup-v1.json"' } });
+    return NextResponse.json({ ...result, equipmentPolicy: await readEquipmentPolicy(), poseSchema }, { headers: { ...HEADERS, "Content-Disposition": 'attachment; filename="yasuragi-asana-startup-v1.json"' } });
   } catch (err) {
     console.error("[yasuragi-asana-startup]", err instanceof Error ? err.name : "unknown");
     return reply({ error: "Az aktuális ászanatár nem olvasható." }, 503);
@@ -41,6 +43,7 @@ export async function POST(request: Request) {
   try {
     const { poses, revision } = await getYogiKnowledgeStore().readPoseSnapshot();
     const plan = planAsanaResult(source, poses, revision);
+    await verifyAsanaTask(request.headers.get("X-KCL-Asana-Task"), source, revision);
     const updates = plan.changes.map((item) => {
       const parsed = PoseSchema.safeParse(item.after);
       const quality = parsed.success ? validatePoseQuality(parsed.data) : null;

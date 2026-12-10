@@ -7,6 +7,9 @@ import { validatePoseQuality } from "@/lib/yogiKnowledgeValidation";
 import { PoseRevisionConflict } from "@/lib/yogiPoseConcurrency";
 import { saveYogiImageAsset } from "@/lib/yogiImageStore";
 import { isBlobEnabled } from "@/lib/jsonStore";
+import { kclLocalRoot } from "@/lib/kclWorkspace";
+import { saveKclPoseImageAsset } from "@/lib/kclYasuragiImages";
+import { assertKclReviewScaleOnly, readKclReviewImage } from "@/lib/kclAsanaReviewImages";
 import { getReviewRegistry } from "@/features/yasuragi/lib/asana-review-registry";
 import { getAsanaReviewRegistryBackend } from "@/features/yasuragi/lib/asana-review-registry-store";
 import { applyReviewResult, previewReviewApply, ReviewApplyError, MAX_APPLY_BYTES } from "@/features/yasuragi/lib/asana-review-apply";
@@ -26,10 +29,13 @@ export async function POST(request:Request){
   if(!preview&&!apply)return reply({error:"Kifejezett előnézet vagy megerősített alkalmazás szükséges."},400);
   if(apply&&process.env.NODE_ENV==="production"&&!isBlobEnabled())return reply({error:"Az éles képtároló nem elérhető."},503);
   try{
+    const local = kclLocalRoot();
+    if (local) assertKclReviewScaleOnly(body.result);
+    const readImage = local ? readKclReviewImage : readApplyImage;
     const store=getYogiKnowledgeStore(),backend=getAsanaReviewRegistryBackend();
-    const deps={readCatalogue:()=>store.readPoseSnapshot(),readRawCatalogue:()=>store.readRawPoseSnapshot(),readRegistry:()=>getReviewRegistry(backend),readImage:readApplyImage,render:renderApplyImage,
+    const deps={readCatalogue:()=>store.readPoseSnapshot(),readRawCatalogue:()=>store.readRawPoseSnapshot(),readRegistry:()=>getReviewRegistry(backend),readImage,render:renderApplyImage,
       validatePublication:(pose:Parameters<typeof validatePoseQuality>[0])=>{const parsed=PoseSchema.safeParse(pose);return parsed.success?validatePoseQuality(parsed.data).hardErrors:["PoseSchema"];},
-      saveImage:async(pose:Parameters<typeof validatePoseQuality>[0],bytes:Buffer)=>{const saved=await saveYogiImageAsset({slug:normalizeSlug(pose.slug)||normalizeSlug(pose.id),slot:`review-scale-${randomUUID()}`,format:"png",buffer:bytes});return saved.url;},
+      saveImage:async(pose:Parameters<typeof validatePoseQuality>[0],bytes:Buffer)=>{const saved=local?await saveKclPoseImageAsset(bytes,"png"):await saveYogiImageAsset({slug:normalizeSlug(pose.slug)||normalizeSlug(pose.id),slot:`review-scale-${randomUUID()}`,format:"png",buffer:bytes});return saved.url;},
       saveCatalogue:(poses:Parameters<typeof store.savePoses>[0],revision:string)=>store.savePoses(poses,revision)};
     if(preview)return reply(await previewReviewApply(body.result,deps));
     return reply({ok:true,...await applyReviewResult(body.result,body.fingerprint as string,deps)});

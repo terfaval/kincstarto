@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import sharp from 'sharp';
+import { initializeKclV1Migration, projectKclYasuragiV1 } from '../../src/lib/kclYasuragiV1.ts';
+import { initializeKclPoseCatalogue } from '../../src/lib/kclYasuragiCatalogue.ts';
+import { projectKclYasuragi } from '../../src/lib/kclYasuragiProjection.ts';
+import { listRepoKclV1Practices, readRepoKclV1Practice } from '../../src/lib/kclYasuragiV1Repo.ts';
+import { RELEASE_FORMAT } from '../../src/features/yasuragi/lib/practice-release-core.ts';
+
+const digest = value => createHash('sha256').update(value).digest('hex');
+const releaseId = '1795359000000-123e4567-e89b-12d3-a456-426614174000.json';
+const poseId = 'pose_fixture';
+const imageRef = 'https://example.public.blob.vercel-storage.com/legacy-pose.png';
+const pose = { id: poseId, name: 'Alaphelyzet', sanskrit: null, imageUrl: imageRef, setup: 'Kezdés.', modifications: [], cautionAreas: [], validated: true };
+const script = { format: 'yasuragi.practice.v1', status: 'draft', title: 'Történeti gyakorlás', practiceId: 'legacy_fixture', version: '1.0', durationSec: 60,
+  startNodeId: 'start', endNodeId: 'END', nodes: [{ id: 'start', type: 'segment', name: 'Kezdés', startGlobalSec: 0, durationSec: 60,
+    defaultPoseId: poseId, posePool: [poseId], poseVariants: { [poseId]: { t: { full: 'Lassan.', mini: 'Lassan.' } } }, cues: [], nextNodeId: 'END' }] };
+const release = { format: RELEASE_FORMAT, releaseId, practiceId: script.practiceId, title: script.title, version: script.version,
+  durationSec: script.durationSec, publishedAt: '2026-11-22T15:00:00.000Z', librarySha256: 'f'.repeat(64), script, poses: { [poseId]: pose } };
+
+test('complete audited v1 snapshot projects frozen native playback and image bytes without Blob reads', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'kcl01-v1-workspace-'));
+  const repo = await mkdtemp(join(tmpdir(), 'kcl01-v1-repo-'));
+  const old = { mode: process.env.KCL_LOCAL_MODE, root: process.env.KCL_WORKSPACE_DIR };
+  try {
+    process.env.KCL_LOCAL_MODE = '1'; process.env.KCL_WORKSPACE_DIR = root;
+    const bytes = await sharp({ create: { width: 128, height: 128, channels: 4, background: '#ffffff' } }).png().toBuffer();
+    await assert.rejects(() => initializeKclV1Migration([release], [], { [imageRef]: bytes }, 'fixture'), /active.*inventory|inventory.*active/i);
+    await initializeKclV1Migration([release], [release.practiceId], { [imageRef]: bytes }, 'fixture');
+    await initializeKclPoseCatalogue([], 'fixture');
+    const projection = await projectKclYasuragiV1(repo);
+    assert.equal(projection.readyForRelease, false);
+    assert.deepEqual(projection.counts, { practices: 1, images: 1 });
+    assert.ok(projection.files.some(item => item.path === 'data/content/yasuragi/v1/catalog.json'));
+    const publicImage = projection.files.find(item => item.path === `public/content/yasuragi/poses/${digest(bytes)}.png`);
+    assert.deepEqual(publicImage.bytes, bytes);
+    assert.ok(!JSON.stringify(projection.files.map(item => item.path)).includes('workspace'));
+    const moduleProjection = await projectKclYasuragi(repo);
+    assert.equal(moduleProjection.missingLegacyInventory, false);
+    assert.ok(moduleProjection.releaseBlockers.some(reason => reason.includes("v1 leltár még nem igazolt")));
+    assert.deepEqual(moduleProjection.acceptedDraftIds, []);
+    assert.ok(moduleProjection.files.some(item => item.path === 'data/content/yasuragi/v1/catalog.json'));
+    for (const file of projection.files) {
+      const target = join(repo, ...file.path.split('/'));
+      await mkdir(dirname(target), { recursive: true }); await writeFile(target, file.bytes);
+    }
+    delete process.env.KCL_LOCAL_MODE;
+    const summaries = await listRepoKclV1Practices(repo);
+    assert.equal(summaries[0].practiceId, release.practiceId);
+    const published = await readRepoKclV1Practice(repo, release.practiceId);
+    assert.equal(published.script.format, 'yasuragi.practice.v1');
+    assert.equal(published.poses[poseId].imageUrl, `/content/yasuragi/poses/${digest(bytes)}.png`);
+    await writeFile(join(repo, ...publicImage.path.split('/')), 'corrupt');
+    await assert.rejects(() => readRepoKclV1Practice(repo, release.practiceId), /image.*hash|corrupt/i);
+  } finally {
+    if (old.mode === undefined) delete process.env.KCL_LOCAL_MODE; else process.env.KCL_LOCAL_MODE = old.mode;
+    if (old.root === undefined) delete process.env.KCL_WORKSPACE_DIR; else process.env.KCL_WORKSPACE_DIR = old.root;
+    await rm(root, { recursive: true, force: true }); await rm(repo, { recursive: true, force: true });
+  }
+});
+
+test('missing v1 migration catalogue fails visibly instead of silently omitting active releases', async () => {
+  const repo = await mkdtemp(join(tmpdir(), 'kcl01-v1-empty-'));
+  try { await assert.rejects(() => listRepoKclV1Practices(repo), /migration.*missing|incomplete/i); }
+  finally { await rm(repo, { recursive: true, force: true }); }
+});

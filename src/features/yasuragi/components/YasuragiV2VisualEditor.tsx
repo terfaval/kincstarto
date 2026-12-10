@@ -15,6 +15,7 @@ import { convertV2UnitToSelfPaced, type V2SelfPacedSetup } from "../lib/practice
 import { createV2SelfPacedUnit, type V2NewSelfPacedSetup } from "../lib/practice-v2-new-self-paced";
 import { V2_FAMILY_EDITOR_FORMAT, findV2HoldFamily, editV2HoldAlternative, editV2HoldCueScope, HOLD_ALTERNATIVE_LIMIT, type V2FamilyCatalogue } from "../lib/practice-v2-family-editor";
 import YasuragiWorkshopNav from "./YasuragiWorkshopNav";
+import { practiceWorkspaceHref } from "../lib/practice-workspace-context";
 import { coverPrivatePreviewUrl } from "../lib/practice-cover-id";
 import styles from "../styles/YasuragiV2VisualEditor.module.css";
 
@@ -361,6 +362,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   const [validated, setValidated] = useState("");
   const [busy, setBusy] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false);
+  const coverUploadLock = useRef(false);
   const [coverError, setCoverError] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -429,6 +431,10 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
     return () => controller.abort();
   }, [draftId]);
 
+  useEffect(() => {
+    if (!loading && window.location.hash === "#practice-cover") document.getElementById("practice-cover")?.scrollIntoView({ block: "start" });
+  }, [loading]);
+
   async function loadFullCatalogue() {
     if (busy || catalogueLoading) return;
     setCatalogueLoading(true);
@@ -477,12 +483,15 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   async function uploadCover(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file || !script || busy || coverBusy) return;
+    await uploadCoverFile(file);
+  }
+  async function uploadCoverFile(file: File | undefined) {
+    if (!file || !script || busy || coverBusy || coverUploadLock.current) return;
     if (file.size < 30 || file.size > 6_000_000 || !["image/png", "image/webp"].includes(file.type)) {
       setCoverError("6 MB-nál kisebb PNG vagy WebP borítót válassz.");
       return;
     }
-    setCoverError(""); setCoverBusy(true);
+    coverUploadLock.current = true; setCoverError(""); setCoverBusy(true);
     try {
       const form = new FormData();
       form.append("file", file);
@@ -494,7 +503,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
       change(next => { next.catalogue.coverAssetId = payload.assetId; });
       setNotice("Borító fogadva a privát tárba. A hivatkozás még csak a helyi másolatban szerepel. Ellenőrizd, majd ments új v2 tervezetverziót.");
     } catch (cause) { setCoverError(cause instanceof Error ? cause.message : "Borítófeltöltési hiba."); }
-    finally { setCoverBusy(false); }
+    finally { coverUploadLock.current = false; setCoverBusy(false); }
   }
 
   const restoreHistoryStep = (direction: "undo" | "redo") => {
@@ -665,7 +674,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   };
 
   if (loading) return <main className={styles.page}><p role="status">V2 tervezet betöltése…</p></main>;
-  if (!script) return <main className={styles.page}><p role="alert">{error || "A tervezet nem érhető el."}</p><a href="/admin/yasuragi/workshop">Vissza a Műhelybe</a></main>;
+  if (!script) return <main className={styles.page}><p role="alert">{error || "A tervezet nem érhető el."}</p><a href={practiceWorkspaceHref(draftId)}>Vissza a gyakorláshoz</a></main>;
 
   const imageIds = node?.type === "hold" ? [node.poseId] : node?.type === "sequence" ? node.poseIds : [];
   const editorText = (value: V2Text | undefined) => value ? (full ? value.full : value.mini) : "";
@@ -737,7 +746,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
           <button type="button" disabled={busy || !editor?.future.length} onClick={() => restoreHistoryStep("redo")} title="Visszavont szerkesztés újra (Ctrl+Y vagy Ctrl+Shift+Z)">↷ Újra</button>
         </div>
         {dirty && <button type="button" className={styles.discardButton} disabled={busy} onClick={discardChanges}>Módosítások elvetése</button>}
-        <button type="button" onClick={() => navAway("/admin/yasuragi/workshop")}>Vissza</button>
+        <button type="button" onClick={() => navAway(practiceWorkspaceHref(savedId || draftId))}>Vissza a gyakorláshoz</button>
         <button type="button" disabled={busy || !dirty} onClick={() => void inspect("preview")}>Szerkezeti ellenőrzés</button>
         <button className={styles.primary} type="button" disabled={!enabledSave} onClick={() => void inspect("save")}>Új verzió mentése</button>
       </div>
@@ -823,13 +832,19 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
           <label>Rövid ismertető<textarea rows={4} maxLength={600} value={script.catalogue.summaryShort} onChange={event => change(next => { next.catalogue.summaryShort = event.target.value; })} /></label>
           <label>Intenzitás<select value={script.catalogue.intensity} onChange={event => change(next => { next.catalogue.intensity = event.target.value as V2Practice["catalogue"]["intensity"]; })}><option value="gentle">Kímélő</option><option value="moderate">Mérsékelt</option><option value="dynamic">Dinamikus</option></select></label>
           <label>Elsődleges napszak<select value={script.catalogue.primaryTimeOfDay} onChange={event => change(next => { next.catalogue.primaryTimeOfDay = event.target.value as V2Practice["catalogue"]["primaryTimeOfDay"]; next.catalogue.secondaryTimes = (next.catalogue.secondaryTimes ?? []).filter(t => t !== next.catalogue.primaryTimeOfDay && next.catalogue.primaryTimeOfDay !== "anytime"); })}><option value="morning">Reggel</option><option value="daytime">Napközben</option><option value="evening">Este</option><option value="late_evening">Késő este</option><option value="anytime">Bármikor</option></select></label>
-          <section className={styles.coverIntake} aria-label="Privát borító csatolása">
+          <section id="practice-cover" className={styles.coverIntake} aria-label="Privát borító csatolása" tabIndex={0} onPaste={event => {
+            if (event.target instanceof Element && event.target.closest('input,textarea,[contenteditable]')) return;
+            const file = Array.from(event.clipboardData.items).find(item => item.kind === "file" && ["image/png", "image/webp"].includes(item.type))?.getAsFile();
+            if (!file) return;
+            event.preventDefault(); void uploadCoverFile(file);
+          }}>
             <h3>Gyakorlásborító</h3>
             <p className={styles.hint}>A Cover Studio által készített PNG/WebP kép itt tölthető fel. Csak a privát borítótárba kerül; nem publikál, és nem módosítja automatikusan a mentett tervezetet.</p>
             {coverPrivatePreviewUrl(script.catalogue.coverAssetId) ?
               <img className={styles.coverPreview} src={coverPrivatePreviewUrl(script.catalogue.coverAssetId)!} alt={`Borítóelőnézet: ${script.title}`} /> :
               <div className={styles.coverPlaceholder}>Nincs a privát borítótárból feloldható kép.</div>}
             {script.catalogue.coverAssetId && <small className={styles.coverId}>Borítóazonosító: {script.catalogue.coverAssetId}</small>}
+            <p className={styles.hint}>A panelre fókuszálva Ctrl+V-vel is beilleszthetsz PNG/WebP képet. A natív ellenőrzés és az új verzió explicit mentése változatlan.</p>
             <label>Borítókép feltöltése (PNG/WebP, legfeljebb 6 MB)
               <input type="file" accept="image/png,image/webp" disabled={busy || coverBusy} onChange={event => { void uploadCover(event); }} />
             </label>

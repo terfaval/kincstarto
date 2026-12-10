@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { BlobNotFoundError, get, head, put } from "@vercel/blob";
 import { requireShioriPrivateBlobToken } from "@/lib/shioriPrivateStoreConfig";
 import { PREFIX, sha256 } from "./core.ts";
+import { fileWorkspace, kclLocalRoot } from "@/lib/kclWorkspace";
 
 export type Stored = { bytes: Buffer; etag: string };
 export interface CoverStore {
@@ -96,11 +97,31 @@ export function fileCoverStore(root: string): CoverStore {
     },
   };
 }
+/** KCL local cover objects share the external workspace's atomic CAS and backup rules. */
+export function workspaceCoverStore(root: string): CoverStore {
+  const workspace = fileWorkspace(root);
+  const key = (input: string) => `private/${safe(input)}`;
+  const stored = (item: { bytes: Buffer; sha: string }) => ({ bytes: item.bytes, etag: `"${item.sha}"` });
+  return {
+    async read(input, limit = 20_000_000) {
+      const item = await workspace.read(key(input), limit);
+      return item ? stored(item) : null;
+    },
+    async create(input, bytes) { return stored(await workspace.create(key(input), bytes)); },
+    async cas(input, expectedEtag, bytes) {
+      if (!/^"[a-f0-9]{64}"$/.test(expectedEtag)) throw new Error("Invalid cover ETag");
+      return stored(await workspace.cas(key(input), expectedEtag.slice(1, -1), bytes));
+    },
+  };
+}
 export function serverCoverStore(): CoverStore {
+  const localRoot = kclLocalRoot();
+  if (localRoot) return workspaceCoverStore(localRoot);
+  if (process.env.KCL_SHIORI_REPO_READ === "1") throw new Error("KCL repo módban a szerkesztői borítótár nem érhető el.");
   if (process.env.NODE_ENV !== "production" && process.env.SHIORI_COVER_LOCAL_DIR) return fileCoverStore(process.env.SHIORI_COVER_LOCAL_DIR);
   return blobCoverStore();
 }
-export function coverEnabled() { return process.env.SHIORI_COVER_STUDIO_ENABLED === "1"; }
+export function coverEnabled() { return process.env.SHIORI_COVER_STUDIO_ENABLED === "1" || process.env.KCL_SHIORI_REPO_READ === "1"; }
 export function requireCoverEnabled() { if (!coverEnabled()) throw new Error("A Borítóműhely nincs engedélyezve."); }
 export async function saveImmutable(store: CoverStore, role: string, bytes: Uint8Array, extension: string, contentType: string) {
   const hash = sha256(bytes), path = `${PREFIX}assets/${role}/${hash}.${extension}`;

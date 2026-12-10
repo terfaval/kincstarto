@@ -27,6 +27,6 @@ test('007: one JSON input, reads once, retains existing handlers and invalidates
 test('007: only one export location, manual tools folded, original studio and route remain',async()=>{
  const page=await read('src/app/admin/yasuragi/asanas/page.tsx');const s=await read('src/features/yasuragi/components/YasuragiAsanaReviewWorkspace.tsx');const exp=await read('src/features/yasuragi/components/YasuragiAsanaReviewExport.tsx');
  assert.match(page,/view === "review" && <YasuragiAsanaReviewExport/);assert.match(page,/<YasuragiAsanaStudio initialPoseId=\{poseId\}/);assert.match(page,/await isAdminRequest\(\)/);
- assert.match(s,/<details className=\{styles.advanced\}><summary>Haladó eszközök/);assert.match(s,/QA-tervezet letöltése/);assert.match(s,/Jegyzetmentés/);assert.match(s,/YasuragiAsanaScaleEditor/);assert.match(s,/Adatlap megnyitása külön lapon/);
+ assert.match(s,/<details className=\{styles.advanced\}><summary>Haladó eszközök/);assert.match(s,/QA-tervezet letöltése/);assert.match(s,/Jegyzetmentés/);assert.match(s,/YasuragiAsanaScaleEditor/);assert.match(s,/asanaWorkspaceHref\(selected.poseId,returnDraft\)/);assert.match(s,/Vissza az ászana adatlapjához és képcseréhez/);
  assert.match(exp,/<details><summary>Opcionális koncepcióreferencia/);
 });

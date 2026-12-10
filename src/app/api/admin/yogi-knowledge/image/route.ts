@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { requireAdmin } from "@/lib/adminAuth";
 import { saveYogiImageAsset } from "@/lib/yogiImageStore";
+import { kclLocalRoot } from "@/lib/kclWorkspace";
+import { saveKclPoseImageAsset } from "@/lib/kclYasuragiImages";
 import {
   validateAnatomyImageSlot,
   validateMannequinPrompt,
@@ -223,6 +225,8 @@ export async function POST(request: Request) {
     }
 
     if (url) {
+      if (payload.entity_type === "pose" && kclLocalRoot())
+        return phaseError("image_generate", "LOCAL_IMAGE_BYTES_REQUIRED", "Local KCL mode requires verified image bytes.", 409);
       return NextResponse.json({
         ok: true,
         asset_ref: url,
@@ -236,7 +240,7 @@ export async function POST(request: Request) {
 
     const buffer = Buffer.from(b64, "base64");
     const slug = normalizeSlug(payload.slug ?? "unknown");
-    const saved = await saveYogiImageAsset({
+    const saved = payload.entity_type === "pose" && kclLocalRoot() ? await saveKclPoseImageAsset(buffer, "png") : await saveYogiImageAsset({
       slug,
       slot,
       format: outputFormat,

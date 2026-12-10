@@ -10,7 +10,7 @@ import {createUpload,putChunk,completeUpload,MAX_CHUNK} from '../../src/features
 import {resolvePublicCover} from '../../src/features/shiori/covers/public.ts';
 import {directUploadFile,singleCoverManifest} from '../../src/features/shiori/covers/direct-transport.ts';
 import {LIVING_STYLE} from '../../src/features/shiori/covers/styles.ts';
-import {sha256} from '../../src/features/shiori/covers/core.ts';
+import {sha256,projectCoverBook,coverInputSha,coverVisibilitySha} from '../../src/features/shiori/covers/core.ts';
 class MemoryStore {
   data=new Map();n=0;
   async read(path){return this.data.get(path)??null;}
@@ -112,5 +112,10 @@ test('08: v3 direct intake, source reuse, immutable revisions and explicit cross
  const front=await resolvePublicCover(store,live,reg.registry,choice.bookId,newId,'cover');assert.equal((await sharp(front.bytes).metadata()).height,1280);
  const choice2={...choice,preferredVisualFamily:'taoist_inner_alchemy',preferredPalette:'natural_linen'};const next=await createStartup(store,live,[choice2],ILLUSTRATION_STYLE,true);assert.equal(next.startup.books[0].existingArtwork.sha256,sha256(art));
  const doc2=singleIllustrationManifest(next.startup,next.startupSha,choice2,{scalePct:55,verticalAlign:'lower',ink:'auto',titleLayout:'editorial',emphasisWord:0});validateResult(doc2);const p2=await upload(store,await pack(doc2,[png('s001.png',art)]));assert.equal(p2.prepared[0].revision.artworkSha,p.prepared[0].revision.artworkSha);assert.notEqual(p2.prepared[0].revision.assets.composed,p.prepared[0].revision.assets.composed);
- const second=await activate(p2);reg=await readRegistry(store);await applyTransition(store,live,reg.etag,'rollback',[legacyId],{[choice.bookId]:second});reg=await readRegistry(store);assert.equal(activeView(reg.registry,live)[choice.bookId].revisionId,legacyId);
+ const second=await activate(p2);reg=await readRegistry(store);
+ const editorial=structuredClone(live.library);editorial.books[0].summary_short='Frissített szerkesztői ajánló';
+ const projected=projectCoverBook(editorial.books[0],reg.registry.revisions[legacyId].styleVersion);
+ assert.notEqual(coverInputSha(projected.book,projected.display),reg.registry.revisions[legacyId].coverInputSha);
+ assert.equal(coverVisibilitySha(projected.book,projected.display),reg.registry.revisions[legacyId].visibilitySha);
+ await applyTransition(store,{...live,library:editorial},reg.etag,'rollback',[legacyId],{[choice.bookId]:second});reg=await readRegistry(store);assert.equal(activeView(reg.registry,{...live,library:editorial})[choice.bookId].revisionId,legacyId);
 });

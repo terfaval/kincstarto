@@ -1,4 +1,6 @@
 import "server-only";
+import { kclLocalRoot } from "@/lib/kclWorkspace";
+import { kclYasuragiRegistry } from "@/lib/kclYasuragiRegistry";
 import { join } from "node:path";
 import { BlobNotFoundError, BlobPreconditionFailedError, get, head, put } from "@vercel/blob";
 import { assertYasuragiPrivateBlobIsolation } from "./practice-blob-isolation";
@@ -10,6 +12,8 @@ const PATH = "yasuragi/asana-review-registry/current-v1.json";
 const LOCAL = join(process.cwd(), "private", "yasuragi-asana-review", "current-v1.json");
 /** Reuse the existing private Yasuragi store, never public/pose/publication storage. */
 export function getAsanaReviewRegistryBackend(): RegistryBackend {
+  const root = kclLocalRoot();
+  if (root) return kclYasuragiRegistry(root, "yasuragi/asana-review-registry/current-v1.json", QA_REGISTRY_MAX_BYTES);
   const token = process.env.YASURAGI_PRIVATE_BLOB_READ_WRITE_TOKEN;
   if (!token) {
     if (process.env.NODE_ENV === "production") throw new Error("A privát Yasuragi-tároló nincs konfigurálva.");

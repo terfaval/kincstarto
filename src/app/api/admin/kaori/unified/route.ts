@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
+import { verifyKaoriTask } from "@/lib/kclKaoriTasks";
+import { KaoriTaskError, kaoriChangeDetails } from "@/lib/kclKaoriTaskCore";
+import { Result } from "@/features/kaori/lib/schema";
 import { getAdminSecret } from "@/lib/adminSession";
 import { readKaori, initializeKaori, writeKaori, restoreKaori, readKaoriBackup,
   KaoriStoreConflict, KaoriStoreNotInitialized, KaoriStoreUnknownOutcome } from "@/features/kaori/lib/store";
@@ -16,7 +19,7 @@ export async function POST(request:Request){
   const denied=await requireAdmin(request);if(denied)return denied;
   try {
     const raw=await request.text();if(Buffer.byteLength(raw,"utf8")>2_000_000)return NextResponse.json({error:"Túl nagy JSON (max. 2 MB)."},{status:413,headers});
-    const p=JSON.parse(raw) as {action?:unknown;source?:unknown;confirm?:unknown;baseSha?:unknown;baseEtag?:unknown;previewToken?:unknown;backupPath?:unknown};
+    const p=JSON.parse(raw) as {action?:unknown;source?:unknown;confirm?:unknown;baseSha?:unknown;baseEtag?:unknown;previewToken?:unknown;backupPath?:unknown;taskId?:unknown};
     if(!p||typeof p!=="object")throw new KaoriValidationError("Hibás kérés.");
     if(p.action==="initialize") {
       if(p.confirm!=="ÚJ KAORI")throw new KaoriValidationError("Az új, üres tárolóhoz explicit megerősítés kell.");
@@ -39,15 +42,16 @@ export async function POST(request:Request){
     }
     const candidate=plan(live.catalog,p.source,live.sha);
     const secret=getAdminSecret();if(!secret)throw new Error("Admin secret missing");
-    const signature=previewToken(live.sha,live.etag,candidate.candidate,secret);
+    const taskSha=await verifyKaoriTask(p.taskId,p.source,candidate.candidate.editorial,live.sha);
+    const signature=previewToken(live.sha,live.etag,candidate.candidate,secret,taskSha);
     if(p.action==="preview")return NextResponse.json({ok:true,baseSha:live.sha,baseEtag:live.etag,previewToken:signature,
-      summary:candidate.summary,changeCount:candidate.total},{headers});
+      summary:candidate.summary,changeCount:candidate.total,details:kaoriChangeDetails(live.catalog.editorial,candidate.candidate.editorial,Result.parse(p.source))},{headers});
     if(p.confirm!=="IMPORTÁLÁS"||p.baseSha!==live.sha||p.baseEtag!==live.etag||!matchesPreviewToken(p.previewToken,signature))
       throw new KaoriStoreConflict();
     const result=await writeKaori(live,candidate.candidate,candidate.summary.changes);
     return NextResponse.json({ok:true,result,summary:candidate.summary},{headers});
   } catch(e){
-    if(e instanceof KaoriValidationError)return NextResponse.json({error:e.message},{status:400,headers});
+    if(e instanceof KaoriValidationError || e instanceof KaoriTaskError)return NextResponse.json({error:e.message},{status:400,headers});
     if(e instanceof KaoriStoreConflict)return NextResponse.json({error:e.message},{status:409,headers});
     if(e instanceof KaoriStoreUnknownOutcome)return NextResponse.json({error:e.message,outcomeUnknown:true},{status:502,headers});
     console.error("[kaori-unified]",e instanceof Error?e.name:"Unknown");

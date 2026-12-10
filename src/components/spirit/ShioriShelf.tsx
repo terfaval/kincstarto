@@ -29,6 +29,7 @@ type Props = {
   themePills: SpiritPill[];
   tagLabels: Record<string, string>;
   onOpenBook: (book: SpiritBook) => void;
+  onEditBook?: (bookId: string) => void;
   onEditCover?: (bookId: string) => void;
   previewBookId?: string;
   canManagePrivate?: boolean;
@@ -157,7 +158,7 @@ function MobileCoverFace({ book, cover, categoryId }: { book: SpiritBook; cover?
   );
 }
 
-export default function ShioriShelf({ showGuide = false, publicNavigation = false, fullscreen = false, books, paths, themePills, tagLabels, onOpenBook, onEditCover, previewBookId, canManagePrivate = false, localStatusPreview = false, activeCovers = {}, onBookSaved, onPathSaved }: Props) {
+export default function ShioriShelf({ showGuide = false, publicNavigation = false, fullscreen = false, books, paths, themePills, tagLabels, onOpenBook, onEditCover, onEditBook, previewBookId, canManagePrivate = false, localStatusPreview = false, activeCovers = {}, onBookSaved, onPathSaved }: Props) {
   const [mobile, setMobile] = useState(false);
   const [mobileCoverGrid, setMobileCoverGrid] = useState(true);
   const showMobileGrid = mobile && mobileCoverGrid;
@@ -592,6 +593,7 @@ export default function ShioriShelf({ showGuide = false, publicNavigation = fals
                 canManagePrivate={canManagePrivate}
                 onBookSaved={onBookSaved}
                 onEditCover={onEditCover}
+                onEditBook={onEditBook}
                 onClose={closeMobileBook}
               />
             )}

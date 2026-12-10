@@ -37,11 +37,19 @@ export function projectCoverBook(source: Record<string, unknown>, styleVersion =
 }
 export const coverInputSha = (book: CoverBook, display: CoverDisplay) => sha256(Buffer.from(canonicalJson({ book, display }), "utf8"));
 export const displaySha = (display: CoverDisplay) => sha256(Buffer.from(canonicalJson(display), "utf8"));
+// Only fields that identify the edition or appear on the accepted cover belong here.
+// The full coverInputSha remains the freshness guard for in-flight imports.
+const EDITION_FIELDS = ["id", "publisher", "year", "edition", "isbn", "language", "format"] as const;
+export function coverVisibilitySha(book: CoverBook, display: CoverDisplay) {
+  const edition: Record<string, unknown> = {};
+  for (const key of EDITION_FIELDS) if (book[key] !== undefined && book[key] !== null) edition[key] = book[key];
+  return sha256(Buffer.from(canonicalJson({ edition, display }), "utf8"));
+}
 
-export type ImmutableRevision = { bookId: string; artworkSha: string; coverInputSha: string; displaySha: string; layout: "B" | "D" | "F"; palette: string; styleVersion: string; rendererVersion: string; visualFamily?: string; typography?: LivingTypography; illustrationDesign?:IllustrationDesign; finishedDesign?:FinishedDesign };
+export type ImmutableRevision = { bookId: string; artworkSha: string; coverInputSha: string; displaySha: string; visibilitySha?: string; layout: "B" | "D" | "F"; palette: string; styleVersion: string; rendererVersion: string; visualFamily?: string; typography?: LivingTypography; illustrationDesign?:IllustrationDesign; finishedDesign?:FinishedDesign };
 export const revisionId = (revision: ImmutableRevision) => sha256(Buffer.from(canonicalJson({
   bookId: revision.bookId, artworkSha: revision.artworkSha, coverInputSha: revision.coverInputSha,
-  displaySha: revision.displaySha, layout: revision.layout, palette: revision.palette,
+  displaySha: revision.displaySha, ...(revision.visibilitySha ? { visibilitySha: revision.visibilitySha } : {}), layout: revision.layout, palette: revision.palette,
   styleVersion: revision.styleVersion, rendererVersion: revision.rendererVersion,
   ...(revision.styleVersion === FINISHED_STYLE ? {visualFamily:revision.visualFamily,finishedDesign:revision.finishedDesign} : revision.styleVersion === ILLUSTRATION_STYLE ? {visualFamily:revision.visualFamily,illustrationDesign:revision.illustrationDesign} : revision.styleVersion === LIVING_STYLE ? { visualFamily: revision.visualFamily, ...(revision.typography ? {typography:revision.typography} : {}) } : {}),
 }), "utf8"));
@@ -63,13 +71,15 @@ export function assertRegistry(value: unknown): CoverRegistry {
       if (!revision.assets || revision.assets.master !== revision.artworkSha || [revision.assets.master,revision.assets.composed,revision.assets.preview,revision.assets.thumbnail].some(x=>typeof x!=="string"||!SHA.test(x)) || (revision.assets.importedPreview!==undefined&&!SHA.test(revision.assets.importedPreview))) throw new Error("Invalid Living Cloth assets");
     }
     if (!SHA.test(id) || revision.revisionId !== id || revisionId(revision) !== id || !["staged", "approved", "active", "superseded", "rejected"].includes(revision.status)) throw new Error("Corrupt cover revision");
+    if (revision.visibilitySha !== undefined && !SHA.test(revision.visibilitySha)) throw new Error("Invalid cover visibility hash");
   }
   for (const [bookId, id] of Object.entries(r.activeRevisionByBook)) if (r.revisions[id]?.bookId !== bookId || r.revisions[id]?.status !== "active") throw new Error("Corrupt active cover pointer");
   return r;
 }
-export function activeCoverForBook(registry: CoverRegistry, book: CoverBook, display: CoverDisplay): CoverRevision | null {
+export function activeCoverForBook(registry: CoverRegistry, book: CoverBook, display: CoverDisplay, legacyVisibility: Record<string, string> = {}): CoverRevision | null {
   const r = registry.revisions[registry.activeRevisionByBook[book.id]];
-  return r?.status === "active" && r.bookId === book.id && r.displaySha === displaySha(display) && r.coverInputSha === coverInputSha(book, display) ? r : null;
+  const visibility = r && (r.visibilitySha ?? legacyVisibility[r.revisionId]);
+  return r?.status === "active" && r.bookId === book.id && r.displaySha === displaySha(display) && (visibility ? visibility === coverVisibilitySha(book, display) : r.coverInputSha === coverInputSha(book, display)) ? r : null;
 }
 export type Transition = { action: "approve" | "reject" | "activate" | "rollback"; revisionIds: string[]; expectedActive?: Record<string, string | null> };
 export function transitionRegistry(registry: CoverRegistry, transition: Transition): CoverRegistry {

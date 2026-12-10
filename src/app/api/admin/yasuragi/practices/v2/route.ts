@@ -1,3 +1,4 @@
+import { verifyYasuragiPracticeTask, PracticeTaskConflict } from "@/lib/kclYasuragiAuthoring";
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import { ALLOWED_PROPS } from "@/lib/yogiPropCatalog";
@@ -75,13 +76,18 @@ export async function POST(request: Request) {
     payload = parsed as Record<string, unknown>;
   } catch { return respond({ error: "Hibás JSON-kérés." }, 400); }
   if ((payload.action !== "preview" && payload.action !== "save") ||
-      Object.keys(payload).some(key => key !== "action" && key !== "source"))
+      Object.keys(payload).some(key => key !== "action" && key !== "source" && key !== "taskId" && key !== "compareDraftId") ||
+      (payload.compareDraftId !== undefined && payload.taskId === undefined))
     return respond({ error: "Az Y1c csak preview és save műveletet támogat." }, 400);
   let all: Awaited<ReturnType<typeof loadYasuragiPosePreviews>>;
   try { all = await loadYasuragiPosePreviews(); }
   catch (cause) { serverDiagnostic("POSE_LIBRARY", cause); return respond({ error: "Az ászanatár jelenleg nem olvasható. Mentés nem történt." }, 503); }
   const { script, report } = inspectPracticeV2(payload.source, { poses: all, equipmentKeys: ALLOWED_PROPS });
   const poses = safePoseMap(all, [...report.requiredPoseIds, ...report.optionalPoseIds]);
+  if (payload.taskId !== undefined && script && report.ok) {
+    try { await verifyYasuragiPracticeTask(payload.taskId, script.practiceId, payload.compareDraftId); }
+    catch (cause) { return respond({ error: cause instanceof PracticeTaskConflict ? cause.message : "A mentett Startup nem ellenőrizhető." }, cause instanceof PracticeTaskConflict ? 409 : 503); }
+  }
   if (payload.action === "preview") return respond({ ok: report.ok, report, poses, publication: "not_supported" });
   if (!script || !report.ok) return respond({ ok: false, report, error: "A v2 tervezet szerkezetileg hibás; mentés nem történt." }, 422);
   try {

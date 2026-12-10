@@ -26,7 +26,7 @@ export type PublicationHead = {
   releaseSha256: string;
   updatedAt: string;
 };
-export type PublicPracticeSummary = Pick<PublicRelease, "practiceId" | "title" | "version" | "durationSec" | "publishedAt" | "releaseId">;
+export type PublicPracticeSummary = Pick<PublicRelease, "practiceId" | "title" | "version" | "durationSec" | "publishedAt" | "releaseId"> & { coverUrl?: string | null };
 
 export function digestRelease(release: PublicRelease): string {
   return createHash("sha256").update(JSON.stringify(release)).digest("hex");

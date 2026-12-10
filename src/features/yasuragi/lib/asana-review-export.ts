@@ -22,6 +22,7 @@ export async function snapshot(signal: AbortSignal): Promise<{ poses: Pose[]; re
   return value;
 }
 export function imageUrl(ref: string) {
+  if (/^\/api\/admin\/kcl\/yasuragi\/image\/[a-f0-9]{64}\.(?:png|webp)$/.test(ref)) return resolveYogiImageUrl(ref);
   // Reuse existing authenticated proxy; only known image paths, never arbitrary URLs.
   if (/^\/yogi-images\/[a-zA-Z0-9_./-]+$/.test(ref) && !ref.includes("..")) return resolveYogiImageUrl(ref);
   try { const u = new URL(ref); if (u.protocol === "https:" && !u.username && !u.password && !u.port && !u.search && !u.hash && /^\/yogi\/images\/[a-zA-Z0-9_./-]+$/.test(u.pathname) && !u.pathname.includes("..")) return resolveYogiImageUrl(ref); } catch { /* unsupported */ }
@@ -40,8 +41,10 @@ export async function readImage(url: string, signal: AbortSignal) {
 function label(ctx: CanvasRenderingContext2D, value: string, x: number, y: number) {
   ctx.fillText(value, x + 7, y, CELL - 14);
 }
-export async function createAsanaReviewExport(signal: AbortSignal, progress: (text: string) => void, referenceFile?: File) {
+export async function createAsanaReviewExport(signal: AbortSignal, progress: (text: string) => void, referenceFile?: File, targetPoseId = "") {
   const start = await snapshot(signal);
+  const targets = targetPoseId ? start.poses.filter(pose => pose.id === targetPoseId) : start.poses;
+  if (targetPoseId && targets.length !== 1) throw new Error("A kért ászana nem található egyértelműen. Nincs másik rekordra váltás.");
   let registry:ReviewRegistry|null=null;
   try {registry=await readReviewRegistry(signal);} catch {signal.throwIfAborted(); /* export remains possible, explicitly marked unavailable */}
   if (start.poses.length > 500) throw new Error("A katalógus meghaladja az export 500 rekordos korlátját.");
@@ -51,7 +54,7 @@ export async function createAsanaReviewExport(signal: AbortSignal, progress: (te
   const rows = [], pages = [];
   const catalogue = start.poses.map(p => ({ id:p.id, slug:p.slug, nameHu:p.name_hu, nameEn:p.name_en, sanskritName:p.sanskrit_name ?? null, category:p.category, status:p.status, contentStatus:p.content_status, validated:p.validated, summary:p.summary, setup:p.setup, entry:p.entry, hold:p.hold, exit:p.exit, alignmentCues:p.alignment_cues, props:p.props }));
   // Include all primary slots (including missing); secondary slots only when present.
-  const items = start.poses.flatMap((pose, i) => SLOTS.filter(slot => slot === "mannequin_angled" || Boolean(pose[slot]?.asset_ref)).map(slot => ({ pose, i, slot })));
+  const items = start.poses.flatMap((pose, i) => targetPoseId && pose.id !== targetPoseId ? [] : SLOTS.filter(slot => slot === "mannequin_angled" || Boolean(pose[slot]?.asset_ref)).map(slot => ({ pose, i, slot })));
   for (let first = 0; first < items.length; first += GRID * GRID) {
     const batch = items.slice(first, first + GRID * GRID), { el, ctx } = canvas(CELL * GRID, (CELL + LABEL) * Math.ceil(batch.length / GRID));
     ctx.fillStyle = "#fff"; ctx.fillRect(0,0,el.width,el.height);
@@ -102,7 +105,7 @@ export async function createAsanaReviewExport(signal: AbortSignal, progress: (te
   add(jsonFile("catalogue/poses.json",catalogue)); add(jsonFile("catalogue/assets.json",rows)); add(jsonFile("contact-sheets/index.json",pages));
   // Use the exact bytes included in this ZIP, never infer QA from image status.
   const bySlot=new Map(rows.map(row=>[JSON.stringify([row.poseId,row.slot]),row]));
-  const checked=registry?.draft?await reconcileReviews(registry.draft,reviewRows(start.poses),async row=>bySlot.get(row.key)?.checksum??null,signal):{active:[],stale:[]};
+  const checked=registry?.draft?await reconcileReviews(targetPoseId ? {...registry.draft,reviews:registry.draft.reviews.filter(r=>r.poseId===targetPoseId)} : registry.draft,reviewRows(targets),async row=>bySlot.get(row.key)?.checksum??null,signal):{active:[],stale:[]};
   add(jsonFile("catalogue/qa-review.json",{schema:"yasuragi.asana-review.saved-qa-export.v1",status:registry?registry.draft?"saved":"not_saved":"unavailable",savedAt:registry?.savedAt??null,sourceRevision:registry?.draft?.catalogueRevision??null,draft:makeReviewDraft(start.revision,checked.active),inactive:checked.stale,note:"Editorial proposals only; active entries match the exported slot and image bytes. Inactive decisions are historical, not current QA."}));
   if(registry){const after=await readReviewRegistry(signal);if(after.version!==registry.version)throw new Error("A mentett QA export közben megváltozott. Indíts új exportot.");}
   let conceptAnchor: {path:string;checksum:string;status:string}|null = null;
@@ -120,9 +123,13 @@ export async function createAsanaReviewExport(signal: AbortSignal, progress: (te
   add(jsonFile("result-template.json",{schema:RESULT_SCHEMA,proposalOnly:true,sourceExportId:exportId,sourceCatalogueRevision:start.revision,reviews:[]}));
   add(jsonFile("apply-contract.json",{schema:"yasuragi.asana-review.apply-result.v1",proposalOnly:true,sourceExportId:exportId,sourceCatalogueRevision:start.revision,operationLimit:10,slot:"mannequin_angled",operationFields:{scale:["kind","poseId","slot","checksum","transform"],publish:["kind","poseId","slot","checksum"]},transform:{fields:["scalePercent","offsetX","offsetY"],base:"whole_canvas_contain",outputCanvas:1536,integerOnly:true,scalePercentRange:[25,200],offsetRange:[-768,768]},notes:["Use exact ID and image SHA-256 from catalogue/assets.json. Saved QA must have current sourceRevision, exact ref and checksum. Scale must match saved proposedTransform; identity/style/anatomy must be pass or warning, technical must not fail. Publish requires five QA pass, keep, illustration, canonical validated=true, verified content and image, public source URL and human confirmation.","One operation per pose, no scale and publish on the same pose. Corrected images never inherit QA; publish in a later round. Existing public images may change only after explicit approval. No hidden approval fields or image URLs.","All operations in an approved file apply as a batch, maximum ten. Separate preview recomputes source and output bytes; no upload before explicit confirmation."]}));
   add(jsonFile("apply-result-template.json",{schema:"yasuragi.asana-review.apply-result.v1",proposalOnly:true,sourceExportId:exportId,sourceCatalogueRevision:start.revision,operations:[]}));
+  if (targetPoseId) {
+    add(jsonFile("task-context.json",{format:"kcl.asana-image-task.v1",taskId:exportId,module:"yasuragi",targetIds:[targetPoseId],baseRevision:start.revision,proposalOnly:true}));
+    add(textFile("TASK.md",`# Yasuragi – célzott képi feladat\n\nCélrekord: ${JSON.stringify(targetPoseId)}\n\nA catalogue/poses.json a teljes szöveges referencia-katalógus; a képslotok és a QA csak a célrekordhoz tartoznak. A natív manifest.json és a Result-sémák változatlanul irányadók. Az aktuális Jade Basic és a jóváhagyott stílusreferencia az Asana Studio skillből származik; az opcionálisan csatolt referencia önmagában nem jóváhagyott mester. Új vagy javított illusztráció: külön PNG, ne írj képhivatkozást a Resultba. QA esetén kizárólag a célrekord slotjaira adj javaslatot. A helyi képcsere külön emberi vizuális ellenőrzéssel történik; ne javasolj publikálást.\n`));
+  }
   const fileIndex = []; for (const file of files) { signal.throwIfAborted(); fileIndex.push({path:file.path,bytes:file.bytes.length,sha256:await sha256(file.bytes)}); }
-  const counts={poses:catalogue.length,slots:rows.length,included:rows.filter(r=>r.state==="included").length,missing:rows.filter(r=>r.state==="missing").length,unavailable:rows.filter(r=>r.state==="unavailable").length,measurementPending:rows.filter(r=>r.state==="included"&&!r.technical).length};
-  add(jsonFile("manifest.json",{schema:"yasuragi.asana-review.startup.v1",exportId,generatedAt,catalogueRevision:start.revision,scope:"current-catalogue-all-statuses",proposalOnly:true,counts,files:fileIndex,savedQA:{status:registry?registry.draft?"saved":"not_saved":"unavailable",active:checked.active.length,inactive:checked.stale.length,path:"catalogue/qa-review.json"},scalePolicy:{mode:"character-relative",normalizeBoundingBox:false,targetCanvas:[1536,1536],calibration:"pending"},references:{masterRegistry:"not_configured",conceptAnchor}}));
+  const counts={poses:targets.length,slots:rows.length,included:rows.filter(r=>r.state==="included").length,missing:rows.filter(r=>r.state==="missing").length,unavailable:rows.filter(r=>r.state==="unavailable").length,measurementPending:rows.filter(r=>r.state==="included"&&!r.technical).length};
+  add(jsonFile("manifest.json",{schema:"yasuragi.asana-review.startup.v1",exportId,generatedAt,catalogueRevision:start.revision,scope:targetPoseId?"selected-pose":"current-catalogue-all-statuses",...(targetPoseId?{targetPoseId}:{}),proposalOnly:true,counts,files:fileIndex,savedQA:{status:registry?registry.draft?"saved":"not_saved":"unavailable",active:checked.active.length,inactive:checked.stale.length,path:"catalogue/qa-review.json"},scalePolicy:{mode:"character-relative",normalizeBoundingBox:false,targetCanvas:[1536,1536],calibration:"pending"},references:{masterRegistry:"not_configured",conceptAnchor}}));
   const finalSnapshot=await snapshot(signal);
   if(finalSnapshot.revision!==start.revision||JSON.stringify(finalSnapshot.poses)!==JSON.stringify(start.poses))throw new Error("Az ászanatár export közben megváltozott. Indíts új exportot.");
   signal.throwIfAborted(); return {blob:buildReviewZip(files),filename:`yasuragi-asana-review-startup_${exportId}.zip`,counts};

@@ -4,10 +4,10 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { createStartup, readRegistry, initRegistry, importPreflight, applyTransition, activeView, preflightResult } from '../../src/features/shiori/covers/workflow.ts';
+import { createStartup, readRegistry, initRegistry, importPreflight, applyTransition, activeView, preflightResult, legacyVisibilityByRevision } from '../../src/features/shiori/covers/workflow.ts';
 import { createUpload, putChunk, completeUpload, cancelUpload } from '../../src/features/shiori/covers/upload.ts';
 import { writeCoverZip } from '../../src/features/shiori/covers/package.ts';
-import { sha256 } from '../../src/features/shiori/covers/core.ts';
+import { sha256, revisionId } from '../../src/features/shiori/covers/core.ts';
 import { resolvePublicCover } from '../../src/features/shiori/covers/public.ts';
 
 class MemoryStore {
@@ -85,6 +85,33 @@ test('all-skipped produces receipt only, no revisions', async () => {
   const imported = await importPreflight(store, live, preflight.id, preflight.registryEtag);
   assert.deepEqual(imported.receipt.revisionIds, []);
   assert.equal(Object.keys((await readRegistry(store)).registry.revisions).length, 0);
+});
+
+test('historical active cover uses its verified export ledger for visibility without changing its revision', async () => {
+  const { store, startup, startupSha } = await setup();
+  const preflight = await upload(store, await result(startup, startupSha));
+  const staged = await importPreflight(store, live, preflight.id, preflight.registryEtag);
+  const id = staged.receipt.revisionIds[0];
+  let state = await readRegistry(store);
+  await applyTransition(store, live, state.etag, 'approve', [id]);
+  state = await readRegistry(store);
+  await applyTransition(store, live, state.etag, 'activate', [id], { [startup.books[0].book.id]: null });
+  state = await readRegistry(store);
+  const old = structuredClone(state.registry);
+  const revision = old.revisions[id];
+  delete revision.visibilitySha;
+  const oldId = revisionId(revision);
+  revision.revisionId = oldId;
+  delete old.revisions[id];
+  old.revisions[oldId] = revision;
+  old.activeRevisionByBook[revision.bookId] = oldId;
+  const edited = structuredClone(library);
+  edited.books[0].summary_short = 'Updated editorial copy';
+  assert.equal(activeView(old, { ...live, library: edited })[revision.bookId], undefined);
+  const visibility = await legacyVisibilityByRevision(store, old);
+  assert.equal(activeView(old, { ...live, library: edited }, visibility)[revision.bookId].revisionId, oldId);
+  edited.books[0].isbn = 'different';
+  assert.equal(activeView(old, { ...live, library: edited }, visibility)[revision.bookId], undefined);
 });
 
 test('offline pilot Result is rejected even when structurally valid', async () => {

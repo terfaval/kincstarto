@@ -4,6 +4,7 @@ export function resolveYogiImageUrl(reference?: string | null) {
   if (reference.startsWith("/yogi-images/") && !reference.includes("..")) {
     return reference;
   }
+  if (/^\/api\/admin\/kcl\/yasuragi\/image\/[a-f0-9]{64}\.(?:png|webp)$/.test(reference)) return reference;
   if (!reference.startsWith("https://")) return "";
   try {
     const parsed = new URL(reference);

@@ -4,6 +4,7 @@ import { validateSpiritLibrary, type SpiritLibrary } from "./spiritSchema";
 import { privateShioriReady, readShioriPrivateBlob } from "./shioriPrivateBlob";
 import { publicShioriHasPersonalFields, publicShioriJson } from "./shioriPrivateState";
 import { readFreshPublicShioriBlob } from "./spiritBlobFreshPublicRead";
+import { kclLocalRoot } from "./kclWorkspace";
 
 const PATH = "spirit/library.json";
 
@@ -43,6 +44,7 @@ export async function readSpiritJsonBlob(): Promise<{
   access: BlobAccessType;
   schemaCompatible: boolean;
 }> {
+  if (kclLocalRoot() || process.env.KCL_SHIORI_REPO_READ === "1") throw new Error("KCL módban a régi Blob-útvonal nem használható.");
   // NEVER use the repo's outdated fallback snapshot for JSON import/export.
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
     throw new Error("Nincs csatlakoztatott Vercel Blob. Az export/import nem használhat helyi tartalékot.");
@@ -88,6 +90,7 @@ export async function writeSpiritJsonBlob(
   snapshot: Awaited<ReturnType<typeof readSpiritJsonBlob>>,
   library: SpiritLibrary,
 ) {
+  if (kclLocalRoot() || process.env.KCL_SHIORI_REPO_READ === "1") throw new Error("KCL módban éles Blob-írás nem engedélyezett.");
   if (!privateShioriReady()) throw new Error("A biztonságos Shiori-import a privát tároló aktiválásáig szünetel.");
   if (publicShioriHasPersonalFields(JSON.parse(snapshot.raw))) {
     throw new Error("A publikus katalógus még személyes mezőket tartalmaz. Először végezd el a Shiori migrációját.");

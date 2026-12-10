@@ -120,8 +120,8 @@ export function startup(current:KaoriCatalog,baseSha:string) {
     schemas:{result:z.toJSONSchema(Result),records:Object.fromEntries(Object.entries(recordSchemas).map(([k,v])=>[k,z.toJSONSchema(v)]))},
     resultExample:{format:"kaori.result.v1",baseSha,changes:{ingredients:[],methods:[],teas:[],preparationProfiles:[]},publicationIntent:"save_draft",editorialNotes:[]}};
 }
-export function previewToken(baseSha:string,etag:string,candidate:KaoriCatalog,secret:string) {
-  return createHmac("sha256",secret).update(`${baseSha}:${etag}:${hash(serialize(candidate))}`).digest("hex");
+export function previewToken(baseSha:string,etag:string,candidate:KaoriCatalog,secret:string,contextSha="") {
+  return createHmac("sha256",secret).update(`${baseSha}:${etag}:${hash(serialize(candidate))}${contextSha ? `:${contextSha}` : ""}`).digest("hex");
 }
 export function matchesPreviewToken(given:unknown,expected:string):boolean {
   if(typeof given!=="string" || !/^[a-f0-9]{64}$/.test(given))return false;

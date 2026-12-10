@@ -190,3 +190,5 @@
 
 /* G04: reserve a real top-row slot, never cover the seal or search. */
 .shell[data-public-navigation="true"]{padding-top:0}
+
+.trialDialog{margin:0 auto;max-height:none;overflow:visible}.trialDialog .dialogBody{overflow:visible;min-height:140px}.trialDialog button,.trialDialog select,.trialDialog input{min-height:44px}.trialDialog .dialogTop{border-radius:12px 12px 0 0}

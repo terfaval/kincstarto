@@ -366,3 +366,76 @@ Operator confirmed COVER-07 R2 commit `135a91c`. New v3 single-illustration sour
 - Operator log confirms CL03B local commit `914a750`, 56 cover and 33 regression tests passed, three historical visual failures verified, production build successful. Unrelated local changes were excluded; no push/deploy. Mobile visual acceptance remains open. Fresh source ZIP used for this patch.
 - Additive `shiori-cover-curated-v1` / F source type, one-book authenticated Startup/direct intake through existing storage, revision, preflight, explicit import, approval and activation gates. Complete opaque portrait PNG with 3:5–5:6 ratio, source retained byte-for-byte; no crop, title rendering or recoloring. Explicit editorial verification of credits and Hanko; add official Hanko to reserved corner or retain a verified embedded seal. All eight spine colors independent of front. Existing B/D and legacy contracts remain available and unchanged. New workshop sessions default to ready-made front; no automatic migration or activation.
 - Desktop front display contains original ratio and aligns to shelf; mobile uses existing CL03B thumbnail grid. 59/59 executable targeted tests passed before final small guard refinements; isolated strict TS and syntax checks, schemas validated. Three pre-existing visual failures reproduced unchanged. New full lifecycle integration test requires installed dependencies; complete local tests, lint, build and browser QA are required. No new dependencies, no catalogue or live data edits, no push/deploy.
+
+## KCL-01 — helyi implementáció megkezdve (2026-12-08)
+
+- A jóváhagyott KCL-01 ticket alapján a checkoutban egy Shiori borítószelet készült: az aktív borító láthatósága a megjelenített és kiadási mezőkhöz kötött; az új revízió ezt az azonosságot az ID-jába foglalja, a történeti aktív revíziók hiteles exportledgerét csak olvasáskor használjuk. Az import frissességi kapuja nem lazult. Az egykönyves műhely vágólapról is fogad PNG-t.
+- Célzott core 5/5, három workflow tesztfájl 18/18, helyi TypeScript és production build sikeres. Valódi böngészős/vágólap/mobil elfogadás még nincs. M01, M03–M05 és a teljes M06 nincs kész; éles leltár, migráció, pilot, Git-kiadás és deploy nem történt.
+- Pontos módosított fájlok, státuszok és folytatási lépések: `docs/KCL01_IMPLEMENTATION_LOG.md`. A nem KCL-hez tartozó checkout-módosítások érintetlenek maradtak. Kódcommit/push nem történt.
+
+## KCL-01 — hibrid ZIP-patch P01–P02/A (előkészítve, 2026-12-09)
+
+- A 16:19-es KCL-01 állapot után a közös Startup ZIP és a Shiori feladatspecifikus authoring első szelete készült elő. Helyi mentett feladat, natív Startup/Result, kijelölt rekordok, natív preview/CAS, a könyvadatlapból indítható kontextus. Nincs új központi műhely, kiadási vagy migrációs engedély. A 06. kör meglévő komponensei megmaradtak.
+- Forrás-only tesztek 9/9, TS/TSX szintaxis 12/12; telepített ZIP/ledger fixture, TypeScript, build és hitelesített böngészős próba helyben még szükséges. A patch nem jelent teljes M01 vagy M02 elfogadást. Aktuális folytatási pont: `docs/KCL01_IMPLEMENTATION_LOG.md`; használat: `docs/KCL01_LOCAL_RUNBOOK.md`.
+
+## KCL-01 — hibrid ZIP-patch P02/B (előkészítve, 2026-12-09)
+
+- A felhasználói PowerShell eredmény igazolja a P01–P02/A alkalmazását: 9/9 core, 2/2 ZIP/workspace, TypeScript és production build 43/43 sikeres. A friss ZIP-ben mind a 18 patchfájl egyezik. Böngészős próba nyitott.
+- Helyi Shiori szelektív import: natív teljes Result ellenőrzés után mező/rekord/kulcs kijelölés, új előnézet és függőségvalidáció, borítóállapot újraszámítása, előnézeti hash és CAS. 15/15 forrás-only teszt; a valós sémás fixture, typecheck és build helyben futtatandó. P02/B még nem elfogadott. További sorrend és nyitott kapuk: `docs/KCL01_IMPLEMENTATION_LOG.md`.
+
+## KCL-01 — hibrid ZIP-patch P02/C (előkészítve, 2026-12-09)
+
+- P02/B alkalmazása igazolt: 18/18 helyi teszt, TypeScript és production build 43/43 sikeres. P02/C: CL02/v3 egykönyves külső Startup ZIP, eredeti natív ledger és PNG-visszaút, valamint katalógus-CAS-ba foglalt feladatlezárási nyugta. Legacy natív utak megmaradnak.
+- 29/29 forrás/core és 5/5 direct transport sikeres; teljes telepített ZIP/CAS/render fixture, TypeScript, build és mobil/desktop böngészős ellenőrzés helyben szükséges. A P02/C alkalmazása még nem igazolt. Következő P03–P04 Yasuragi, lásd `docs/KCL01_IMPLEMENTATION_LOG.md`. Nincs éles művelet vagy Git-írás.
+
+## KCL-01 — hibrid ZIP-patch P03/A (előkészítve, 2026-12-09)
+
+- P02/C alkalmazása igazolt: 46/46 helyi teszt, TypeScript, production build 43/43. Shiori valós pilot nyitott.
+- Yasuragi: egy aktív munkanézet, új/átdolgozási feladat, mentett natív Startup ZIP és összehasonlítási kontextus. 23/23 célzott forrásteszt, 7/7 TS/TSX szintaxis. Három régi statikus teszt a baseline-on is hibás; az új telepített ZIP/workspace fixture és a teljes build még helyi ellenőrzést igényel. A Result szerveroldali feladathatára, családregiszter helyi integrációja és a teljes P03/P04 munkamenet nyitott. Részletek: `docs/KCL01_IMPLEMENTATION_LOG.md`. Nincs Git-írás vagy éles művelet.
+
+## KCL-01 — hibrid ZIP-patch P03/B (előkészítve, 2026-12-09)
+
+- P03/A alkalmazása igazolt: 27/27 helyi teszt, TypeScript és production build 43/43. A P03/B a mentett Startup szerveroldali Result-határát, helyi GPT-projekttárolót és az opcionális hash-kötött projektkontextust adja hozzá. Natív szerződések, privát draft, CAS és külön elfogadási kapuk megmaradnak.
+- 52/52 célzott core és forrásteszt sikeres; helyi workspace/ZIP regresszió, TypeScript/build és hitelesített böngészős próba nyitott. Nem többfájlos tranzakció vagy teljes éles leltár. Részletek és egyetlen folytatási pont: `docs/KCL01_IMPLEMENTATION_LOG.md`. Nincs Git-írás vagy éles művelet.
+
+## KCL-01 — hibrid ZIP-patch P03/C (előkészítve, 2026-12-09)
+
+- P03/B alkalmazása igazolt: 57/57 helyi teszt, TypeScript és production build 43/43. A P03/C mentett tervezethez kötött függőségpanelt, ászana/eszköz visszautat, privát borítópanel Ctrl+V átvételt és csak olvasható borító Startup ZIP-et ad. Natív szerződések és elfogadási kapuk változatlanok.
+- 68/68 célzott core és forrásteszt, 9/9 TS/TSX szintaxis. Helyi ZIP/workspace regresszió, TypeScript/build, hitelesített böngészős próba nyitott. Nem teljes eszközszerkesztés vagy mentett borítóledger. Következő P04, részletek: `docs/KCL01_IMPLEMENTATION_LOG.md`. Nincs Git-írás vagy éles művelet.
+
+
+## KCL-01 — hibrid ZIP-patch P04/A (előkészítve, 2026-12-09)
+
+- P03/C alkalmazása igazolt: 75/75 helyi teszt, TypeScript és production build 43/43. A P04/A kijelölt ászana vagy új variáció natív mentett Startup ZIP feladatait, kötött Result-határát, valamint a család- és kép-QA-regiszter helyi workspace CAS adapterét vezeti be. A natív sémák és kapuk megmaradnak.
+- 48/48 core + 1/1 családregiszter fixture sikeres; teljes ZIP/workspace, TypeScript és build helyben, böngészős próba nyitott. A korábbi privát regiszterek igazolt migrációja C02. P04/B–C, P05–P07, C01–C04 és teljes termékelfogadás nyitott. Egyetlen aktuális folytatási pont: `docs/KCL01_IMPLEMENTATION_LOG.md`. Nincs staging/commit/push/éles írás.
+
+## KCL-01 — hibrid ZIP-patch P04/B (előkészítve, 2026-12-09)
+
+- P04/A alkalmazása igazolt: 53/53 helyi teszt, TypeScript, production build 43/43; a 17 patchfájl egyezik. P04/B: kijelölt ászana képi Startup/QA, natív manifest, célzott képslot és Result hatókör, kontextusos visszaút. Helyi képek felismerése, helyi korrekció, legacy publikáció tiltása helyi módban, opcionális teljes katalógusrevízió képcserénél.
+- 51/51 célzott core és natív regresszió sikeres, a telepített sharp/zod fixture, natív apply regresszió, TypeScript/build és mobil/desktop próba helyben szükséges. Nem szerveroldali képi ledger vagy teljes C01 elfogadási korrekció. P04/C Eszköztár következik. Aktuális folytatási pont: `docs/KCL01_IMPLEMENTATION_LOG.md`. Nincs staging/commit/push/éles írás.
+
+
+## KCL-01 — hibrid ZIP-patch P04/C (előkészítve, 2026-12-10)
+
+- P04/B alkalmazása igazolt: 69/69 helyi teszt, TypeScript, production build 43/43; 17 patchfájl egyezik. P04/C: rekordközpontú, szerkeszthető helyi Eszköztár a 12/8 stabil EQ01 kulcspolitikával; címke, használat, szerkesztői család, változatok, feltételes helyettesítések; egyrekordos Startup ZIP, új külön eszköz-Result, szerveroldali előnézet és CAS, kép/clipboard átvétel. Mindkét natív authoring policy a helyi szöveges katalógust olvassa. Kiadás és normál lejátszó képforrása változatlan; a projekció/proveniencia/runtime integráció nyitott C01/C02/C04.
+- 30/30 core és 2/2 külső CAS fixture, 8/8 TS/TSX szintaxis sikeres. Kép/ZIP fixture, typecheck/build és böngészős ellenőrzés helyben szükséges. P05 Kaori következik. Aktuális folytatási pont: `docs/KCL01_IMPLEMENTATION_LOG.md`. Nincs staging/commit/push/éles írás.
+
+
+## KCL-01 — hibrid ZIP-patch P05/A (előkészítve, 2026-12-10)
+
+- P04/C alkalmazása igazolt: 35/35 helyi teszt, TypeScript, production build 43/43; 15 patchfájl egyezik. P05/A: Kaori rekordközpontú katalógus, keresés, natív tea/profil részletek, mentett célzott Startup ZIP, natív Result szerveroldali feladathatára, feladathoz kötött előnézet-HMAC és tényleges meződiff. A natív CAS, mentési szándék, szakmai kapuk és backup megmarad. 22/22 core és natív regresszió, 7/7 TS/TSX szintaktika; teljes workspace ZIP/HMAC/CAS fixture, TypeScript/build és böngészős próba helyben nyitott. P05/B konkrét privát elkészítési próba következik. P06/P07 és C01–C04 nyitott, nincs staging/commit/push/éles írás. Aktuális napló: `docs/KCL01_IMPLEMENTATION_LOG.md`.
+
+
+## KCL-01 — hibrid ZIP-patch P05/B (előkészítve, 2026-12-10)
+
+- P05/A alkalmazása igazolt: 26/26 helyi teszt, TypeScript, production build 43/43, mind a 13 patchfájl egyezik. P05/B: pontos mentett tea/profil/revízióhoz kötött hitelesített helyi próba a natív `Preparation` komponenssel, grammos és dokumentált konyhai nézet, eredeti rekordhoz visszatérés, szerkesztői/elfogadott összeállítás megkülönböztetése. Nem elfogadott vagy szakmai ellenőrzést igénylő adat csak száraz próba; nincs írás vagy elfogadási nyugta. 27/27 core/natív regresszió, 5/5 szintaktika; teljes workspace fixture, TypeScript/build és böngésző helyben nyitott. P06 read-only Kiadáskezelő UX következik, C01–C04 és P07 továbbra is nyitott. Aktuális napló: `docs/KCL01_IMPLEMENTATION_LOG.md`. Nincs staging/commit/push/éles írás.
+
+
+## KCL-01 — P05/B-HF1 (előkészítve, 2026-12-10)
+
+- P05/B helyi alkalmazása igazolt, 12/12 patchfájl egyezik, 27/27 core + 5/5 workspace teszt sikeres. A TypeScript TS2322 hibával megállt (`KaoriAdmin.tsx:127`), build nem futott. HF1: a Result elvetése gomb `Boolean(source)` feltétele a közvetlen `unknown` helyett, a bemenet típusa és natív kapuk változatlanok; célzott regresszió. Új helyi typecheck/build szükséges, böngészős elfogadás nyitott. P06 csak sikeres ellenőrzés után következik. Aktuális napló: `docs/KCL01_IMPLEMENTATION_LOG.md`. Nincs staging/commit/push/éles írás.
+
+
+## KCL-01 — hibrid ZIP-patch P06 (előkészítve, 2026-12-10)
+
+- P05/B-HF1 helyi alkalmazása igazolt: 33/33 teszt, teljes TypeScript és production build 43/43, mind a 4 HF1 fájl egyezik. P06: hárommodulos, csak olvasható Kiadáskezelő, elfogadott és kizárt tartalom, natív kapuk tényleges okai, helyi repo-bázis eltérései, teljes projekció és jelölt fájldiff, helyi Git-index/munkafa/cache-elt upstream elkülönítve. Távoli és telepített állapot nem ellenőrzött. 12/12 célzott core/Git/Shiori-diff sikeres, a teljes hárommodulos fixture, TypeScript/build és böngészős próba helyben nyitott. C01–C04 konszolidált integrációs átadó és P07 valós pilotok következnek. A natív projekciós readiness, allowlist és Git-műveletek kapui nem lazultak. Nincs staging/commit/push/éles írás vagy forrásváltás. Aktuális napló: `docs/KCL01_IMPLEMENTATION_LOG.md`.

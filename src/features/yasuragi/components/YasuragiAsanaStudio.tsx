@@ -7,6 +7,7 @@ import {
   asanaHasChanges, canSubmitAsana, normalizeAsanaSearch, updateAsanaDuration,
   updateAsanaList, updateAsanaText, type AsanaListKey, type AsanaTextKey,
 } from "../lib/asana-studio";
+import { asanaWorkspaceHref, retainAsanaSelection } from "../lib/practice-workspace-context";
 import styles from "../styles/YasuragiAsanaStudio.module.css";
 import YasuragiAsanaAuthoring from "./YasuragiAsanaAuthoring";
 
@@ -39,7 +40,7 @@ function errorText(source: { error?: string; detail?: string; error_code?: strin
 function clonePose(pose: Pose): Pose { return JSON.parse(JSON.stringify(pose)) as Pose; }
 
 /** The source of truth is always the existing revision-controlled pose catalogue. */
-export default function YasuragiAsanaStudio({ initialPoseId = "" }: { initialPoseId?: string }) {
+export default function YasuragiAsanaStudio({ initialPoseId = "", returnDraft = null }: { initialPoseId?: string; returnDraft?: string | null }) {
   const [poses, setPoses] = useState<Pose[]>([]);
   const [revision, setRevision] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState(initialPoseId);
@@ -74,21 +75,21 @@ export default function YasuragiAsanaStudio({ initialPoseId = "" }: { initialPos
       }
       setPoses(result.poses);
       setRevision(result.revision);
-      setSelectedId((current) => result.poses!.some((pose) => pose.id === current) ? current : result.poses![0]?.id ?? "");
+      setSelectedId((current) => retainAsanaSelection(current, result.poses!.map(pose => pose.id), initialPoseId));
       setMessage("");
     } catch (cause) {
       setRevision(null);
       setError(cause instanceof Error ? cause.message : "Ászanatár olvasási hiba.");
     } finally { setLoading(false); }
-  }, []);
+  }, [initialPoseId]);
   useEffect(() => { void fetchPoses(); }, [fetchPoses]);
   useEffect(() => { setEditable(selected ? clonePose(selected) : null); setListBuffers({}); }, [selected]);
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !imageFile && !busy) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [dirty, imageFile, busy]);
   useEffect(() => {
     if (!imageFile) { setImagePreview(""); return; }
     const url = URL.createObjectURL(imageFile);
@@ -110,7 +111,7 @@ export default function YasuragiAsanaStudio({ initialPoseId = "" }: { initialPos
     if (busy || id === selectedId) return;
     if ((dirty || imageFile) && !window.confirm("A még nem mentett adatlap- vagy képmódosítások elvesznek. Átváltasz másik ászanára?")) return;
     discardImage(); setError(""); setMessage(""); setSelectedId(id);
-    window.history.replaceState(window.history.state, "", `/admin/yasuragi/asanas?pose=${encodeURIComponent(id)}`);
+    window.history.replaceState(window.history.state, "", asanaWorkspaceHref(id, returnDraft));
   };
   const pickFile = useCallback((next: File | null) => {
     setError(""); setMessage(""); setConfirmImage(false);
@@ -123,7 +124,7 @@ export default function YasuragiAsanaStudio({ initialPoseId = "" }: { initialPos
   useEffect(() => {
     let active = true;
     async function onPaste(event: ClipboardEvent) {
-      if (!selected || busy || pasteLock.current || dirty) return;
+      if (!selected || savingText || savingImage || pasteLock.current || dirty) return;
       const target = event.target;
       if (target instanceof Element && target.closest('input,textarea,select,[contenteditable],[role="textbox"]')) return;
       const candidate = Array.from(event.clipboardData?.items ?? []).find((item) => item.kind === "file" && item.type.startsWith("image/"));
@@ -151,7 +152,7 @@ export default function YasuragiAsanaStudio({ initialPoseId = "" }: { initialPos
     }
     document.addEventListener("paste", onPaste);
     return () => { active = false; document.removeEventListener("paste", onPaste); };
-  }, [selected, dirty, busy, pickFile]);
+  }, [selected, dirty, savingText, savingImage, pickFile]);
 
   const updateText = (key: AsanaTextKey, value: string) => {
     setMessage(""); setEditable((item) => item ? updateAsanaText(item, key, value) : item);
@@ -185,12 +186,14 @@ export default function YasuragiAsanaStudio({ initialPoseId = "" }: { initialPos
 
   async function uploadImage() {
     if (!selected || !imageFile || !confirmImage || busy || dirty) return;
+    if (!revision) return;
     if (!window.confirm(`Aktiválod az új képet ennél az ászanánál: ${selected.name_hu}? A korábbi képet a rendszer nem törli automatikusan.`)) return;
     setSavingImage(true); setError(""); setMessage("");
     try {
       const body = new FormData();
       body.set("pose_id", selected.id);
       body.set("expected_asset_ref", selected.mannequin_angled?.asset_ref ?? "");
+      body.set("expected_revision", revision);
       body.set("file", imageFile);
       const response = await fetch("/api/admin/yogi-knowledge/illustration", { method: "POST", body, credentials: "same-origin" });
       const result = await response.json().catch(() => null) as ImageSaveResponse | null;
@@ -207,7 +210,7 @@ export default function YasuragiAsanaStudio({ initialPoseId = "" }: { initialPos
 
   return <div className={styles.studio}>
     <YasuragiAsanaAuthoring revision={revision} onNavigate={selectPose}
-      canApply={!dirty && !imageFile && !busy && !loading} onApplied={fetchPoses} />
+      canApply={!dirty && !imageFile && !busy && !loading} onApplied={fetchPoses} targetId={selected?.id ?? null} />
     <aside className={styles.catalogue} aria-label="Ászanakatalógus">
       <div className={styles.catalogueHead}>
         <div><h2>Ászanák</h2><p>{poses.length} póz · {filtered.length} találat</p></div>
@@ -231,7 +234,7 @@ export default function YasuragiAsanaStudio({ initialPoseId = "" }: { initialPos
       </div>
     </aside>
     <section className={styles.detail} aria-label="Kiválasztott ászana szerkesztése">
-      {!selected || !editable ? <p className={styles.muted}>Válassz egy ászanát a katalógusból.</p> : <>
+      {!selected || !editable ? <p className={styles.muted}>{!loading && !error && selectedId && !selected ? `A kért ászana nem található: ${selectedId}. Nem választottunk helyette másik rekordot. Új rekordot a bővített adatlapon vagy a natív GPT-javaslat átvételével hozhatsz létre.` : "Válassz egy ászanát a katalógusból."}</p> : <>
         <header className={styles.detailHead}>
           <div><span className={styles.eyebrow}>ÁSZANAADATLAP</span><h2>{selected.name_hu}</h2><p>{selected.name_en} · <code>{selected.id}</code></p></div>
           <span className={styles.state}>{dirty ? "Nem mentett módosítás" : "Mentett állapot"}</span>
@@ -266,6 +269,7 @@ export default function YasuragiAsanaStudio({ initialPoseId = "" }: { initialPos
           </div>
           <div className={styles.imageColumn}>
             <h3>Illusztráció</h3>
+            <button type="button" disabled={busy || dirty || Boolean(imageFile)} onClick={() => { window.location.assign(asanaWorkspaceHref(selected.id, returnDraft, "review")); }}>Képi Startup és QA ehhez az ászanához</button>
             <div className={styles.imagePaper}>{resolveYogiImageUrl(selected.mannequin_angled?.asset_ref) ? <img src={resolveYogiImageUrl(selected.mannequin_angled.asset_ref)} alt={`${selected.name_hu} jelenlegi illusztrációja`} /> : <span>Nincs aktuális kép</span>}</div>
             <p className={styles.muted}>{selected.mannequin_angled?.status === "verified" ? "Jelenlegi kép" : "Hiányzó vagy nem ellenőrzött kép"}</p>
             <h4>Új kép előnézete</h4>
@@ -275,7 +279,7 @@ export default function YasuragiAsanaStudio({ initialPoseId = "" }: { initialPos
             <p className={styles.muted}>Legfeljebb 4 MB · PNG vagy WebP. Az új kép minden hivatkozásnál megváltozik.</p>
             {dirty && <p className={styles.notice}>Előbb mentsd vagy vesd el az adatlap módosításait, csak utána cserélj képet.</p>}
             {imageFile && <label className={styles.confirm}><input type="checkbox" checked={confirmImage} onChange={(e) => setConfirmImage(e.target.checked)} /> Ellenőriztem a kiválasztott kép előnézetét.</label>}
-            <button type="button" className={styles.primary} onClick={() => void uploadImage()} disabled={!imageFile || !confirmImage || busy || dirty}>{savingImage ? "Feltöltés…" : "Új kép aktiválása"}</button>
+            <button type="button" className={styles.primary} onClick={() => void uploadImage()} disabled={!imageFile || !confirmImage || busy || dirty || !revision}>{savingImage ? "Feltöltés…" : "Új kép aktiválása"}</button>
             {imageFile && <button type="button" onClick={discardImage} disabled={busy}>Képcsere elvetése</button>}
           </div>
         </div>

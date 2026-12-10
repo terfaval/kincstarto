@@ -4,11 +4,17 @@ import { readJsonStore } from "./jsonStore";
 import { readSpiritJsonBlob } from "./spiritJsonBlob";
 import { privateShioriReady, readShioriPrivateBlob } from "./shioriPrivateBlob";
 import { mergeShioriPrivateState, publicShioriHasPersonalFields } from "./shioriPrivateState";
+import { kclLocalRoot } from "./kclWorkspace";
+import { readKclShiori } from "./kclShioriStore";
+import { readRepoShiori } from "./kclShioriRepo";
 
 const LIBRARY_PATH = join(process.cwd(), "data", "spirit", "library.json");
 const LIBRARY_BLOB_PATH = "spirit/library.json";
 
 export async function loadSpiritLibrary(options: { includePrivate?: boolean } = {}): Promise<SpiritLibrary> {
+  const localRoot = kclLocalRoot();
+  if (localRoot) return (await readKclShiori(localRoot)).library;
+  if (process.env.KCL_SHIORI_REPO_READ === "1") return (await readRepoShiori()).library;
   if (privateShioriReady()) {
     // Never fall back to stale repository data after a private-state migration.
     const live = await readSpiritJsonBlob();

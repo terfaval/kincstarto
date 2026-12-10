@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { verifyYasuragiPracticeTask, PracticeTaskConflict } from "@/lib/kclYasuragiAuthoring";
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import { getYogiKnowledgeStore, normalizeSlug } from "@/lib/yogiKnowledgeStore";
@@ -66,6 +67,7 @@ export async function POST(request: Request) {
     const previews = buildYasuragiPosePreviews(poses);
     const { script, report } = inspectPracticeV2(project.source.practice, { poses: previews, equipmentKeys: ALLOWED_PROPS });
     if (!script || !report.ok) return reply({ error: "A GPT projekt gyakorlása már nem felel meg a v2 szerződésnek.", issues: report.errors }, 422);
+    if (project.taskBinding) await verifyYasuragiPracticeTask(project.taskBinding.taskId, script.practiceId, project.baseline?.draftId, project.taskBinding);
     const assessment = assessV2ProjectDraftIntake(project.source.poseProposals, poses, report.requiredPoseIds, report.optionalPoseIds, normalizeSlug);
     const newest = await latestForPractice(script.practiceId);
     const baselineRecord = project.baseline ? await readPracticeV2Draft(project.baseline.draftId) : null;
@@ -87,10 +89,12 @@ export async function POST(request: Request) {
     if (body.action === "review") return reply({ ok: true, review, publication: "not_supported" });
     if (reviewSha256 !== body.reviewSha256) return reply({ error: "Az ászanatár vagy a tervezetállapot megváltozott. Futtasd újra az ellenőrzést." }, 409);
     if (!assessment.ready) return reply({ error: "A GPT projekt még nem menthető gyakorlásverzióként.", issues: assessment.issues }, 422);
+    if (project.taskBinding) await verifyYasuragiPracticeTask(project.taskBinding.taskId, script.practiceId, project.baseline?.draftId, project.taskBinding);
     const saved = await savePracticeV2Draft(script);
     return reply({ ok: true, draftId: saved.draftId, sha256: saved.sha256, createdAt: saved.createdAt,
       projectId: project.projectId, publication: "not_supported" }, 201);
   } catch (cause) {
+    if (cause instanceof PracticeTaskConflict) return reply({ error: cause.message }, 409);
     console.error("[Yasuragi U04]", process.env.NODE_ENV === "production" ? "failed" : cause);
     if (cause instanceof Error && /Ne ismételd automatikusan|visszaellenőrzése sikertelen/.test(cause.message))
       return reply({ error: "A mentés kimenetele bizonytalan. Ellenőrizd a tervezetlistát; ne ismételd automatikusan." }, 502);

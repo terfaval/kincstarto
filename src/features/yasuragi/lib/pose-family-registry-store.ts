@@ -1,4 +1,6 @@
 import "server-only";
+import { kclLocalRoot } from "@/lib/kclWorkspace";
+import { kclYasuragiRegistry } from "@/lib/kclYasuragiRegistry";
 import { join } from "node:path";
 import { BlobNotFoundError, BlobPreconditionFailedError, get, head, put } from "@vercel/blob";
 import { assertYasuragiPrivateBlobIsolation } from "./practice-blob-isolation";
@@ -8,6 +10,8 @@ const PATH = "yasuragi/pose-family-registry/current-v1.json";
 const LOCAL = join(process.cwd(), "private", "yasuragi-pose-families", "current-v1.json");
 /** Reuse the existing private Yasuragi store, never public/pose/publication storage. */
 export function getFamilyRegistryBackend(): RegistryBackend {
+  const root = kclLocalRoot();
+  if (root) return kclYasuragiRegistry(root, "yasuragi/pose-family-registry/current-v1.json", MAX_REGISTRY_BYTES);
   const token = process.env.YASURAGI_PRIVATE_BLOB_READ_WRITE_TOKEN;
   if (!token) {
     if (process.env.NODE_ENV === "production") throw new Error("A privát Yasuragi-tároló nincs konfigurálva.");

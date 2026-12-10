@@ -6,6 +6,8 @@ import { normalizePoseProps } from "./yogiPropCatalog";
 import { applyPoseOverrides } from "./yogiPoseOverrides";
 import { readLegacyYogiPoseBlobSnapshot, readYogiPoseBlobSnapshot, commitYogiPoseBlobSnapshot } from "./yogiPoseRevisionStore";
 import { readLocalPoseSnapshot, commitLocalPoseSnapshot } from "./yogiPoseConcurrency";
+import { kclLocalRoot } from "./kclWorkspace";
+import { readKclPoseCatalogue, saveKclPoseCatalogue } from "./kclYasuragiCatalogue";
 
 export type YogiCollectionKey = "poses" | "anatomy" | "knowledge_cards";
 
@@ -46,6 +48,7 @@ export type YogiKnowledgeStore = {
 
 function createJsonStore(): YogiKnowledgeStore {
   async function readCollection<T>(key: YogiCollectionKey, fallback: T[]): Promise<T[]> {
+    if (key === "poses" && kclLocalRoot()) return (await readRawPoseSnapshot()).poses as T[];
     const config = COLLECTIONS[key];
     const parsed = await readJsonStore<T[]>({
       blobPath: config.blobPath,
@@ -68,6 +71,11 @@ function createJsonStore(): YogiKnowledgeStore {
   }
 
   async function readRawPoseSnapshot(): Promise<{ poses: Pose[]; revision: string }> {
+    if (kclLocalRoot()) {
+      const local = await readKclPoseCatalogue();
+      if (!local) throw new Error("KCL pose catalogue missing");
+      return { poses: local.poses, revision: local.sha };
+    }
     if (isBlobEnabled()) {
       const headSnapshot = await readYogiPoseBlobSnapshot();
       if (headSnapshot) return headSnapshot;
@@ -78,6 +86,7 @@ function createJsonStore(): YogiKnowledgeStore {
 
   async function readPoseSnapshot(): Promise<{ poses: Pose[]; revision: string }> {
     const snapshot = await readRawPoseSnapshot();
+    if (kclLocalRoot()) return snapshot;
     const overridden = await applyPoseOverrides(snapshot.poses);
     return {
       revision: snapshot.revision,
@@ -94,6 +103,7 @@ function createJsonStore(): YogiKnowledgeStore {
     listAnatomy: () => readCollection<Anatomy>("anatomy", []),
     listKnowledgeCards: () => readCollection<KnowledgeCard>("knowledge_cards", []),
     savePoses: async (items, expectedRevision) => {
+      if (kclLocalRoot()) return (await saveKclPoseCatalogue(expectedRevision, items)).sha;
       if (process.env.NODE_ENV === "production" && !isBlobEnabled()) {
         throw new Error("Durable pose storage is unavailable in production");
       }

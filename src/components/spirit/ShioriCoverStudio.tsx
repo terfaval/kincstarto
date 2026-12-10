@@ -11,7 +11,7 @@ import styles from "./ShioriCoverStudio.module.css";
 const API = "/api/admin/spirit/covers", CHUNK = 2 * 1024 * 1024;
 type Book = { id: string; title: string; author: string; coverAuthor?: string; coverDisplay?:{title:string;author:string|null;translator:string|null}; summary?: string; tradition: string; state: string; activeRevision: string | null; active: { revisionId: string; url: string } | null };
 type Revision = { revisionId: string; bookId: string; status: string; layout: "B" | "D" | "F"; palette: string; styleVersion?:string; visualFamily?:string; concept?: string; illustrationDesign?:IllustrationDesign; finishedDesign?:FinishedDesign; sourceExportId: string; parentRevision: string | null; createdAt: string };
-type StudioList = { enabled: boolean; etag: string; books: Book[]; revisions: Revision[] };
+type StudioList = { enabled: boolean; localMode?: boolean; etag: string; books: Book[]; revisions: Revision[] };
 type Proposal = { slotId: string; bookId: string; revisionId: string; layout: string; palette: string; styleVersion?:string; visualFamily?:string; concept: string; previewUrl: string; externalUrl: string | null; thumbnailUrl: string; masterUrl: string; typography?:LivingTypography; illustrationDesign?:IllustrationDesign; finishedDesign?:FinishedDesign; contrastReport?:LivingContrastReport };
 type Preflight = { id: string; exportId: string; resultSha: string; registryEtag: string; proposals: Proposal[]; skipped: { slotId: string; reason: string }[] };
 type Pending = { action: "init" | "import" | "approve" | "reject" | "activate" | "rollback"; revisionIds?: string[] };
@@ -65,6 +65,10 @@ export default function ShioriCoverStudio({ onBusyChange, initialBookId, onPrevi
   const [selected, setSelected] = useState<string[]>([]);
   const [styleVersion,setStyleVersion]=useState(LIVING_STYLE);
   const [singleId,setSingleId]=useState(initialBookId??"");
+  const [boundExport,setBoundExport]=useState("");
+  const [taskInput,setTaskInput]=useState("");
+  const [coverTasks,setCoverTasks]=useState<{id:string;createdAt:string;styleVersion:string;state:string}[]>([]);
+  const [taskNotice,setTaskNotice]=useState("");
   const [singleOverrides,setSingleOverrides]=useState<Partial<SingleCoverSelection>>({});
   const [typography,setTypography]=useState<LivingTypography>(defaultLivingTypography);
   const [singleStyle,setSingleStyle]=useState<string>(FINISHED_STYLE);
@@ -74,7 +78,18 @@ export default function ShioriCoverStudio({ onBusyChange, initialBookId, onPrevi
   const [singleImage,setSingleImage]=useState<File|null>(null);
   const [localArtUrl,setLocalArtUrl]=useState("");
   useEffect(()=>()=>{if(localArtUrl)URL.revokeObjectURL(localArtUrl);},[localArtUrl]);
-  function chooseImage(file:File|null){setFrontReviewed(false);setSingleImage(file);setLocalArtUrl(file?URL.createObjectURL(file):"");}
+  function chooseImage(file:File|null){setFrontReviewed(false);setPreflight(null);setSingleImage(file);setLocalArtUrl(file?URL.createObjectURL(file):"");}
+  async function pasteImage(){await run(async()=>{
+    if(!singleBook) throw new Error("Előbb válassz könyvet.");
+    if(!navigator.clipboard?.read) throw new Error("A böngésző nem engedi a kép olvasását a vágólapról. Használd a PNG fájlválasztót.");
+    const items=await navigator.clipboard.read();
+    const item=items.find(entry=>entry.types.includes("image/png"));
+    if(!item) throw new Error("Nincs PNG kép a vágólapon.");
+    const blob=await item.getType("image/png");
+    if(blob.size<1||blob.size>20_000_000) throw new Error("A PNG mérete nem megengedett.");
+    chooseImage(new File([blob],"beillesztett-kep.png",{type:"image/png"}));
+    setSuccess("A vágólap képe betöltve. Ellenőrizd a kiválasztott könyvet és a borítót az előnézet előtt.");
+  });}
   const [lastExport,setLastExport]=useState("");
   const [directManifest,setDirectManifest]=useState<File|null>(null);
   const [directImages,setDirectImages]=useState<File[]>([]);
@@ -123,12 +138,13 @@ ${finished?"Gerincpaletta":"Paletta"}: ${paletteLabel(single.preferredPalette)} 
 ${singleBook.summary??""}
 ${single.visualBrief}
 ${finished?`Teljes, önálló, álló 2:3 szerkesztői frontborítót tervezz, a kollázst és a tipográfiát együtt. Először javasolj 2–3 eltérő motívumkészletet (3–5 motívum), majd közös választás alapján tervezz. Pontos cím: ${singleBook.coverDisplay?.title??singleBook.title}. ${singleBook.coverDisplay?.author?`Szerzői kredit: ${singleBook.coverDisplay.author}.`:"Ne szerepeljen szerzői sor."} ${singleBook.coverDisplay?.translator?`Fordította: ${singleBook.coverDisplay.translator}.`:""} Határozott papírvágások, természetes pigmentek, változatos címszedés. Ne rajzolj pecsétet; hagyj üres helyet a jobb alsó sarokban a hivatalos Hanko számára. A gerincszín csak ajánlás, nem a kész front kötelező színe. Sík, fedett PNG, mockup nélkül.`:singleStyle===ILLUSTRATION_STYLE?`Kizárólag önálló, feliratmentes kortárs papírkollázst kérek, NEM teljes könyvborítót. Válassz 3–5 könyvspecifikus motívumot; határozott papírvágások, festett papírtöredékek, átfedések és aszimmetrikus szerkesztés. Ne használj digitális árnyékokat, fényudvart vagy matricahatást. ${single.preferredLayout==="B"?"Valódi átlátszó PNG háttér, szabad organikus kontúr, ne vágd le a motívum széleit.":"Önálló téglalap alakú festmény, keret nélkül."} Négyzetes vagy enyhén fekvő PNG (1024×1024 vagy 1536×1024). Nincs könyvkötő vászon, címzóna, lábléc, felirat, embléma vagy mockup. A Shiori készíti a teljes borítót.`:`Kompozíció: ${single.preferredLayout}. Szövegmentes 1024 × 1536 RGB teljes vászon PNG, nyugodt felső címzónával, szabad lábléccel, embléma és keret nélkül.`}` : "";
-  function selectSingle(id:string){setSingleId(id);setSingleOverrides({});setTypography(defaultLivingTypography);setDesign(defaultEditorialIllustrationDesign);setSingleStyle(FINISHED_STYLE);setHankoMode("add");chooseImage(null);}
+  function selectSingle(id:string){setBoundExport("");setTaskInput("");setCoverTasks([]);setTaskNotice("");setSingleId(id);setSingleOverrides({});setTypography(defaultLivingTypography);setDesign(defaultEditorialIllustrationDesign);setSingleStyle(FINISHED_STYLE);setHankoMode("add");chooseImage(null);}
   async function reuseActiveIllustration(){await run(async()=>{
     const revision=list?.revisions.find(r=>r.revisionId===singleBook?.activeRevision&&r.styleVersion===ILLUSTRATION_STYLE);
     if(!revision||!validIllustrationDesign(revision.illustrationDesign)||!revision.visualFamily)throw new Error("Nincs újrahasználható v3 illusztráció.");
     const response=await fetch(revisionImage(revision.revisionId,"master"),{cache:"no-store"});
     if(!response.ok)throw new Error("Az eredeti illusztráció nem olvasható.");
+    setBoundExport("");setTaskInput("");
     chooseImage(new File([await response.blob()],"illustration.png",{type:"image/png"}));
     setSingleStyle(ILLUSTRATION_STYLE);setDesign(revision.illustrationDesign);setSingleOverrides({preferredLayout:revision.layout,preferredPalette:revision.palette,preferredVisualFamily:revision.visualFamily,visualBrief:revision.concept??""});
     setSuccess("A korábbi illusztráció betöltve. Módosítsd a borító beállításait, majd készíts új előnézetet.");
@@ -138,6 +154,7 @@ ${finished?`Teljes, önálló, álló 2:3 szerkesztői frontborítót tervezz, a
     if(!revision||revision.layout!=="F"||!validFinishedDesign(revision.finishedDesign)||!revision.visualFamily)throw new Error("Nincs újrahasználható kész frontborító.");
     const response=await fetch(revisionImage(revision.revisionId,"master"),{cache:"no-store"});
     if(!response.ok)throw new Error("Az eredeti frontborító nem olvasható.");
+    setBoundExport("");setTaskInput("");
     chooseImage(new File([await response.blob()],"front.png",{type:"image/png"}));
     setSingleStyle(FINISHED_STYLE);setHankoMode(revision.finishedDesign.hanko);setSingleOverrides({preferredLayout:"F",preferredPalette:revision.palette,preferredVisualFamily:revision.visualFamily,visualBrief:revision.concept??""});
     setSuccess("Az eredeti front betöltve. Ellenőrizd újra a képet, majd készíts új előnézetet.");
@@ -154,11 +171,13 @@ ${finished?`Teljes, önálló, álló 2:3 szerkesztői frontborítót tervezz, a
         manifest=draft.manifest;
       } else {
         if(image.size<1 || image.size>20_000_000) throw new Error("A PNG mérete nem megengedett.");
-        const response=await fetch(API,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"export",styleVersion:singleStyle,transport:"json",selection:[single]})});
+        const response=boundExport ? await fetch(`${API}?view=single-startup&id=${encodeURIComponent(boundExport)}`,{cache:"no-store"}) : await fetch(API,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"export",styleVersion:singleStyle,transport:"json",selection:[single]})});
         if(!response.ok) await responseJson(response);
         const bytes=new Uint8Array(await response.arrayBuffer()), digest=hex(sha256(bytes));
         if(digest!==response.headers.get("X-Shiori-Startup-Sha")) throw new Error("A Startup hash nem egyezik.");
         const startup=JSON.parse(new TextDecoder().decode(bytes));
+        if(boundExport && startup.exportId!==boundExport) throw new Error("Az eredeti exportazonosító eltér.");
+        if(boundExport && single.visualBrief.trim() && startup.books?.[0]?.visualBrief!==single.visualBrief.trim()) throw new Error("A művészeti brief megváltozott; új Startup szükséges.");
         if(finished){
           const expected=singleBook.coverDisplay,actual=startup.books?.[0]?.display;
           if(!expected||!actual||expected.title!==actual.title||expected.author!==actual.author||expected.translator!==actual.translator) throw new Error("A katalógusfeliratok megváltoztak. Frissítsd a műhelyt, és ellenőrizd újra a képet.");
@@ -169,6 +188,37 @@ ${finished?`Teljes, önálló, álló 2:3 szerkesztői frontborítót tervezz, a
       return directUploadFile(new File([manifest],"result.json",{type:"application/json"}),[new File([image],"s001.png",{type:"image/png"})]);
     });
   }
+  async function downloadBoundZip(id:string) {
+    const response=await fetch(`${API}?view=kcl-startup-zip&id=${encodeURIComponent(id)}`,{cache:"no-store"});
+    if(!response.ok || !response.headers.get("content-type")?.includes("application/zip")) throw new Error("A ZIP nem tölthető le. Az exportazonosító megmaradt, próbáld újra.");
+    const url=URL.createObjectURL(await response.blob()); const a=document.createElement("a");a.href=url;a.download=`shiori-cover-${id}.zip`;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
+  }
+  async function startCoverTask(){await run(async()=>{
+    if(!singleBook||!list?.localMode||rememberedUpload()) throw new Error("Előbb zárd le a folyamatban lévő feltöltést.");
+    if(singleStyle!==FINISHED_STYLE&&singleStyle!==ILLUSTRATION_STYLE) throw new Error("A közös ZIP készfront vagy v3 feladathoz használható.");
+    const response=await fetch(API,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"export",styleVersion:singleStyle,transport:"json",selection:[single]})});
+    if(!response.ok) await responseJson(response);
+    const bytes=new Uint8Array(await response.arrayBuffer()), digest=hex(sha256(bytes)), startup=JSON.parse(new TextDecoder().decode(bytes));
+    if(digest!==response.headers.get("X-Shiori-Startup-Sha")||startup.exportId!==response.headers.get("X-Shiori-Export-Id")||startup.books?.[0]?.book?.id!==singleId) throw new Error("A Startup azonossága nem egyezik.");
+    setBoundExport(startup.exportId);setTaskInput(startup.exportId);chooseImage(null);
+    await downloadBoundZip(startup.exportId);setSuccess("A Startup ZIP elkészült. A kép visszaútja ehhez az exporthoz kötött.");
+  });}
+  async function loadCoverTasks(){await run(async()=>{
+    const data=await responseJson(await fetch(`${API}?view=single-tasks&bookId=${encodeURIComponent(singleId)}`,{cache:"no-store"}));
+    setCoverTasks(data.tasks);setTaskNotice(`${data.tasks.length}/${data.total} mentett export${data.unreadable?` · ${data.unreadable} nem olvasható ledger`:""}`);
+  });}
+  async function resumeCoverTask(id:string){await run(async()=>{
+    if(rememberedUpload()) throw new Error("Előbb zárd le vagy állítsd helyre a feltöltést.");
+    if(!/^[a-f0-9]{32}$/.test(id)) throw new Error("Érvénytelen exportazonosító.");
+    const response=await fetch(`${API}?view=single-startup&id=${encodeURIComponent(id)}`,{cache:"no-store"});
+    if(!response.ok) await responseJson(response);
+    const bytes=new Uint8Array(await response.arrayBuffer()), digest=hex(sha256(bytes)), startup=JSON.parse(new TextDecoder().decode(bytes));
+    const slot=startup.books?.[0];
+    if(digest!==response.headers.get("X-Shiori-Startup-Sha")||startup.exportId!==id||startup.books?.length!==1||slot?.book?.id!==singleId||!(startup.styleVersion===FINISHED_STYLE||startup.styleVersion===ILLUSTRATION_STYLE)) throw new Error("Ez nem a kiválasztott könyv megfelelő exportja.");
+    setSingleStyle(startup.styleVersion);setSingleOverrides({preferredLayout:slot.preferredLayout,preferredPalette:slot.preferredPalette,preferredVisualFamily:slot.preferredVisualFamily,visualBrief:slot.visualBrief});
+    setHankoMode("add");setDesign(defaultEditorialIllustrationDesign);chooseImage(null);setBoundExport(id);setTaskInput(id);
+    setSuccess("A mentett export visszatöltve. Az esetleges elavulást a natív preflight ellenőrzi.");
+  });}
   async function copyBrief(){await run(async()=>{await navigator.clipboard.writeText(artBrief);setSuccess("A művészeti brief a vágólapon van.");});}
   async function exportStartup(transport:"json"|"zip") { await run(async () => {
     if (!selected.length) throw new Error("Válassz 1–12 könyvet.");
@@ -273,6 +323,7 @@ ${finished?`Teljes, önálló, álló 2:3 szerkesztői frontborítót tervezz, a
     }else if(singleId!==p.bookId) chooseImage(null);
     // Only forget the local reference to this completed preflight; immutable server assets stay intact.
     localStorage.removeItem(UPLOAD_KEY);localStorage.removeItem(SINGLE_KEY);setPreflight(null);setSessionId("");setProgress(0);
+    setBoundExport("");setTaskInput("");
     setSingleId(p.bookId);setSingleOverrides({preferredLayout:p.layout as "B"|"D"|"F",preferredPalette:p.palette,preferredVisualFamily:p.visualFamily,visualBrief:p.concept});
     setTypography(p.typography??defaultLivingTypography);setDesign(p.illustrationDesign??defaultIllustrationDesign);setSingleStyle(p.styleVersion===FINISHED_STYLE?FINISHED_STYLE:p.styleVersion===ILLUSTRATION_STYLE?ILLUSTRATION_STYLE:LIVING_STYLE);setHankoMode(p.finishedDesign?.hanko??"add");setFrontReviewed(false);setView("single");setSuccess("Módosítsd a beállításokat, majd készíts új előnézetet.");
     });
@@ -284,7 +335,7 @@ ${finished?`Teljes, önálló, álló 2:3 szerkesztői frontborítót tervezz, a
     {list && <>
       <details className={styles.inventory}><summary>Könyvtári borítóállapotok</summary><div className={styles.counts} aria-label="Borítóállapotok">{Object.entries(counts).map(([key, value]) => <span key={key}>{stateLabel(key)}: <strong>{value}</strong></span>)}</div><button type="button" disabled={busy} onClick={() => void refresh()}>Frissítés</button></details>
       <div className={styles.tabs} role="tablist" aria-label="Borítóműhely nézetek">
-        {(["single", "export", "proposals", "active"] as const).map((key, index) => <button key={key} type="button" role="tab" aria-selected={view === key} disabled={busy} onClick={() => {if(key==="single"&&preflight?.proposals.length===1&&isLivingStyle(preflight.proposals[0].styleVersion)){void revisePreview(preflight.proposals[0]);return;}setView(key);if(key==="export"){setSingleId("");setSingleOverrides({});setTypography(defaultLivingTypography);setDesign(defaultEditorialIllustrationDesign);setSingleStyle(FINISHED_STYLE);setHankoMode("add");chooseImage(null);}}}>{["Egy könyv", "Haladó export / import", "Javaslatok", "Aktív borítók / revíziók"][index]}</button>)}
+        {(["single", "export", "proposals", "active"] as const).map((key, index) => <button key={key} type="button" role="tab" aria-selected={view === key} disabled={busy} onClick={() => {if(key==="single"&&preflight?.proposals.length===1&&isLivingStyle(preflight.proposals[0].styleVersion)){void revisePreview(preflight.proposals[0]);return;}setView(key);if(key==="export"){setBoundExport("");setTaskInput("");setCoverTasks([]);setTaskNotice("");setSingleId("");setSingleOverrides({});setTypography(defaultLivingTypography);setDesign(defaultEditorialIllustrationDesign);setSingleStyle(FINISHED_STYLE);setHankoMode("add");chooseImage(null);}}}>{["Egy könyv", "Haladó export / import", "Javaslatok", "Aktív borítók / revíziók"][index]}</button>)}
       </div>
       {view === "single" && <>
 
@@ -292,11 +343,28 @@ ${finished?`Teljes, önálló, álló 2:3 szerkesztői frontborítót tervezz, a
         {singleBook && <section className={styles.singleCard}>
           <div className={styles.bookHeading}><h4>{singleBook.title}</h4><p>{singleBook.coverAuthor??singleBook.author} · {stateLabel(singleBook.state)} · {styleLabel(singleStyle)}</p></div>
           <fieldset className={styles.choiceField}><legend>Borító forrása</legend><div className={styles.choices}>{[[FINISHED_STYLE,"Kész borító"],[ILLUSTRATION_STYLE,"Borító összeállítása"]].map(([value,label])=><button type="button" key={value} aria-pressed={singleStyle===value} disabled={busy} onClick={()=>{setSingleStyle(value);setSingleOverrides({});setHankoMode("add");chooseImage(null);}}>{label}</button>)}</div></fieldset>
+          {list?.localMode && <section className={styles.choiceField}>
+            <h4>GPT borítófeladat</h4>
+            <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void startCoverTask()}>Új Startup ZIP készítése</button><button type="button" disabled={busy} onClick={()=>void loadCoverTasks()}>Mentett exportok</button></div>
+            {taskNotice&&<p role="status">{taskNotice}</p>}
+            {coverTasks.length>0&&<label>Korábbi export<select value={coverTasks.some(t=>t.id===taskInput)?taskInput:""} disabled={busy} onChange={e=>setTaskInput(e.target.value)}><option value="">Válassz exportot</option>{coverTasks.map(t=><option key={t.id} value={t.id}>{new Date(t.createdAt).toLocaleString("hu-HU")} · {styleLabel(t.styleVersion)} · {t.state==="accepted"?"elfogadott":t.state==="review"?"felülvizsgálat":t.state==="rejected"?"elutasított":"nyitott"}</option>)}</select></label>}
+            <label>Exportazonosító<input value={taskInput} disabled={busy} onChange={e=>setTaskInput(e.target.value)} /></label><div className={styles.actions}><button type="button" disabled={busy||!taskInput} onClick={()=>void resumeCoverTask(taskInput)}>Feladat folytatása</button></div>
+            {boundExport&&<><p role="status">Kötött export: {boundExport}. A könyv és az eredeti natív beállítások azonosságát az import ellenőrzi. Ha más művészeti beállítást választasz, új export szükséges.</p><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void run(()=>downloadBoundZip(boundExport))}>Ugyanaz a ZIP</button><button type="button" disabled={busy} onClick={()=>{setBoundExport("");setTaskInput("");chooseImage(null);}}>Feladat leválasztása</button></div></>}
+          </section>}
           <div className={styles.workbench}>
-            <div className={styles.artStage}>
+            <div className={styles.artStage} tabIndex={0} aria-label="Borítókép átvétele: Ctrl+V beillesztés" onPaste={event=>{
+              if(busy) return;
+              const file=[...event.clipboardData.files].find(item=>item.type==="image/png");
+              if(!file) return;
+              event.preventDefault();
+              if(file.size<1||file.size>20_000_000){setError("A PNG mérete nem megengedett.");return;}
+              chooseImage(new File([file],"beillesztett-kep.png",{type:"image/png"}));
+              setSuccess("A vágólap képe betöltve. Ellenőrizd a kiválasztott könyvet és a borítót az előnézet előtt.");
+            }}>
               {localArtUrl?<img className={`${styles.stageCover} ${singleStyle===ILLUSTRATION_STYLE?styles.alphaStage:""}`} src={localArtUrl} alt={finished?"Kiválasztott kész borító":"Kiválasztott feliratmentes festmény"}/>:singleBook.active?.url?<img className={styles.stageCover} src={singleBook.active.url} alt="Aktív borító"/>:<div className={styles.stagePlaceholder} style={{background:livingPalettes[single.preferredPalette].cloth}}><span>{singleBook.title}</span><small>Még nincs új kép</small></div>}
               <small>{localArtUrl?(finished?"Kiválasztott kész borító":"Kiválasztott illusztráció"):singleBook.active?.url?"Jelenlegi borító":"Vászonminta"}</small>
               <label className={styles.filePick}>{finished?"Kész frontborító PNG":"Felirat nélküli illusztráció"}<input key={`${singleId}-${singleStyle}`} type="file" accept=".png,image/png" disabled={busy} onChange={e=>chooseImage(e.target.files?.[0]??null)}/></label>
+              <button type="button" disabled={busy} onClick={()=>void pasteImage()}>PNG beillesztése a vágólapról</button>
               {!finished&&list.revisions.some(r=>r.revisionId===singleBook.activeRevision&&r.styleVersion===ILLUSTRATION_STYLE)&&<button type="button" disabled={busy} onClick={()=>void reuseActiveIllustration()}>Aktív illusztráció újrahasználata</button>}
               {finished&&list.revisions.some(r=>r.revisionId===singleBook.activeRevision&&r.styleVersion===FINISHED_STYLE)&&<button type="button" disabled={busy} onClick={()=>void reuseActiveFinished()}>Aktív kész borító újrahasználata</button>}
               <button className={styles.primary} type="button" disabled={busy||!singleImage||(finished&&!frontReviewed)} onClick={()=>void uploadSingle()}>Előnézet készítése / frissítése</button>

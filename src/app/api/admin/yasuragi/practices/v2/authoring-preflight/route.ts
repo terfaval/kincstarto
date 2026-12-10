@@ -1,3 +1,4 @@
+import { verifyYasuragiPracticeTask, PracticeTaskConflict } from "@/lib/kclYasuragiAuthoring";
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import { getYogiKnowledgeStore, normalizeSlug } from "@/lib/yogiKnowledgeStore";
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return respond({ error: "Érvénytelen JSON kérés." }, 400);
     payload = parsed as Record<string, unknown>;
   } catch { return respond({ error: "Érvénytelen JSON kérés." }, 400); }
-  if (Object.keys(payload).some(key => key !== "source" && key !== "compareDraftId") || payload.source === undefined ||
+  if (Object.keys(payload).some(key => key !== "source" && key !== "compareDraftId" && key !== "taskId") || payload.source === undefined ||
       (payload.compareDraftId != null && (typeof payload.compareDraftId !== "string" || !DRAFT_ID.test(payload.compareDraftId)))) {
     return respond({ error: "Nem támogatott előellenőrzési kérés." }, 400);
   }
@@ -44,6 +45,7 @@ export async function POST(request: Request) {
     const previews = buildYasuragiPosePreviews(library);
     const parsed = parseV2AuthoringSource(payload.source);
     const { script, report } = inspectPracticeV2(parsed.practice, { poses: previews, equipmentKeys: ALLOWED_PROPS, authoringEquipmentKeys: AUTHORING_PROPS });
+    if (script && report.ok && !parsed.errors.length) await verifyYasuragiPracticeTask(payload.taskId, script.practiceId, payload.compareDraftId);
     const errors: V2Issue[] = [...parsed.errors];
     const warnings: V2Issue[] = script && report.ok ? inspectV2HoldSwitchReadiness(script, library, previews) : [];
     const proposals: { poseId: string; nameHu: string }[] = [];
@@ -104,6 +106,7 @@ export async function POST(request: Request) {
     }
     return respond({ ok, report, poses, preflight, publication: "not_supported" });
   } catch (cause) {
+    if (cause instanceof PracticeTaskConflict) return respond({ error: cause.message }, 409);
     console.error("[Yasuragi v2 authoring preflight]", process.env.NODE_ENV === "production" ? "failed" : cause);
     return respond({ error: "Az ászanatár vagy az összehasonlítás nem olvasható. Nem történt mentés." }, 503);
   }

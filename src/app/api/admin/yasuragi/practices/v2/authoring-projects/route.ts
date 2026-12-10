@@ -1,3 +1,4 @@
+import { verifyYasuragiPracticeTask, readYasuragiTaskBinding, PracticeTaskConflict } from "@/lib/kclYasuragiAuthoring";
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import { getYogiKnowledgeStore, normalizeSlug } from "@/lib/yogiKnowledgeStore";
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
       if (!V2_AUTHORING_PROJECT_ID.test(projectId)) return respond({ error: "Érvénytelen projektazonosító." }, 400);
       const project = await readV2AuthoringProject(projectId);
       if (!project) return respond({ error: "A privát GPT projekt nem található." }, 404);
-      return respond({ ok: true, project, publication: "not_supported" });
+      return respond({ ok: true, project, task: project.taskBinding ? await readYasuragiTaskBinding(project.taskBinding) : null, publication: "not_supported" });
     }
     return respond({ ok: true, ...await listV2AuthoringProjects(url.searchParams.get("cursor")), publication: "not_supported" });
   } catch (cause) {
@@ -56,7 +57,7 @@ export async function POST(request: Request) {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return respond({ error: "Hibás JSON." }, 400);
     payload = parsed as Record<string, unknown>;
   } catch { return respond({ error: "Hibás JSON." }, 400); }
-  if (Object.keys(payload).some(key => key !== "source" && key !== "compareDraftId") || payload.source === undefined ||
+  if (Object.keys(payload).some(key => key !== "source" && key !== "compareDraftId" && key !== "taskId") || payload.source === undefined ||
       (payload.compareDraftId !== undefined && (typeof payload.compareDraftId !== "string" || !V2_AUTHORING_BASELINE_ID.test(payload.compareDraftId))))
     return respond({ error: "Nem támogatott projektmentési kérés." }, 400);
   const parsed = parseV2AuthoringSource(payload.source);
@@ -74,7 +75,8 @@ export async function POST(request: Request) {
       baseline = { draftId: previous.draftId, sha256: previous.sha256 };
     }
     // An existing exact project remains idempotent even when the live pose catalogue changes later.
-    const candidate = createSavedV2AuthoringProject(payload.source as V2AuthoringSource, baseline, new Date().toISOString());
+    const taskBinding = await verifyYasuragiPracticeTask(payload.taskId, structure.script.practiceId, payload.compareDraftId);
+    const candidate = createSavedV2AuthoringProject(payload.source as V2AuthoringSource, baseline, new Date().toISOString(), taskBinding);
     const existing = await readV2AuthoringProject(parsed.projectId);
     if (existing) {
       if (existing.sha256 !== candidate.sha256) return respond({ error: "A projektazonosító már másik tartalomhoz tartozik." }, 409);
@@ -100,11 +102,13 @@ export async function POST(request: Request) {
       reserved.add(slug);
       if (validatePoseQuality(pose).hardErrors.length) return respond({ error: `Szerkesztőileg hiányos pózjavaslat: ${proposal.poseId}.` }, 422);
     }
-    const stored = await saveV2AuthoringProject(payload.source as V2AuthoringSource, baseline);
+    if (taskBinding) await verifyYasuragiPracticeTask(taskBinding.taskId, structure.script.practiceId, payload.compareDraftId, taskBinding);
+    const stored = await saveV2AuthoringProject(payload.source as V2AuthoringSource, baseline, taskBinding);
     return respond({ ok: true, created: stored.created, projectId: stored.item.projectId,
       sha256: stored.item.sha256, baselineDraftId: stored.item.baseline?.draftId ?? null,
       publication: "not_supported" }, stored.created ? 201 : 200);
   } catch (cause) {
+    if (cause instanceof PracticeTaskConflict) return respond({ error: cause.message }, 409);
     if (cause instanceof V2ProjectCollision) return respond({ error: cause.message }, 409);
     if (cause instanceof V2ProjectUncertainSave) return respond({ error: cause.message }, 502);
     console.error("[Yasuragi U02] save", process.env.NODE_ENV === "production" ? "failed" : cause);

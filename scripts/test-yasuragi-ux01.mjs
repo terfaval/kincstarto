@@ -9,9 +9,12 @@ test('UX01: common Yasuragi Műhely navigation across versions', async () => {
   const v2 = await read('src/features/yasuragi/components/YasuragiV2DraftAdmin.tsx');
   assert.match(v1, /<YasuragiWorkshopNav format="v1"/);
   assert.match(v2, /<YasuragiWorkshopNav format="v2"/);
-  assert.match(nav, /aria-current=\{format === "overview"/);
   assert.match(nav, /aria-current=\{format === "v2"/);
   assert.match(nav, /aria-current=\{format === "asanas"/);
+  assert.match(nav, /aria-current=\{format === "equipment"/);
+  assert.doesNotMatch(nav, /aria-current=\{format === "overview"/);
+  const entry = await read('src/app/admin/yasuragi/workshop/page.tsx');
+  assert.match(entry, /redirect\("\/admin\/yasuragi\/practices\/v2"\)/);
   assert.match(nav, /\/api\/admin\/yasuragi\/authoring-kit\/v2/);
   assert.doesNotMatch(nav, /V1 projektek|Authoring Kit \(v1\)|href="\/admin\/yogis-choice"/);
 });

@@ -31,13 +31,14 @@ type Props = {
   script: V2Practice;
   poses: Record<string, PosePreview>;
   switchGuides: V2HoldSwitchGuides;
-  /** This version is ADMIN-ONLY. A future public route requires frozen releases and a new gate. */
-  mode: "private-preview";
+  mode: "private-preview" | "public";
+  returnHref?: string;
 };
 
 /** Player-shaped private browser rehearsal; no saved state, telemetry, or release reads. */
-export default function YasuragiV2Player({ script, poses, switchGuides, mode }: Props) {
+export default function YasuragiV2Player({ script, poses, switchGuides, mode, returnHref: requestedReturnHref }: Props) {
   const router = useRouter();
+  const returnHref = requestedReturnHref ?? (mode === "public" ? "/yasuragi" : ADMIN_RETURN);
   const [session, setSession] = useState<V2Session>(() => createV2Session(script));
   const [info, setInfo] = useState<Info | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -307,7 +308,7 @@ export default function YasuragiV2Player({ script, poses, switchGuides, mode }: 
     send({ type: "confirm_exit" });
     // Session is deliberately discarded when the client unmounts. Never save or resume it.
     returnFromMini();
-    router.replace(ADMIN_RETURN);
+    router.replace(returnHref);
   }
   function togglePause() {
     if (info || exitDialog || pendingSwitch) return;
@@ -406,9 +407,9 @@ export default function YasuragiV2Player({ script, poses, switchGuides, mode }: 
     {isEnd ? <section className={styles.endScreen} aria-labelledby="yasuragi-end-title">
       <span className={styles.enso} aria-hidden="true" />
       <span className={styles.endEyebrow}>{view.phase === "completed" ? "A GYAKORLÁS LEZÁRULT" : "PRIVÁT PRÓBA"}</span>
-      <h1 ref={endHeadingRef} id="yasuragi-end-title" tabIndex={-1}>{view.phase === "completed" ? "Megérkeztél." : "A próba véget ért."}</h1>
+      <h1 ref={endHeadingRef} id="yasuragi-end-title" tabIndex={-1}>{view.phase === "completed" ? "Megérkeztél." : mode === "public" ? "A gyakorlás véget ért." : "A próba véget ért."}</h1>
       <p>{view.phase === "completed" ? "A gyakorlás véget ért. Maradhatsz még egy pillanatra, mielőtt visszatérsz." : "A munkamenet véget ért, és nem tároltuk el."}</p>
-      <button type="button" className={styles.primaryButton} onClick={() => { attentionAudioRef.current?.stop(); returnFromMini(); router.replace(ADMIN_RETURN); }}>Vissza a Műhelybe <ArrowRight size={18} aria-hidden="true"/></button>
+      <button type="button" className={styles.primaryButton} onClick={() => { attentionAudioRef.current?.stop(); returnFromMini(); router.replace(returnHref); }}>{mode === "public" ? "Vissza a gyakorlásokhoz" : "Vissza a Műhelybe"} <ArrowRight size={18} aria-hidden="true"/></button>
       {view.phase === "completed" && !miniWindow && <section className={styles.afterPractice} aria-labelledby="yasuragi-after-title">
         <h2 id="yasuragi-after-title">Ha maradnál még egy kicsit…</h2>
         <div className={styles.afterLinks}>
