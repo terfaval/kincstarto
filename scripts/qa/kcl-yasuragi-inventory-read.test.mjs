@@ -14,6 +14,7 @@ import sharp from 'sharp';
 import { saveKclPoseImageAsset } from '../../src/lib/kclYasuragiImages.ts';
 import { savePrivateYasuragiCover } from '../../src/features/yasuragi/lib/practice-cover-store.ts';
 import { listLocalKclAcceptedV2, readLocalKclAcceptedV2 } from '../../src/lib/kclYasuragiLocalRead.ts';
+import { fileWorkspace } from '../../src/lib/kclWorkspace.ts';
 
 test('selected fixture draft reads one local canonical pose and verified image without repo writes', async () => {
   const root = await mkdtemp(join(tmpdir(), 'kcl01-read-workspace-'));
@@ -76,9 +77,13 @@ test('selected fixture draft reads one local canonical pose and verified image w
     await selectAcceptedV2((await readAcceptedV2()).sha, secondDraft.draftId, secondDraft.sha256);
     assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, true, 'another trial cannot revoke an accepted practice');
     const secondPose = structuredClone(JSON.parse(await readFile(join(process.cwd(), 'data/yogi/poses.json'), 'utf8'))[2]);
+    secondPose.status = 'active'; secondPose.content_status = 'verified';
+    secondPose.mannequin_angled = { ...secondPose.mannequin_angled, status: 'verified', asset_ref: '/yogi-images/fixture.png' };
     await saveKclPoseCatalogue((await readKclPoseCatalogue()).sha, [pose, altPose, secondPose]);
     assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, true, 'an unrelated pose cannot revoke an accepted practice');
     const fourthPose = structuredClone(JSON.parse(await readFile(join(process.cwd(), 'data/yogi/poses.json'), 'utf8'))[3]);
+    fourthPose.status = 'active'; fourthPose.content_status = 'verified';
+    fourthPose.mannequin_angled = { ...fourthPose.mannequin_angled, status: 'verified', asset_ref: '/yogi-images/fixture.png' };
     await assert.rejects(() => readLocalKclAcceptedV2(script.practiceId, repo, async () => {
       await saveKclPoseCatalogue((await readKclPoseCatalogue()).sha, [pose, altPose, secondPose, fourthPose]);
     }), /changed during playback read/);
@@ -107,13 +112,67 @@ test('selected fixture draft reads one local canonical pose and verified image w
     assert.equal(JSON.parse(projection.files.find(item => item.path === 'data/content/yasuragi/catalog.json').bytes).practices[0].title, script.title);
     assert.ok(projection.files.some(item => /^public\/content\/yasuragi\/poses\/[a-f0-9]{64}\.png$/.test(item.path)));
     assert.ok(!projection.files.some(item => /private|draft|accepted-practices/.test(item.path)));
+    await selectAcceptedV2((await readAcceptedV2()).sha, secondDraft.draftId, secondDraft.sha256);
+    const secondInventory = await readKclV2Inventory(secondScript.practiceId, repo);
+    const secondAccepted = await acceptKclV2Practice(secondScript.practiceId, null,
+      { fullPreviewChecked: true, miniPreviewChecked: true, ownerAccepted: true }, repo, secondInventory.inventorySha);
+    const independentScript = { ...script, practiceId: 'kcl_independent_fixture', title: 'Független',
+      nodes: [{ ...script.nodes[0], poseId: secondPose.id, alternatives: [fourthPose.id] }] };
+    const independentDraft = await savePracticeV2Draft(independentScript);
+    await selectAcceptedV2((await readAcceptedV2()).sha, independentDraft.draftId, independentDraft.sha256);
+    const independentInventory = await readKclV2Inventory(independentScript.practiceId, repo);
+    const independentAccepted = await acceptKclV2Practice(independentScript.practiceId, null,
+      { fullPreviewChecked: true, miniPreviewChecked: true, ownerAccepted: true }, repo, independentInventory.inventorySha);
+    const replacementBytes = await sharp({ create: { width: 1, height: 1, channels: 4, background: '#222222' } }).png().toBuffer();
+    const replacement = await saveKclPoseImageAsset(replacementBytes, 'png');
+    let updatedPose = { ...pose, mannequin_angled: { ...pose.mannequin_angled, asset_ref: replacement.url, status: 'verified' } };
+    await saveKclPoseCatalogue((await readKclPoseCatalogue()).sha, [updatedPose, altPose, secondPose, fourthPose]);
+    assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, true, 'approved compatible image replacement preserves content acceptance');
+    assert.equal((await readKclV2Acceptance(secondScript.practiceId, repo)).current, true);
+    assert.equal((await readKclV2Acceptance(independentScript.practiceId, repo)).current, true);
+    assert.equal((await readLocalKclAcceptedV2(script.practiceId, repo)).poses[pose.id].imageUrl, replacement.url);
+    const replacementProjection = await projectKclYasuragi(repo);
+    assert.ok(replacementProjection.files.some(file => file.path === `public/content/yasuragi/poses/${replacement.sha}.png`));
+    assert.equal((await readLocalKclAcceptedV2(secondScript.practiceId, repo)).poses[pose.id].imageUrl, replacement.url);
+    assert.equal((await readLocalKclAcceptedV2(independentScript.practiceId, repo)).poses[secondPose.id].imageUrl, '/yogi-images/fixture.png');
+    const historicalScript = { ...script, practiceId: 'kcl_historical_fixture', title: 'Történeti' };
+    const historicalDraft = await savePracticeV2Draft(historicalScript);
+    await selectAcceptedV2((await readAcceptedV2()).sha, historicalDraft.draftId, historicalDraft.sha256);
+    const historicalInventory = await readKclV2Inventory(historicalScript.practiceId, repo);
+    const historicalAccepted = await acceptKclV2Practice(historicalScript.practiceId, null,
+      { fullPreviewChecked: true, miniPreviewChecked: true, ownerAccepted: true }, repo, historicalInventory.inventorySha);
+    const historicalKey = `yasuragi/accepted-practices/${historicalScript.practiceId}.json`;
+    const historicalStore = fileWorkspace(root);
+    const oldReceipt = { ...historicalAccepted, format: 'kcl.yasuragi.accepted-practice.v1' };
+    delete oldReceipt.semanticSha; delete oldReceipt.sha; delete oldReceipt.current; delete oldReceipt.readyForRelease;
+    await historicalStore.cas(historicalKey, historicalAccepted.sha, Buffer.from(`${JSON.stringify(oldReceipt, null, 2)}\n`));
+    assert.equal((await readKclV2Acceptance(historicalScript.practiceId, repo)).current, true);
+    const nextBytes = await sharp({ create: { width: 1, height: 1, channels: 4, background: '#444444' } }).png().toBuffer();
+    const nextImage = await saveKclPoseImageAsset(nextBytes, 'png');
+    updatedPose = { ...updatedPose, mannequin_angled: { ...updatedPose.mannequin_angled, asset_ref: nextImage.url } };
+    await saveKclPoseCatalogue((await readKclPoseCatalogue()).sha, [updatedPose, altPose, secondPose, fourthPose]);
+    assert.equal((await readKclV2Acceptance(historicalScript.practiceId, repo)).current, false, 'historical v1 remains strict');
+    assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, true);
+    assert.equal((await readKclV2Acceptance(secondScript.practiceId, repo)).current, true);
+    await saveKclPoseCatalogue((await readKclPoseCatalogue()).sha,
+      [{ ...updatedPose, mannequin_angled: { ...updatedPose.mannequin_angled, status: 'generated' } }, altPose, secondPose, fourthPose]);
+    assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, false, 'unapproved image cannot inherit content acceptance');
+    await saveKclPoseCatalogue((await readKclPoseCatalogue()).sha, [updatedPose, altPose, secondPose, fourthPose]);
+    assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, true);
+    const imageKey = `yasuragi/images/${nextImage.sha}.png`;
+    await historicalStore.cas(imageKey, nextImage.sha, Buffer.from('corrupt'));
+    assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, false, 'corrupt image bytes cannot inherit acceptance');
+    await historicalStore.cas(imageKey, (await historicalStore.read(imageKey)).sha, nextBytes);
+    assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, true);
     for (const file of projection.files) {
       const target = join(repo, ...file.path.split('/'));
       await mkdir(join(target, '..'), { recursive: true });
       await writeFile(target, file.bytes);
     }
-    await saveKclPoseCatalogue((await readKclPoseCatalogue()).sha, [{ ...pose, setup: `${pose.setup} Változott.` }, altPose, secondPose, fourthPose]);
+    await saveKclPoseCatalogue((await readKclPoseCatalogue()).sha, [{ ...updatedPose, setup: `${pose.setup} Változott.` }, altPose, secondPose, fourthPose]);
     assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, false, 'a dependent pose change needs review');
+    assert.equal((await readKclV2Acceptance(secondScript.practiceId, repo)).current, false, 'shared semantic change affects both practices');
+    assert.equal((await readKclV2Acceptance(independentScript.practiceId, repo)).current, true, 'unrelated practice keeps acceptance');
     delete process.env.KCL_LOCAL_MODE;
     assert.equal((await listRepoKclV2Practices(repo))[0].practiceId, script.practiceId);
     const publicPractice = await readRepoKclV2Practice(repo, script.practiceId);

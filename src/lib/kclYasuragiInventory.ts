@@ -46,9 +46,15 @@ export async function readKclV2InventoryForSource(practiceId: string, draftId: s
   const coverHash = coverId ? parseCoverAssetId(coverId)!.hash : null;
   const dependentPoseHashes = Object.fromEntries(catalogue.poses.filter(pose => referenced.has(pose.id))
     .map(pose => [pose.id, createHash("sha256").update(JSON.stringify(pose)).digest("hex")]));
+  // The native player uses pose text, safety and validated state; image slots and generation metadata are visual revisions.
+  const dependentPoseSemanticHashes = Object.fromEntries(catalogue.poses.filter(pose => referenced.has(pose.id))
+    .sort((a, b) => a.id.localeCompare(b.id)).map(pose => {
+      const { mannequin_front, mannequin_angled, ai_generated, ai_confidence, validated_by, ...meaning } = pose;
+      return [pose.id, createHash("sha256").update(JSON.stringify(meaning)).digest("hex")];
+    }));
   const catalogueAfter = await readKclPoseCatalogue();
   if (catalogueAfter?.sha !== catalogue.sha) throw new Error("Yasuragi catalogue changed during inventory");
   return { practiceId, draftId: draft.draftId, draftSha: draft.sha256, catalogueSha: catalogue.sha,
-    catalogueProvenance: catalogue.source, imageHashes: evidence.hashes, dependentPoseHashes, coverHash, inventory };
+    catalogueProvenance: catalogue.source, imageHashes: evidence.hashes, dependentPoseHashes, dependentPoseSemanticHashes, coverHash, inventory };
   });
 }
