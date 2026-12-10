@@ -36,7 +36,7 @@ function imageRefs(releases: PublicRelease[]) {
 
 /** Explicit, auditable v1 import snapshot. This function never fetches a live store or remote image URL. */
 export async function initializeKclV1Migration(releases: PublicRelease[], expectedActiveIds: string[], imageBytes: Record<string, Buffer>, source: "fixture" | "verified-live") {
-  if (source !== "fixture" && source !== "verified-live") throw new Error("Invalid v1 migration provenance");
+  if (source !== "fixture") throw new Error("Verified v1 migration requires independent source evidence");
   const sourceInventorySha = validateReleases(releases, expectedActiveIds);
   const refs = imageRefs(releases);
   if (refs.length > 2000 || Object.keys(imageBytes).sort().join("|") !== refs.join("|")) throw new Error("V1 image inventory incomplete");
@@ -75,7 +75,7 @@ export async function readKclV1Migration() {
     if (!asset || !HASH.test(asset.sha) || (asset.format !== "png" && asset.format !== "webp")) throw new Error("Invalid v1 image mapping");
     await readKclPoseImageAsset(asset.sha, asset.format);
   }
-  return { ...doc, sha: stored.sha };
+  return { ...doc, sha: stored.sha, evidenceVerified: false as const };
 }
 
 /** Frozen v1 payload and images; no v1→v2 conversion, no public Blob dependency. */
@@ -104,5 +104,5 @@ export async function projectKclYasuragiV1() {
   if (after?.sha !== migration.sha) throw new Error("V1 migration changed during projection");
   files.sort((a, b) => a.path.localeCompare(b.path));
   return { files, counts: { practices: migration.releases.length, images: assets.size },
-    source: migration.source, readyForRelease: false as const, inventorySha: migration.sha };
+    source: migration.source, evidenceVerified: false as const, readyForRelease: false as const, inventorySha: migration.sha };
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
@@ -29,6 +29,7 @@ test('complete audited v1 snapshot projects frozen native playback and image byt
   try {
     process.env.KCL_LOCAL_MODE = '1'; process.env.KCL_WORKSPACE_DIR = root;
     const bytes = await sharp({ create: { width: 128, height: 128, channels: 4, background: '#ffffff' } }).png().toBuffer();
+    await assert.rejects(() => initializeKclV1Migration([release], [release.practiceId], { [imageRef]: bytes }, 'verified-live'), /evidence/i);
     await assert.rejects(() => initializeKclV1Migration([release], [], { [imageRef]: bytes }, 'fixture'), /active.*inventory|inventory.*active/i);
     await initializeKclV1Migration([release], [release.practiceId], { [imageRef]: bytes }, 'fixture');
     await initializeKclPoseCatalogue([], 'fixture');
@@ -41,9 +42,14 @@ test('complete audited v1 snapshot projects frozen native playback and image byt
     assert.ok(!JSON.stringify(projection.files.map(item => item.path)).includes('workspace'));
     const moduleProjection = await projectKclYasuragi(repo);
     assert.equal(moduleProjection.missingLegacyInventory, false);
-    assert.ok(moduleProjection.releaseBlockers.some(reason => reason.includes("v1 leltár még nem igazolt")));
+    assert.ok(moduleProjection.releaseBlockers.some(reason => /v1 leltár.*bizonyít/i.test(reason)));
     assert.deepEqual(moduleProjection.acceptedDraftIds, []);
     assert.ok(moduleProjection.files.some(item => item.path === 'data/content/yasuragi/v1/catalog.json'));
+    const migrationPath = join(root, 'yasuragi', 'v1-migration.json');
+    const historical = await readFile(migrationPath, 'utf8');
+    await writeFile(migrationPath, historical.replace('"source": "fixture"', '"source": "verified-live"'));
+    const mislabeled = await projectKclYasuragi(repo);
+    assert.ok(mislabeled.releaseBlockers.some(reason => /v1.*(bizonyít|igazolt)/i.test(reason)));
     for (const file of projection.files) {
       const target = join(repo, ...file.path.split('/'));
       await mkdir(dirname(target), { recursive: true }); await writeFile(target, file.bytes);
