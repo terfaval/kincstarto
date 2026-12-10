@@ -15,6 +15,7 @@ import { freezeKclCandidate, type KclModuleProjection, type KclModule } from "@/
 import { requestedKclModules } from "@/lib/kclReleaseSelection";
 import { frozenFileSummary, releaseFileSummary, releaseModuleLabels, releaseModuleLinks, releaseRecordChanges, releaseSize, type ReleaseChange } from "@/lib/kclReleaseOverview";
 import { readKclGitOverview } from "@/lib/kclReleaseGitOverview";
+import KclReleaseFreeze from "./KclReleaseFreeze";
 import styles from "./release.module.css";
 
 export const metadata: Metadata = { title: "KCL Kiadáskezelő · Kincstartó", robots: { index: false, follow: false } };
@@ -129,7 +130,9 @@ export default async function KclReleasePage({ searchParams }: Props) {
         {!fileStats.added && !fileStats.modified && !fileStats.removed && <p>A munkafához képest nincs fájlmódosítás.</p>}
         <details open><summary>Új, módosuló és törlendő fájlok</summary><ul className={styles.rows}>{frozen.files.filter(file => file.change !== "same").map(file => <li key={file.path}><span className={styles.change}>{fileLabels[file.change]} · {releaseModuleLabels[file.module]}</span><code>{file.path}</code><small>{releaseSize(file.bytes)} · SHA {file.sha256.slice(0,12)}</small></li>)}{frozen.removed.map(file => <li key={file.path}><span className={styles.change}>Törlés · {releaseModuleLabels[file.module]}</span><code>{file.path}</code><small>Korábbi SHA {file.beforeSha256.slice(0,12)}</small></li>)}</ul></details>
         <details><summary>Változatlan fájlok ({fileStats.unchanged})</summary><ul className={styles.rows}>{frozen.files.filter(file => file.change === "same").map(file => <li key={file.path}><code>{file.path}</code><small>{releaseSize(file.bytes)} · SHA {file.sha256.slice(0,12)}</small></li>)}</ul></details></> : <p>A kijelölt, kész modulokból még nincs ellenőrzött fájl-jelölt.</p>}
-      <p className={styles.note}>A fájldiff az aktuális helyi munkafához viszonyít, nem igazolja az éles kiadást. Minden releváns forrás-, ág-, Git-bázis- vagy fájlváltozás után új előnézet kell. Commit, push és deploy innen nem indítható.</p>
+      {frozen && fileStats && <KclReleaseFreeze candidateSha={frozen.candidateSha} modules={frozen.modules}
+        disabled={gitMismatch || !git || git.blockers.length > 0 || !fileStats.added && !fileStats.modified && !fileStats.removed} />}
+      <p className={styles.note}>A fájldiff az aktuális helyi munkafához viszonyít, nem igazolja az éles kiadást. Minden releváns forrás-, ág-, Git-bázis- vagy fájlváltozás után új előnézet kell. A befagyasztás csak a külső munkatárba ír; commit, push és deploy innen nem indítható.</p>
     </section>
   </main>;
 }
