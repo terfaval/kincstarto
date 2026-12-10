@@ -8,11 +8,13 @@ const digest = (value: Uint8Array | string) => createHash("sha256").update(value
 const journalKey = (sha: string) => { if (!SHA.test(sha)) throw new Error("Invalid release candidate ID"); return `releases/candidates/${sha}.json`; };
 const objectKey = (sha: string) => { if (!SHA.test(sha)) throw new Error("Invalid release object hash"); return `releases/objects/${sha}.bin`; };
 type Candidate = Awaited<ReturnType<typeof freezeKclCandidate>>;
-type FrozenJournal = { format: "kcl.release-journal.v1"; state: "frozen"; createdAt: string;
-  candidate: Candidate; objects: Array<{ path: string; sha256: string; bytes: number }> };
+type JournalState = "frozen" | "applying" | "local-committed" | "recovery-required";
+type Journal = { format: "kcl.release-journal.v1"; state: JournalState; createdAt: string;
+  candidate: Candidate; objects: Array<{ path: string; sha256: string; bytes: number }>;
+  remoteUrl?: string; parent?: string; commit?: string; recoveryReason?: string };
 
 /** Durable candidate freeze is explicit; it writes only the external workspace, never the repo or Git index. */
-export async function persistKclReleaseJournal(root: string, repo: string, projections: readonly KclModuleProjection[]) {
+export async function persistKclReleaseJournal(root: string, repo: string, projections: readonly KclModuleProjection[], options?: { remoteUrl: string }) {
   const candidate = await freezeKclCandidate(repo, projections);
   await verifyKclCandidate(repo, candidate, projections);
   const workspace = fileWorkspace(root, repo);
@@ -32,8 +34,10 @@ export async function persistKclReleaseJournal(root: string, repo: string, proje
   }
   // A concurrent editor or source change must not be hidden by persisted bytes.
   await verifyKclCandidate(repo, candidate, projections);
-  const record: FrozenJournal = { format: "kcl.release-journal.v1", state: "frozen", createdAt: new Date().toISOString(), candidate,
-    objects: candidate.files.map(entry => ({ path: entry.path, sha256: entry.sha256, bytes: entry.bytes })) };
+  if (options && (!options.remoteUrl || options.remoteUrl.length > 2000)) throw new Error("Invalid release remote identity");
+  const record: Journal = { format: "kcl.release-journal.v1", state: "frozen", createdAt: new Date().toISOString(), candidate,
+    objects: candidate.files.map(entry => ({ path: entry.path, sha256: entry.sha256, bytes: entry.bytes })),
+    ...(options ? { remoteUrl: options.remoteUrl } : {}) };
   await workspace.create(journalKey(candidate.candidateSha), Buffer.from(JSON.stringify(record)));
   return readKclReleaseJournal(root, candidate.candidateSha, repo);
 }
@@ -43,9 +47,15 @@ export async function readKclReleaseJournal(root: string, candidateSha: string, 
   const workspace = fileWorkspace(root, repo);
   const stored = await workspace.read(journalKey(candidateSha), 5_000_000);
   if (!stored) throw new Error("KCL release journal missing");
-  const record = JSON.parse(stored.bytes.toString("utf8")) as FrozenJournal;
-  if (!record || Object.keys(record).sort().join("|") !== "candidate|createdAt|format|objects|state" ||
-      record.format !== "kcl.release-journal.v1" || record.state !== "frozen" || !Number.isFinite(Date.parse(record.createdAt)) ||
+  const record = JSON.parse(stored.bytes.toString("utf8")) as Journal;
+  const keys = Object.keys(record ?? {});
+  if (!record || keys.some(key => !["candidate", "createdAt", "format", "objects", "state", "remoteUrl", "parent", "commit", "recoveryReason"].includes(key)) ||
+      !["candidate", "createdAt", "format", "objects", "state"].every(key => keys.includes(key)) ||
+      record.format !== "kcl.release-journal.v1" || !["frozen", "applying", "local-committed", "recovery-required"].includes(record.state) ||
+      (record.remoteUrl !== undefined && (typeof record.remoteUrl !== "string" || !record.remoteUrl || record.remoteUrl.length > 2000)) ||
+      (record.parent !== undefined && !/^[a-f0-9]{40,64}$/.test(record.parent)) ||
+      (record.commit !== undefined && !/^[a-f0-9]{40,64}$/.test(record.commit)) ||
+      !Number.isFinite(Date.parse(record.createdAt)) ||
       !record.candidate || !Array.isArray(record.objects) || record.objects.length !== record.candidate.files?.length ||
       record.candidate.candidateSha !== candidateSha) throw new Error("Invalid KCL release journal");
   const { candidateSha: recordedSha, ...identity } = record.candidate;
@@ -61,4 +71,19 @@ export async function readKclReleaseJournal(root: string, candidateSha: string, 
     files.push({ path: entry.path, bytes: object.bytes, sha256: entry.sha256 });
   }
   return { ...record, sha: stored.sha, files };
+}
+
+/** CAS records the operation before file or Git mutations; a restart never guesses whether to retry. */
+export async function advanceKclReleaseJournal(root: string, repo: string, current: Awaited<ReturnType<typeof readKclReleaseJournal>>,
+  next: Pick<Journal, "state" | "parent" | "commit" | "recoveryReason">) {
+  const allowed = current.state === "frozen" && next.state === "applying" && next.parent === current.candidate.head && !next.commit ||
+    current.state === "applying" && next.state === "local-committed" && !!next.commit && next.parent === current.parent ||
+    current.state === "applying" && next.state === "recovery-required" && !!next.recoveryReason;
+  if (!allowed) throw new Error("Invalid KCL release journal transition");
+  const { sha, files, ...record } = current;
+  const updated: Journal = { ...record, state: next.state,
+    ...(next.parent ? { parent: next.parent } : {}), ...(next.commit ? { commit: next.commit } : {}),
+    ...(next.recoveryReason ? { recoveryReason: next.recoveryReason } : {}) };
+  await fileWorkspace(root, repo).cas(journalKey(current.candidate.candidateSha), sha, Buffer.from(JSON.stringify(updated)));
+  return readKclReleaseJournal(root, current.candidate.candidateSha, repo);
 }

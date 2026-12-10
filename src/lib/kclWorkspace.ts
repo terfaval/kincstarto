@@ -92,6 +92,9 @@ export function fileWorkspace(root: string, repo = process.cwd()) {
       });
     });
   }
+  async function withReleaseLock<T>(task: () => Promise<T>): Promise<T> {
+    return locked("releases/transaction.json", async () => task());
+  }
   function writeBoundary<T>(key: string, task: () => Promise<T>): Promise<T> {
     return key.startsWith("yasuragi/") ? withYasuragiLock(task) : task();
   }
@@ -137,5 +140,5 @@ export function fileWorkspace(root: string, repo = process.cwd()) {
       return { ...after, backupSha: current.sha };
     }));
   }
-  return { read, list, create, cas, readBackup, withYasuragiLock };
+  return { read, list, create, cas, readBackup, withYasuragiLock, withReleaseLock };
 }

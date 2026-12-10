@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { persistKclReleaseJournal, readKclReleaseJournal } from '../../src/lib/kclReleaseJournal.ts';
+import { commitKclRelease } from '../../src/lib/kclReleaseTransaction.ts';
+
+const run = promisify(execFile);
+const git = (repo, ...args) => run('git', ['-C', repo, ...args]);
+const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+async function put(repo, path, bytes) { const target = join(repo, ...path.split('/')); await mkdir(dirname(target), { recursive: true }); await writeFile(target, bytes); }
+
+test('isolated frozen journal commits exactly selected content once and leaves remote and third module unchanged', async () => {
+  const repo = await mkdtemp(join(tmpdir(), 'kcl-release-commit-repo-'));
+  const bare = await mkdtemp(join(tmpdir(), 'kcl-release-commit-bare-'));
+  const root = await mkdtemp(join(tmpdir(), 'kcl-release-commit-workspace-'));
+  try {
+    await git(bare, 'init', '--bare'); await git(repo, 'init', '-b', 'main');
+    await git(repo, 'config', 'user.name', 'KCL Fixture'); await git(repo, 'config', 'user.email', 'kcl-fixture@example.invalid');
+    await put(repo, 'data/content/shiori/library.json', 'old-shiori');
+    await put(repo, 'data/content/kaori/catalog.json', 'old-kaori');
+    await put(repo, 'data/content/yasuragi/catalog.json', 'untouched');
+    await git(repo, 'add', '--', 'data/content/shiori/library.json', 'data/content/kaori/catalog.json', 'data/content/yasuragi/catalog.json');
+    await git(repo, 'commit', '-m', 'fixture base'); await git(repo, 'remote', 'add', 'origin', bare); await git(repo, 'push', '-u', 'origin', 'main');
+    const base = (await git(repo, 'rev-parse', 'HEAD')).stdout.trim();
+    const make = (module, path, value) => ({ module, readyForRelease: true, acceptedSha: sha(`accepted-${module}`),
+      files: [{ path, bytes: Buffer.from(value), sha256: sha(value) }] });
+    const projected = [make('shiori', 'data/content/shiori/library.json', 'new-shiori'),
+      make('kaori', 'data/content/kaori/catalog.json', 'new-kaori')];
+    // Shiori's complete projection also requires its covers manifest.
+    projected[0].files.push({ path: 'data/content/shiori/covers.json', bytes: Buffer.from('{}'), sha256: sha('{}') });
+    const frozen = await persistKclReleaseJournal(root, repo, projected, { remoteUrl: bare });
+    await assert.rejects(() => commitKclRelease(root, repo, frozen.candidate.candidateSha, bare, async () => projected, false), /confirmation/i);
+    await assert.rejects(() => commitKclRelease(root, repo, frozen.candidate.candidateSha, `${bare}-wrong`, async () => projected, true), /remote/i);
+    await put(repo, 'foreign.txt', 'dirty');
+    await assert.rejects(() => commitKclRelease(root, repo, frozen.candidate.candidateSha, bare, async () => projected, true), /worktree|clean/i);
+    await rm(join(repo, 'foreign.txt'));
+    await assert.rejects(() => commitKclRelease(root, repo, frozen.candidate.candidateSha, bare,
+      async () => [{ ...projected[0], acceptedSha: sha('changed-source') }, projected[1]], true), /stale/i);
+    assert.equal((await readKclReleaseJournal(root, frozen.candidate.candidateSha, repo)).state, 'frozen');
+    const result = await commitKclRelease(root, repo, frozen.candidate.candidateSha, bare, async () => projected, true);
+    assert.equal(result.state, 'local-committed'); assert.equal(result.parent, base);
+    assert.notEqual(result.commit, base);
+    assert.equal((await git(repo, 'rev-parse', 'HEAD^')).stdout.trim(), base);
+    assert.equal((await git(bare, 'rev-parse', 'refs/heads/main')).stdout.trim(), base);
+    assert.equal(await readFile(join(repo, 'data/content/yasuragi/catalog.json'), 'utf8'), 'untouched');
+    assert.deepEqual((await git(repo, 'diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD')).stdout.trim().split(/\r?\n/).sort(),
+      ['data/content/kaori/catalog.json', 'data/content/shiori/covers.json', 'data/content/shiori/library.json']);
+    const repeated = await commitKclRelease(root, repo, frozen.candidate.candidateSha, bare, async () => projected, true);
+    assert.equal(repeated.commit, result.commit);
+    assert.equal((await git(repo, 'rev-parse', 'HEAD')).stdout.trim(), result.commit);
+    assert.equal((await git(repo, 'status', '--porcelain')).stdout.trim(), '');
+    assert.equal((await readKclReleaseJournal(root, frozen.candidate.candidateSha, repo)).state, 'local-committed');
+  } finally { await rm(repo, { recursive: true, force: true }); await rm(bare, { recursive: true, force: true }); await rm(root, { recursive: true, force: true }); }
+});
