@@ -7,7 +7,7 @@ export type KclEvidenceBody = { module: KclEvidenceModule; sourceKind: "fixture"
   activeIds: string[]; assetHashes: Record<string, string> };
 export type KclSignedEvidence = { format: "kcl.migration-evidence.v1"; body: KclEvidenceBody; signature: string };
 const HASH = /^[a-f0-9]{64}$/;
-const ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/;
+const ID = /^[\p{L}\p{N}][\p{L}\p{N}_.:-]{0,159}$/u;
 const ASSET = /^[A-Za-z0-9][A-Za-z0-9_./:-]{0,255}$/;
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);

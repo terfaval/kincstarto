@@ -38,6 +38,8 @@ Az izolált fixture-próba: `node --experimental-strip-types --import ./scripts/
 
 ## Shiori helyi átvétel és száraz kiadásjelölt
 
+A Shiori offline, natív publikus katalógusból a `deriveShioriEvidenceBody` számolja a könyv-/útvonal-ID és rekordhash leltárt. Az `initializeVerifiedKclShiori` csak az ettől függetlenül aláírt `kcl.migration-evidence.v1` és a megbízható `KCL_MIGRATION_AUDIT_PUBLIC_KEY` mellett inicializálhat új, üres külső munkatárat; az eredeti alap és aláírás külön hash-kötötten marad. Ez jelenleg szerveroldali integrációs függvény, nincs normál operátori import API vagy CLI. A szintetikus tesztkulcs és fixture nem valós leltárbizonyíték. Az aktív borítók teljességének igazolása és a Shiori kiadási readiness továbbra is nyitott.
+
 1. Az aktuális, hiteles katalógusleltárt külön ellenőrizni kell. A repó `data/spirit/library.json` állománya tesztfixture, és önmagában nem éles forrás.
 2. A hitelesített `POST /api/admin/kcl/shiori` jelenleg csak fixture egyszeri inicializálását fogadja: `{ "action": "initialize", "source": "fixture", "library": <natív, személyes mező nélküli Shiori-katalógus> }`. A kliens által állított `verified-live` elutasított; régi, ilyen címkéjű munkatár sem kiadható független bizonyíték nélkül. Az igazolt migrációs bizonyíték és import külön C02 feladat, jelenleg nincs pozitív éles importparancs.
 3. A hitelesített `GET /api/admin/kcl/shiori` a helyi forrás státuszát, a `GET /api/admin/kcl/shiori/projection` a memóriában számított publikus jelölt fájllistáját, méretét és SHA-256 értékeit adja. Az előnézet nem ír a repóba, nem commitol, és nem vált publikus forrást.
