@@ -47,7 +47,7 @@ export default async function YasuragiAsanasPage({ searchParams }: Props) {
       <Link href={tabHref("images")} aria-current={view === "images" ? "page" : undefined} className={`${styles.tab} ${view === "images" ? styles.active : ""}`}>Régi képszerkesztő <small>Átmeneti tartalék</small></Link>
       </nav>
     </details>
-    <div className={styles.workspace}>{view === "families" ? <YasuragiPoseFamilyWorkspace /> : view === "review" ? <YasuragiAsanaReviewWorkspace key={`${poseId}:${returnDraft ?? ""}`} targetPoseId={poseId} returnDraft={returnDraft} localMode={process.env.KCL_LOCAL_MODE === "1"} /> : view === "images" ? <YogiIllustrationManager /> : view === "legacy" ? <main><YogiKnowledgeAdmin mode="admin" /></main> : <YasuragiAsanaStudio initialPoseId={poseId} returnDraft={returnDraft} />}</div>
+    <div className={styles.workspace}>{view === "families" ? <YasuragiPoseFamilyWorkspace /> : view === "review" ? <YasuragiAsanaReviewWorkspace key={`${poseId}:${returnDraft ?? ""}`} targetPoseId={poseId} returnDraft={returnDraft} localMode={process.env.KCL_LOCAL_MODE === "1"} /> : view === "images" ? <YogiIllustrationManager /> : view === "legacy" ? <main><YogiKnowledgeAdmin mode="admin" /></main> : <YasuragiAsanaStudio initialPoseId={poseId} returnDraft={returnDraft} localMode={process.env.KCL_LOCAL_MODE === "1"} />}</div>
     <p className={styles.note}>Az adatlap- és képmódosítások a meglévő ászanatárba kerülnek, revízióellenőrzött mentéssel. A régi szerkesztők átmenetileg megmaradnak, amíg az új felületet böngészőben is ellenőrizzük.</p>
   </div>;
 }

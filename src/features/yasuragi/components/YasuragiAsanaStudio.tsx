@@ -33,6 +33,7 @@ const LISTS: { key: AsanaListKey; title: string }[] = [
 type PoseListResponse = { poses?: Pose[]; revision?: string; error?: string };
 type PoseSaveResponse = { ok?: boolean; revision?: string; error?: string; detail?: string; error_code?: string; warnings?: string[] };
 type ImageSaveResponse = { ok?: boolean; pose?: Pose; revision?: string; error?: string; storage?: "blob" | "local" };
+type OfflineImageResponse = ImageSaveResponse & { preview?: { fingerprint: string; sourceSha: string; width: number; height: number } };
 
 function errorText(source: { error?: string; detail?: string; error_code?: string } | null, fallback: string): string {
   return [source?.error, source?.error_code, source?.detail].filter(Boolean).join(" · ") || fallback;
@@ -40,7 +41,7 @@ function errorText(source: { error?: string; detail?: string; error_code?: strin
 function clonePose(pose: Pose): Pose { return JSON.parse(JSON.stringify(pose)) as Pose; }
 
 /** The source of truth is always the existing revision-controlled pose catalogue. */
-export default function YasuragiAsanaStudio({ initialPoseId = "", returnDraft = null }: { initialPoseId?: string; returnDraft?: string | null }) {
+export default function YasuragiAsanaStudio({ initialPoseId = "", returnDraft = null, localMode = false }: { initialPoseId?: string; returnDraft?: string | null; localMode?: boolean }) {
   const [poses, setPoses] = useState<Pose[]>([]);
   const [revision, setRevision] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState(initialPoseId);
@@ -56,6 +57,8 @@ export default function YasuragiAsanaStudio({ initialPoseId = "", returnDraft = 
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState("");
   const [confirmImage, setConfirmImage] = useState(false);
+  const [offlineSha, setOfflineSha] = useState("");
+  const [offlinePreview, setOfflinePreview] = useState<OfflineImageResponse["preview"]>(undefined);
   const [pasteBusy, setPasteBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const pasteLock = useRef(false);
@@ -75,6 +78,7 @@ export default function YasuragiAsanaStudio({ initialPoseId = "", returnDraft = 
       }
       setPoses(result.poses);
       setRevision(result.revision);
+      setOfflinePreview(undefined);
       setSelectedId((current) => retainAsanaSelection(current, result.poses!.map(pose => pose.id), initialPoseId));
       setMessage("");
     } catch (cause) {
@@ -106,7 +110,7 @@ export default function YasuragiAsanaStudio({ initialPoseId = "", returnDraft = 
     }).sort((a, b) => a.name_hu.localeCompare(b.name_hu, "hu"));
   }, [poses, query, filter]);
 
-  const discardImage = () => { setImageFile(null); setConfirmImage(false); if (fileInput.current) fileInput.current.value = ""; };
+  const discardImage = () => { setImageFile(null); setConfirmImage(false); setOfflinePreview(undefined); setOfflineSha(""); if (fileInput.current) fileInput.current.value = ""; };
   const selectPose = (id: string) => {
     if (busy || id === selectedId) return;
     if ((dirty || imageFile) && !window.confirm("A még nem mentett adatlap- vagy képmódosítások elvesznek. Átváltasz másik ászanára?")) return;
@@ -114,7 +118,7 @@ export default function YasuragiAsanaStudio({ initialPoseId = "", returnDraft = 
     window.history.replaceState(window.history.state, "", asanaWorkspaceHref(id, returnDraft));
   };
   const pickFile = useCallback((next: File | null) => {
-    setError(""); setMessage(""); setConfirmImage(false);
+    setError(""); setMessage(""); setConfirmImage(false); setOfflinePreview(undefined);
     if (!next) { setImageFile(null); return; }
     if (!["image/png", "image/webp"].includes(next.type) || next.size < 1 || next.size > MAX_IMAGE_BYTES) {
       setImageFile(null); setError("A kép PNG vagy WebP lehet, legfeljebb 4 MB méretben."); return;
@@ -208,6 +212,34 @@ export default function YasuragiAsanaStudio({ initialPoseId = "", returnDraft = 
     finally { setSavingImage(false); }
   }
 
+  async function offlineImage(mode: "preview" | "apply") {
+    if (!selected || !imageFile || !revision || busy || dirty || !localMode || !/^https:\/\//.test(selected.mannequin_angled?.asset_ref ?? "")) return;
+    if (!/^[a-f0-9]{64}$/.test(offlineSha) || mode === "apply" && !offlinePreview) { setError("A forrásexport SHA-256 értéke és friss előnézete szükséges."); return; }
+    if (mode === "apply" && !window.confirm(`Átveszed a távoli forrásból exportált képet a helyi munkatárba ennél az ászanánál: ${selected.name_hu}? A képet utána külön vizuálisan jóvá kell hagyni.`)) return;
+    setSavingImage(true); setError(""); setMessage("");
+    try {
+      const body = new FormData();
+      body.set("mode", mode); body.set("poseId", selected.id); body.set("sourceRef", selected.mannequin_angled.asset_ref!);
+      body.set("revision", revision); body.set("expectedSha", offlineSha); body.set("format", imageFile.type === "image/png" ? "png" : "webp");
+      body.set("previewSha", mode === "apply" ? offlinePreview!.fingerprint : ""); body.set("file", imageFile);
+      const response = await fetch("/api/admin/kcl/yasuragi/offline-image", { method: "POST", body, credentials: "same-origin",
+        headers: mode === "apply" ? { "X-KCL-Image-Confirmed": "yes" } : undefined });
+      const result = await response.json().catch(() => null) as OfflineImageResponse | null;
+      if (!response.ok || !result) throw new Error(errorText(result, "A helyi képi átvétel nem sikerült."));
+      if (mode === "preview") {
+        if (!result.preview?.fingerprint) throw new Error("Hiányzó szerveroldali képi előnézet.");
+        setOfflinePreview(result.preview);
+        setMessage(`Forrásbájt ellenőrizve: ${result.preview.width} × ${result.preview.height} px. A kép még nincs átvéve.`);
+      } else {
+        if (!result.ok || !result.pose || !result.revision) throw new Error("A helyi képi átvétel nem igazolható.");
+        setPoses(old => old.map(pose => pose.id === selected.id ? result.pose! : pose)); setRevision(result.revision);
+        setOfflinePreview(undefined); setConfirmImage(false);
+        setMessage("Kép átvéve a helyi munkatárba, ellenőrizetlen státusszal. Nézd meg az előnézetet, majd külön aktiváld ugyanazt a kiválasztott fájlt.");
+      }
+    } catch (cause) { setOfflinePreview(undefined); setError(cause instanceof Error ? cause.message : "Helyi képi átvételi hiba."); }
+    finally { setSavingImage(false); }
+  }
+
   return <div className={styles.studio}>
     <YasuragiAsanaAuthoring revision={revision} onNavigate={selectPose}
       canApply={!dirty && !imageFile && !busy && !loading} onApplied={fetchPoses} targetId={selected?.id ?? null} />
@@ -279,7 +311,13 @@ export default function YasuragiAsanaStudio({ initialPoseId = "", returnDraft = 
             <p className={styles.muted}>Legfeljebb 4 MB · PNG vagy WebP. Az új kép minden hivatkozásnál megváltozik.</p>
             {dirty && <p className={styles.notice}>Előbb mentsd vagy vesd el az adatlap módosításait, csak utána cserélj képet.</p>}
             {imageFile && <label className={styles.confirm}><input type="checkbox" checked={confirmImage} onChange={(e) => setConfirmImage(e.target.checked)} /> Ellenőriztem a kiválasztott kép előnézetét.</label>}
-            <button type="button" className={styles.primary} onClick={() => void uploadImage()} disabled={!imageFile || !confirmImage || busy || dirty || !revision}>{savingImage ? "Feltöltés…" : "Új kép aktiválása"}</button>
+            {localMode && /^https:\/\//.test(selected.mannequin_angled?.asset_ref ?? "") && <div className={styles.disclosure}>
+              <p>Távoli forráskép helyi átvétele: válaszd ki az operátor által exportált eredeti bájtokat, majd add meg az export SHA-256 értékét. Itt nem történik távoli letöltés.</p>
+              <label className={styles.field}><span>Forrásexport SHA-256</span><input value={offlineSha} onChange={event => { setOfflineSha(event.target.value.trim().toLowerCase()); setOfflinePreview(undefined); }} disabled={busy} maxLength={64} /></label>
+              <button type="button" onClick={() => void offlineImage("preview")} disabled={!imageFile || !/^[a-f0-9]{64}$/.test(offlineSha) || busy || dirty}>Forrásbájtok ellenőrzése</button>
+              {offlinePreview && <button type="button" onClick={() => void offlineImage("apply")} disabled={busy || dirty}>Ellenőrzött bájtok helyi átvétele</button>}
+            </div>}
+            <button type="button" className={styles.primary} onClick={() => void uploadImage()} disabled={!imageFile || !confirmImage || busy || dirty || !revision || localMode && /^https:\/\//.test(selected.mannequin_angled?.asset_ref ?? "")}>{savingImage ? "Feltöltés…" : "Új kép aktiválása"}</button>
             {imageFile && <button type="button" onClick={discardImage} disabled={busy}>Képcsere elvetése</button>}
           </div>
         </div>
