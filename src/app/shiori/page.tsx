@@ -2,6 +2,9 @@ import { loadSpiritLibrary } from "@/lib/spiritLibrary";
 import { publicShioriCatalog } from "@/lib/shioriCatalog";
 import SpiritLibraryApp from "@/components/spirit/SpiritLibraryApp";
 import { coverViewForPage } from "@/features/shiori/covers/server";
+import { kclSourceMode } from "@/lib/kclWorkspace";
+import { isAdminRequest } from "@/lib/adminAuth";
+import { redirect } from "next/navigation";
 
 export const metadata = {
   title: "Shiori · Kincstartó",
@@ -15,6 +18,7 @@ export default async function SpiritPage({
 }: {
   searchParams?: Record<string, string | string[] | undefined>;
 }) {
+  if (kclSourceMode("shiori") === "local" && !(await isAdminRequest())) redirect("/login");
   const library = publicShioriCatalog(await loadSpiritLibrary());
   const activeCovers = await coverViewForPage(library);
   const debugParam = searchParams?.debug;

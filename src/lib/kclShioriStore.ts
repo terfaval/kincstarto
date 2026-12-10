@@ -46,7 +46,7 @@ export async function readKclShiori(root: string) {
 
 /** Initialization is explicit and must use a reviewed public-only source, never the repo fallback automatically. */
 export async function initializeKclShiori(root: string, value: unknown, source: Source) {
-  if (source !== "fixture" && source !== "verified-live") throw new Error("Invalid Shiori source provenance");
+  if (source !== "fixture") throw new Error("Verified Shiori source requires independent migration evidence");
   const library = parseKclPublicShiori(value);
   const record: Stored = { format: "kcl.shiori.workspace.v1", source, savedAt: new Date().toISOString(), library: JSON.parse(publicShioriJson(library)) };
   await fileWorkspace(root).create(KEY, Buffer.from(JSON.stringify(record), "utf8"));

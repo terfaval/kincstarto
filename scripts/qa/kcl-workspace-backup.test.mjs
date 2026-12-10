@@ -31,5 +31,24 @@ test('complete external workspace backup restores drafts, images and historical 
     await assert.rejects(() => restoreKclWorkspaceBackup(backup, corruptTarget), /hash|integrity/i);
     await assert.rejects(() => stat(corruptTarget), { code: 'ENOENT' });
     assert.equal(await readFile(join(source, 'shiori/library.json'), 'utf8'), 'new');
+    await writeFile(join(backup, 'unexpected.txt'), 'extra');
+    await assert.rejects(() => restoreKclWorkspaceBackup(backup, join(parent, 'extra-target')), /unexpected/i);
+  } finally { await rm(parent, { recursive: true, force: true }); }
+});
+
+test('backup refuses an ancestor symlink when the platform permits one', async t => {
+  const parent = await mkdtemp(join(tmpdir(), 'kcl01-workspace-link-'));
+  try {
+    const { mkdir, symlink } = await import('node:fs/promises');
+    const source = join(parent, 'source');
+    await mkdir(source);
+    const alias = join(parent, 'alias');
+    try { await symlink(source, alias, 'dir'); }
+    catch (error) {
+      if (['EPERM', 'EACCES', 'ENOSYS'].includes(error.code)) return t.skip('directory symlink unavailable');
+      throw error;
+    }
+    await assert.rejects(() => createKclWorkspaceBackup(alias, join(parent, 'backup')), /link|junction/i);
+    await assert.rejects(() => createKclWorkspaceBackup(source, join(alias, 'nested', 'backup')), /link|junction/i);
   } finally { await rm(parent, { recursive: true, force: true }); }
 });

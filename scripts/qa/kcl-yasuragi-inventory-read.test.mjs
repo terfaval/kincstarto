@@ -62,6 +62,20 @@ test('selected fixture draft reads one local canonical pose and verified image w
     const secondPose = structuredClone(JSON.parse(await readFile(join(process.cwd(), 'data/yogi/poses.json'), 'utf8'))[2]);
     await saveKclPoseCatalogue((await readKclPoseCatalogue()).sha, [pose, altPose, secondPose]);
     assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, true, 'an unrelated pose cannot revoke an accepted practice');
+    const fourthPose = structuredClone(JSON.parse(await readFile(join(process.cwd(), 'data/yogi/poses.json'), 'utf8'))[3]);
+    await assert.rejects(() => readLocalKclAcceptedV2(script.practiceId, repo, async () => {
+      await saveKclPoseCatalogue((await readKclPoseCatalogue()).sha, [pose, altPose, secondPose, fourthPose]);
+    }), /changed during playback read/);
+    assert.equal((await readLocalKclAcceptedV2(script.practiceId, repo)).summary.practiceId, script.practiceId);
+    assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, true);
+    const beforeRace = await readKclV2Inventory(script.practiceId, repo);
+    const thirdDraft = await savePracticeV2Draft({ ...secondScript, practiceId: 'kcl_third_fixture' });
+    await assert.rejects(() => acceptKclV2Practice(script.practiceId, accepted.sha,
+      { fullPreviewChecked: true, miniPreviewChecked: true, ownerAccepted: true }, repo, beforeRace.inventorySha,
+      async () => { await selectAcceptedV2((await readAcceptedV2()).sha, thirdDraft.draftId, thirdDraft.sha256); }),
+    /snapshot changed before acceptance write/);
+    assert.equal((await readKclV2Acceptance(script.practiceId, repo)).sha, accepted.sha, 'failed race must preserve the previous receipt');
+    assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, true);
     const newerTrial = await savePracticeV2Draft({ ...script, title: 'Még nem elfogadott változat' });
     await selectAcceptedV2((await readAcceptedV2()).sha, newerTrial.draftId, newerTrial.sha256);
     assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, true, 'a newer trial cannot erase the prior accepted version');
@@ -82,7 +96,7 @@ test('selected fixture draft reads one local canonical pose and verified image w
       await mkdir(join(target, '..'), { recursive: true });
       await writeFile(target, file.bytes);
     }
-    await saveKclPoseCatalogue((await readKclPoseCatalogue()).sha, [{ ...pose, setup: `${pose.setup} Változott.` }, altPose, secondPose]);
+    await saveKclPoseCatalogue((await readKclPoseCatalogue()).sha, [{ ...pose, setup: `${pose.setup} Változott.` }, altPose, secondPose, fourthPose]);
     assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, false, 'a dependent pose change needs review');
     delete process.env.KCL_LOCAL_MODE;
     assert.equal((await listRepoKclV2Practices(repo))[0].practiceId, script.practiceId);

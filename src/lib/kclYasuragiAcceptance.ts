@@ -47,7 +47,8 @@ export async function readKclV2Acceptance(practiceId: string, repo = process.cwd
   return { ...record, sha: stored.sha, current, readyForRelease: false as const };
 }
 
-export async function acceptKclV2Practice(practiceId: string, expectedSha: string | null, decision: Decision, repo = process.cwd(), expectedInventorySha?: string) {
+export async function acceptKclV2Practice(practiceId: string, expectedSha: string | null, decision: Decision, repo = process.cwd(), expectedInventorySha?: string,
+  beforeFinalCheck?: () => Promise<void>) {
   if (decision.fullPreviewChecked !== true || decision.miniPreviewChecked !== true || decision.ownerAccepted !== true)
     throw new Error("Explicit owner decision and full and mini private playback are required");
   const before = await readKclV2Acceptance(practiceId, repo);
@@ -55,6 +56,12 @@ export async function acceptKclV2Practice(practiceId: string, expectedSha: strin
   const snapshot = await readKclV2Inventory(practiceId, repo);
   if (!expectedInventorySha || snapshot.inventorySha !== expectedInventorySha) throw new Error("V2 trial snapshot changed");
   if (!snapshot.inventory.readyForOwnerReview) throw new Error("V2 structural, dependency or image gate is blocked");
+  // The final read runs before the pointer write, so an observed source race leaves the old receipt intact.
+  if (beforeFinalCheck) await beforeFinalCheck();
+  const finalSnapshot = await readKclV2Inventory(practiceId, repo);
+  if (finalSnapshot.inventorySha !== snapshot.inventorySha) throw new Error("V2 trial snapshot changed before acceptance write");
+  const finalPrevious = await workspace().read(key(practiceId), 8_000);
+  if ((finalPrevious?.sha ?? null) !== expectedSha) throw new Error("V2 acceptance revision conflict");
   const record: RecordV1 = { format: "kcl.yasuragi.accepted-practice.v1", practiceId,
     draftId: snapshot.draftId, sourceSha: snapshot.draftSha, snapshotSha: fingerprint(snapshot),
     acceptedAt: new Date().toISOString(), decision: { fullPreviewChecked: true, miniPreviewChecked: true, ownerAccepted: true },

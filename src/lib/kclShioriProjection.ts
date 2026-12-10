@@ -50,7 +50,7 @@ export async function projectKclShiori(root: string) {
   if (current.workspaceSha !== snapshot.workspaceSha || !currentRegistry || currentRegistry.etag !== etag) {
     throw new Error("Shiori workspace changed during projection");
   }
-  return { source: snapshot.source, acceptedSha: snapshot.sha256, files, covers, readyForRelease: snapshot.source === "verified-live" };
+  return { source: snapshot.source, acceptedSha: snapshot.sha256, files, covers, readyForRelease: false as const };
 }
 
 /** Review the local accepted source against the released repo before creating a candidate. */
@@ -76,7 +76,7 @@ export async function reviewKclShiori(root: string, repo = process.cwd()) {
   const reviewActive = covers.filter(item => item.activeRevision && item.state !== "unchanged");
   const blocked = reviewActive.length > 0 || removedActive.length > 0;
   const releaseBlockers: string[] = [];
-  if (snapshot.source !== "verified-live") releaseBlockers.push("A könyvkatalógus igazolt élő provenienciája hiányzik.");
+  releaseBlockers.push("A könyvkatalógus igazolt élő provenienciája hiányzik: független migrációs bizonyíték kell, a tárolt source címke önmagában nem elegendő.");
   if (reviewActive.length) releaseBlockers.push(`${reviewActive.length} aktív borító felülvizsgálandó.`);
   if (removedActive.length) releaseBlockers.push(`${removedActive.length} eltávolított könyvhöz még aktív borító tartozik.`);
   const pendingCovers = Object.values(registry.revisions).filter(item => item.status === "staged" || item.status === "approved")

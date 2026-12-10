@@ -11,23 +11,26 @@ import { listRepoKclV1Practices, readRepoKclV1Practice } from "@/lib/kclYasuragi
 import { inspectPracticeV2 } from "@/features/yasuragi/lib/practice-v2-validator";
 import { privateDetailFacts } from "@/features/yasuragi/lib/practice-detail";
 import { readLocalKclAcceptedV2 } from "@/lib/kclYasuragiLocalRead";
+import { kclSourceMode } from "@/lib/kclWorkspace";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 type Props = { params: Promise<{ practiceId: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { practiceId } = await params;
+  const mode = kclSourceMode("yasuragi");
   if (!PUBLICATION_ID.test(practiceId)) return { title: "Gyakorlás nem található | Yasuragi" };
-  if (process.env.KCL_LOCAL_MODE === "1" && await isAdminRequest()) {
+  if (mode === "local") {
+    if (!(await isAdminRequest())) return { title: "Gyakorlás nem található | Yasuragi" };
     const local = await readLocalKclAcceptedV2(practiceId);
-    if (local) return { title: `${local.summary.title} | Yasuragi` };
+    return { title: local ? `${local.summary.title} | Yasuragi` : "Gyakorlás nem található | Yasuragi" };
   }
-  if (process.env.KCL_YASURAGI_REPO_READ === "1" || process.env.KCL_YASURAGI_GRADUAL_READ === "1") {
-    const v2 = await listRepoKclV2Practices().catch(() => []);
+  if (mode === "repo" || mode === "gradual") {
+    const v2 = await listRepoKclV2Practices();
     const row = v2.find(item => item.practiceId === practiceId);
     if (row) return { title: `${row.title} | Yasuragi` };
   }
-  if (process.env.KCL_YASURAGI_REPO_READ === "1") {
+  if (mode === "repo") {
     const v1 = await listRepoKclV1Practices();
     const row = v1.find(item => item.practiceId === practiceId);
     return { title: row ? `${row.title} | Yasuragi` : "Gyakorlás nem található | Yasuragi" };
@@ -37,8 +40,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 export default async function YasuragiPracticeDetailPage({ params }: Props) {
   const { practiceId } = await params;
+  const mode = kclSourceMode("yasuragi");
   if (!PUBLICATION_ID.test(practiceId)) notFound();
-  if (process.env.KCL_LOCAL_MODE === "1" && await isAdminRequest()) {
+  if (mode === "local") {
+    if (!(await isAdminRequest())) notFound();
     const local = await readLocalKclAcceptedV2(practiceId);
     if (local) {
       const facts = privateDetailFacts(local.script, local.report);
@@ -48,12 +53,10 @@ export default async function YasuragiPracticeDetailPage({ params }: Props) {
         v2={{ ...facts, coverUrl: local.coverUrl, poses, posePreviewsUnavailable: false }}
         startHref={`/yasuragi/${encodeURIComponent(practiceId)}/play`} startLabel="Indítás" />;
     }
+    notFound();
   }
-  if (process.env.KCL_YASURAGI_REPO_READ === "1" || process.env.KCL_YASURAGI_GRADUAL_READ === "1") {
-    const v2 = await listRepoKclV2Practices().catch(error => {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-      throw error;
-    });
+  if (mode === "repo" || mode === "gradual") {
+    const v2 = await listRepoKclV2Practices();
     if (v2.some(item => item.practiceId === practiceId)) {
       const release = await readRepoKclV2Practice(process.cwd(), practiceId);
       const report = inspectPracticeV2(release.script, { poses: release.poses }).report;
@@ -65,7 +68,7 @@ export default async function YasuragiPracticeDetailPage({ params }: Props) {
         startHref={`/yasuragi/${encodeURIComponent(practiceId)}/play`} startLabel="Indítás" />;
     }
   }
-  const release = process.env.KCL_YASURAGI_REPO_READ === "1"
+  const release = mode === "repo"
     ? (await listRepoKclV1Practices()).some(item => item.practiceId === practiceId)
       ? await readRepoKclV1Practice(process.cwd(), practiceId) : null
     : await readCurrentPublicPractice(practiceId);

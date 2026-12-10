@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
-import { lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { lstat, mkdir, readFile, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 
 const MAX_FILE = 50_000_000;
 const MAX_TOTAL = 2_000_000_000;
@@ -19,6 +19,19 @@ function external(path: string, repo = process.cwd()) {
 }
 function separate(a: string, b: string) {
   if (a === b || a.startsWith(`${b}${sep}`) || b.startsWith(`${a}${sep}`)) throw new Error("Workspace and backup roots must be separate");
+}
+async function noRedirectedAncestors(path: string) {
+  let current = resolve(path);
+  const root = parse(current).root;
+  while (true) {
+    try {
+      if (resolve(await realpath(current)) !== current)
+        throw new Error("Workspace backup path redirects through a link or junction");
+      return;
+    } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+    if (current === root) throw new Error("Workspace backup path has no real ancestor");
+    current = dirname(current);
+  }
 }
 async function absent(path: string) {
   try { await lstat(path); throw new Error("Backup or restore target already exists"); }
@@ -63,6 +76,8 @@ function validManifest(value: unknown): value is Manifest {
 export async function createKclWorkspaceBackup(sourceRoot: string, backupRoot: string): Promise<Manifest> {
   const source = external(sourceRoot), target = external(backupRoot);
   separate(source, target);
+  await noRedirectedAncestors(source);
+  await noRedirectedAncestors(target);
   const sourceStat = await lstat(source);
   if (!sourceStat.isDirectory() || sourceStat.isSymbolicLink()) throw new Error("Invalid workspace root");
   await absent(target);
@@ -99,9 +114,14 @@ export async function createKclWorkspaceBackup(sourceRoot: string, backupRoot: s
 export async function restoreKclWorkspaceBackup(backupRoot: string, targetRoot: string): Promise<Manifest> {
   const backup = external(backupRoot), target = external(targetRoot);
   separate(backup, target);
+  await noRedirectedAncestors(backup);
+  await noRedirectedAncestors(target);
   await absent(target);
   const backupStat = await lstat(backup);
   if (!backupStat.isDirectory() || backupStat.isSymbolicLink()) throw new Error("Invalid backup root");
+  const rootEntries = (await readdir(backup)).sort();
+  if (JSON.stringify(rootEntries) !== JSON.stringify(["files", "manifest.json", "manifest.sha256"]))
+    throw new Error("Backup root contains unexpected files");
   const manifestBytes = await readFile(join(backup, "manifest.json"));
   if (manifestBytes.length > 10_000_000 || sha(manifestBytes) !== (await readFile(join(backup, "manifest.sha256"), "utf8")).trim())
     throw new Error("Backup manifest integrity failure");

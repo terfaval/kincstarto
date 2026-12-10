@@ -80,6 +80,7 @@ test('isolated Git candidate freezes only selected module files and detects stal
 test('isolated Git release guard checks remote tip, outbound commits and clean worktree before writes', async () => {
   const repo = await mkdtemp(join(tmpdir(), 'kcl01-guard-'));
   const bare = await mkdtemp(join(tmpdir(), 'kcl01-guard-remote-'));
+  const otherBare = await mkdtemp(join(tmpdir(), 'kcl01-guard-other-'));
   try {
     await git(bare, 'init', '--bare');
     await git(repo, 'init', '-b', 'main');
@@ -93,6 +94,12 @@ test('isolated Git release guard checks remote tip, outbound commits and clean w
     const head = (await git(repo, 'rev-parse', 'HEAD')).stdout.trim();
     const expected = { branch: 'main', head, remoteUrl: bare };
     assert.equal((await verifyKclGitReleaseBoundary(repo, expected)).head, head);
+    await git(repo, 'remote', 'set-url', '--push', 'origin', otherBare);
+    await assert.rejects(() => verifyKclGitReleaseBoundary(repo, expected), /push.*(remote|url|target)/i);
+    await git(repo, 'config', '--unset-all', 'remote.origin.pushurl');
+    await git(repo, 'config', 'url.https://example.invalid/.insteadOf', 'unrelated-prefix');
+    await assert.rejects(() => verifyKclGitReleaseBoundary(repo, expected), /rewrite/i);
+    await git(repo, 'config', '--unset-all', 'url.https://example.invalid/.insteadOf');
     await put(repo, 'stray.txt', 'dirty');
     await assert.rejects(() => verifyKclGitReleaseBoundary(repo, expected), /worktree/i);
     await rm(join(repo, 'stray.txt'));
@@ -101,7 +108,7 @@ test('isolated Git release guard checks remote tip, outbound commits and clean w
     await git(repo, 'commit', '-m', 'outbound fixture');
     const outboundHead = (await git(repo, 'rev-parse', 'HEAD')).stdout.trim();
     await assert.rejects(() => verifyKclGitReleaseBoundary(repo, { ...expected, head: outboundHead }), /outbound|remote tip/i);
-  } finally { await rm(repo, { recursive: true, force: true }); await rm(bare, { recursive: true, force: true }); }
+  } finally { await rm(repo, { recursive: true, force: true }); await rm(bare, { recursive: true, force: true }); await rm(otherBare, { recursive: true, force: true }); }
 });
 
 test('isolated fixture stages exact candidate files, pushes separately, and rolls back with a new commit', async () => {

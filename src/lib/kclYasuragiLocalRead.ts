@@ -14,7 +14,7 @@ import { ALLOWED_PROPS } from "./yogiPropCatalog";
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/;
 
 /** Local accepted content is visible only to authenticated callers of the public routes. */
-export async function readLocalKclAcceptedV2(practiceId: string, repo = process.cwd()) {
+export async function readLocalKclAcceptedV2(practiceId: string, repo = process.cwd(), beforeFinalCheck?: () => Promise<void>) {
   if (!ID.test(practiceId)) throw new Error("Invalid practice ID");
   if (!kclLocalRoot()) throw new Error("KCL local mode required");
   const accepted = await readKclV2Acceptance(practiceId, repo);
@@ -23,7 +23,7 @@ export async function readLocalKclAcceptedV2(practiceId: string, repo = process.
     readPracticeV2Draft(accepted.draftId), readKclPoseCatalogue(),
     readKclV2InventoryForSource(practiceId, accepted.draftId, accepted.sourceSha, repo),
   ]);
-  if (!draft || !catalogue || draft.sha256 !== accepted.sourceSha || !snapshot.inventory.readyForOwnerReview)
+  if (!draft || !catalogue || draft.sha256 !== accepted.sourceSha || catalogue.sha !== snapshot.catalogueSha || !snapshot.inventory.readyForOwnerReview)
     throw new Error("Accepted local v2 source changed");
   const all = buildYasuragiPosePreviews(catalogue.poses);
   const report = inspectPracticeV2(draft.script, { poses: all, equipmentKeys: ALLOWED_PROPS });
@@ -35,6 +35,13 @@ export async function readLocalKclAcceptedV2(practiceId: string, repo = process.
   const coverUrl = coverPrivatePreviewUrl(draft.script.catalogue.coverAssetId);
   const summary: PublicPracticeSummary = { practiceId, title: draft.script.title, version: draft.script.version,
     durationSec: report.report.durationEstimate.typicalSec, publishedAt: accepted.acceptedAt, releaseId: accepted.sha, coverUrl };
+  if (beforeFinalCheck) await beforeFinalCheck();
+  const [acceptanceAfter, snapshotAfter] = await Promise.all([
+    readKclV2Acceptance(practiceId, repo),
+    readKclV2InventoryForSource(practiceId, accepted.draftId, accepted.sourceSha, repo),
+  ]);
+  if (!acceptanceAfter?.current || acceptanceAfter.sha !== accepted.sha ||
+      JSON.stringify(snapshotAfter) !== JSON.stringify(snapshot)) throw new Error("Accepted local v2 source changed during playback read");
   return { summary, script: report.script, report: report.report, poses, switchGuides: guides, coverUrl };
 }
 

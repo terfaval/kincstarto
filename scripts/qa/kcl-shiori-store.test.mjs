@@ -15,6 +15,7 @@ test('fixture initialization is explicit, private fields stay out, and accepted 
     await assert.rejects(() => readKclShiori(root), /not initialized/i);
     await assert.rejects(() => initializeKclShiori(root, fixture, 'fixture'), /personal/i);
     const publicFixture = JSON.parse(publicShioriJson(fixture));
+    await assert.rejects(() => initializeKclShiori(root, publicFixture, 'verified-live'), /independent migration evidence/i);
     const initial = await initializeKclShiori(root, publicFixture, 'fixture');
     assert.equal(initial.library.books.length, fixture.books.length);
     const kit = startup(initial.library, initial.sha256);

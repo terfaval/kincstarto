@@ -28,8 +28,8 @@ export async function POST(request: Request) {
     const raw = await request.text();
     if (Buffer.byteLength(raw, "utf8") > 5_000_000) return json({ error: "A katalógus túl nagy." }, 413);
     const payload = JSON.parse(raw) as { action?: string; source?: string; library?: unknown };
-    if (payload.action !== "initialize" || !["fixture", "verified-live"].includes(payload.source ?? "")) return json({ error: "Érvénytelen inicializálás." }, 400);
-    const snapshot = await initializeKclShiori(root, payload.library, payload.source as "fixture" | "verified-live");
+    if (payload.action !== "initialize" || payload.source !== "fixture") return json({ error: "Igazolt forrásátvételhez külön bizonyíték szükséges." }, 400);
+    const snapshot = await initializeKclShiori(root, payload.library, "fixture");
     return json({ initialized: true, source: snapshot.source, sha256: snapshot.sha256, books: snapshot.library.books.length, paths: snapshot.library.paths?.length ?? 0 }, 201);
   } catch (error) {
     if (error instanceof Error && /already exists|conflict/i.test(error.message)) return json({ error: "A helyi Shiori-katalógus már inicializált. Nem írható felül." }, 409);

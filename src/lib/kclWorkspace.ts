@@ -6,6 +6,22 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 const sha = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
 const objectPath = /^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_.-]+)+$/;
 const digest = /^[a-f0-9]{64}$/;
+type KclRoom = "shiori" | "kaori" | "yasuragi";
+
+/** One source decision shared by public routes and local adapters. Mixed modes fail closed. */
+export function kclSourceMode(room: KclRoom, env: NodeJS.ProcessEnv = process.env): "local" | "repo" | "gradual" | "legacy" {
+  const local = env.KCL_LOCAL_MODE === "1";
+  const repo = [env.KCL_SHIORI_REPO_READ, env.KCL_KAORI_REPO_READ, env.KCL_YASURAGI_REPO_READ].some(value => value === "1");
+  const gradual = env.KCL_YASURAGI_GRADUAL_READ === "1";
+  if (local && (repo || gradual) || gradual && env.KCL_YASURAGI_REPO_READ === "1")
+    throw new Error("KCL source modes cannot be combined: conflict");
+  if (local && env.NODE_ENV === "production") throw new Error("KCL local mode is disabled in production");
+  if (local && !env.KCL_WORKSPACE_DIR) throw new Error("KCL_WORKSPACE_DIR is required");
+  if (local) return "local";
+  if (room === "shiori" && env.KCL_SHIORI_REPO_READ === "1" || room === "kaori" && env.KCL_KAORI_REPO_READ === "1" ||
+      room === "yasuragi" && env.KCL_YASURAGI_REPO_READ === "1") return "repo";
+  return room === "yasuragi" && gradual ? "gradual" : "legacy";
+}
 
 function outsideRepo(root: string, repo: string) {
   if (!isAbsolute(root)) throw new Error("KCL_WORKSPACE_DIR must be absolute");
@@ -16,11 +32,8 @@ function outsideRepo(root: string, repo: string) {
 
 /** Enabling the local editor requires both flags; a production server cannot open it. */
 export function kclLocalRoot(env: NodeJS.ProcessEnv = process.env, repo = process.cwd()): string | null {
-  if (env.KCL_LOCAL_MODE !== "1") return null;
-  if (env.KCL_SHIORI_REPO_READ === "1" || env.KCL_KAORI_REPO_READ === "1" || env.KCL_YASURAGI_REPO_READ === "1") throw new Error("KCL local and repo source modes cannot be combined");
-  if (env.NODE_ENV === "production") throw new Error("KCL local mode is disabled in production");
-  if (!env.KCL_WORKSPACE_DIR) throw new Error("KCL_WORKSPACE_DIR is required");
-  return outsideRepo(env.KCL_WORKSPACE_DIR, repo);
+  if (kclSourceMode("yasuragi", env) !== "local") return null;
+  return outsideRepo(env.KCL_WORKSPACE_DIR!, repo);
 }
 
 export function fileWorkspace(root: string, repo = process.cwd()) {

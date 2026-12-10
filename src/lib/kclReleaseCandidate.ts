@@ -30,6 +30,10 @@ async function git(repo: string, ...args: string[]) {
   const { stdout } = await exec("git", ["-C", repo, ...args], { encoding: "utf8", maxBuffer: 8_000_000, timeout: 15_000 });
   return stdout;
 }
+async function optionalGit(repo: string, ...args: string[]) {
+  try { return await git(repo, ...args); }
+  catch (error) { if ((error as { code?: number }).code === 1) return ""; throw error; }
+}
 async function base(repo: string) {
   const head = (await git(repo, "rev-parse", "HEAD")).trim();
   const branch = (await git(repo, "symbolic-ref", "--quiet", "--short", "HEAD")).trim();
@@ -102,6 +106,13 @@ export async function verifyKclGitReleaseBoundary(repo: string, expected: { bran
   if (current.branch !== expected.branch || current.head !== expected.head) throw new Error("KCL Git branch or HEAD changed");
   const remoteUrl = (await git(repo, "remote", "get-url", "origin")).trim();
   if (remoteUrl !== expected.remoteUrl) throw new Error("KCL Git remote changed");
+  const pushUrls = (await git(repo, "remote", "get-url", "--push", "--all", "origin")).trim().split(/\r?\n/).filter(Boolean);
+  if (pushUrls.length !== 1 || pushUrls[0] !== remoteUrl) throw new Error("KCL Git push remote URL or target differs");
+  if ((await optionalGit(repo, "config", "--get-regexp", "^url\\..*\\.(insteadof|pushinsteadof)$")).trim())
+    throw new Error("KCL Git URL rewrite configuration is forbidden");
+  if ((await optionalGit(repo, "config", "--get-all", "remote.origin.push")).trim() ||
+      (await optionalGit(repo, "config", "--get-all", "remote.origin.mirror")).trim() === "true")
+    throw new Error("KCL Git push refspec or mirror is forbidden");
   const upstream = (await git(repo, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")).trim();
   if (upstream !== `origin/${expected.branch}`) throw new Error("KCL Git upstream changed");
   const status = await git(repo, "status", "--porcelain=v1", "-z", "--untracked-files=all");

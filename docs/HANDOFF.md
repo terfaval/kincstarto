@@ -1,5 +1,11 @@
 # Kincstarto - development handoff
 
+## Current KCL-01 checkpoint — 2026-12-10, C01–C04 integration in progress
+
+Current authorization: local development, tests, exact-path staging, and verified local developer checkpoint commits on main are permitted. This supersedes historical no-commit instructions. Real push, deploy, live storage reads/writes, and live source switching remain prohibited. Product release actions still require their own approval gates.
+
+The P01–P06 checkout is the base. This round closes local-mode anonymous Shiori/Kaori/Yasuragi read paths, rejects self-declared Shiori `verified-live`, checks Yasuragi acceptance/playback source revisions again, checks all Git push URLs and URL rewrites in isolated fixtures, and tightens workspace backup path/root validation. Focused integration tests: 20 passed, 1 skipped (Windows sandbox symlink permission), 0 failed. TypeScript and production build passed, including 43 static pages. An isolated localhost dev-server negative HTTP probe returned 401/307/404 or a closed Yasuragi catalogue for anonymous local reads. No real remote, staging, commit, push, deployment, live storage, or source-mode activation was used. C01–C04 are not yet PASS; see the single current continuation point in `docs/KCL01_IMPLEMENTATION_LOG.md` and the corrected `docs/KCL01_LOCAL_RUNBOOK.md`.
+
 Last reviewed against the uploaded `kincstarto-main.zip`: 2026-10-20. This is a coordination checkpoint, not a runtime acceptance report. Refresh it as changes are actually verified and integrated.
 
 ## Current implementation (verified file boundaries)
