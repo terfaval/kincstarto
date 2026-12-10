@@ -26,6 +26,7 @@ export async function projectKclYasuragi(repo = process.cwd()) {
   const root = kclLocalRoot();
   if (!root) throw new Error("KCL local mode required");
   const workspace = fileWorkspace(root);
+  return workspace.withYasuragiLock(async () => {
   const catalogue = await readKclPoseCatalogue();
   if (!catalogue) throw new Error("Local pose catalogue missing");
   const names = (await workspace.list("yasuragi/accepted-practices")).filter(name => /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}\.json$/.test(name)).sort();
@@ -112,4 +113,5 @@ export async function projectKclYasuragi(repo = process.cwd()) {
     releaseBlockers: ["A v2 elfogadási proveniencia és a végleges kép-/eszközprojekció kiadási kapuja még nincs megvalósítva.",
       ...(!legacy ? ["A natív v1 migrációs leltár hiányzik."] : legacy.source !== "verified-live" ? ["A natív v1 leltár még nem igazolt éles átvétel."] : [])],
     acceptedDraftIds, acceptedPractices: summaries };
+  });
 }

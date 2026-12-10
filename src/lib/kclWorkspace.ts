@@ -1,4 +1,5 @@
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, open, readFile, readdir, realpath, rename, unlink, writeFile } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
@@ -6,6 +7,7 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 const sha = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
 const objectPath = /^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_.-]+)+$/;
 const digest = /^[a-f0-9]{64}$/;
+const yasuragiScope = new AsyncLocalStorage<{ root: string; active: boolean }>();
 type KclRoom = "shiori" | "kaori" | "yasuragi";
 
 /** One source decision shared by public routes and local adapters. Mixed modes fail closed. */
@@ -79,6 +81,20 @@ export function fileWorkspace(root: string, repo = process.cwd()) {
     try { return await task(target); }
     finally { await handle.close(); await unlink(lock).catch(() => undefined); }
   }
+  async function withYasuragiLock<T>(task: () => Promise<T>): Promise<T> {
+    const current = yasuragiScope.getStore();
+    if (current?.root === base && current.active) return task();
+    return locked("yasuragi/snapshot-guard.json", async () => {
+      const scope = { root: base, active: true };
+      return yasuragiScope.run(scope, async () => {
+        try { return await task(); }
+        finally { scope.active = false; }
+      });
+    });
+  }
+  function writeBoundary<T>(key: string, task: () => Promise<T>): Promise<T> {
+    return key.startsWith("yasuragi/") ? withYasuragiLock(task) : task();
+  }
   async function temporary(target: string, bytes: Uint8Array) {
     const path = `${target}.${randomUUID()}.tmp`;
     const handle = await open(path, "wx");
@@ -95,7 +111,7 @@ export function fileWorkspace(root: string, repo = process.cwd()) {
     return stored.bytes;
   }
   async function create(key: string, bytes: Uint8Array) {
-    return locked(key, async target => {
+    return writeBoundary(key, () => locked(key, async target => {
       if (await read(key)) throw new Error("Workspace object already exists");
       const temp = await temporary(target, bytes);
       try { await (await import("node:fs/promises")).link(temp, target); }
@@ -103,11 +119,11 @@ export function fileWorkspace(root: string, repo = process.cwd()) {
       const after = await read(key, bytes.length);
       if (!after || after.sha !== sha(bytes)) throw new Error("Workspace create outcome uncertain");
       return after;
-    });
+    }));
   }
   async function cas(key: string, expectedSha: string, bytes: Uint8Array) {
     if (!digest.test(expectedSha)) throw new Error("Invalid expected revision");
-    return locked(key, async target => {
+    return writeBoundary(key, () => locked(key, async target => {
       const current = await read(key);
       if (!current || current.sha !== expectedSha) throw new Error("Workspace revision conflict");
       const backup = backupKey(key, current.sha);
@@ -119,7 +135,7 @@ export function fileWorkspace(root: string, repo = process.cwd()) {
       const after = await read(key, bytes.length);
       if (!after || after.sha !== sha(bytes)) throw new Error("Workspace write outcome uncertain");
       return { ...after, backupSha: current.sha };
-    });
+    }));
   }
-  return { read, list, create, cas, readBackup };
+  return { read, list, create, cas, readBackup, withYasuragiLock };
 }

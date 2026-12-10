@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, rm, unlink, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { savePracticeV2Draft } from '../../src/features/yasuragi/lib/practice-v2-draft-store.ts';
@@ -53,6 +53,22 @@ test('selected fixture draft reads one local canonical pose and verified image w
     assert.equal((await listLocalKclAcceptedV2(repo))[0].practiceId, script.practiceId);
     assert.equal((await readLocalKclAcceptedV2(script.practiceId, repo)).coverUrl, `/api/admin/yasuragi/covers?id=${cover.assetId}`);
     assert.equal(accepted.readyForRelease, false);
+    assert.equal((await readKclV2Acceptance(script.practiceId, repo)).sha, accepted.sha);
+    const snapshotLock = join(root, 'yasuragi', 'snapshot-guard.json.lock');
+    await assert.rejects(() => acceptKclV2Practice(script.practiceId, accepted.sha,
+      { fullPreviewChecked: true, miniPreviewChecked: true, ownerAccepted: true }, repo, result.inventorySha,
+      async () => { await stat(snapshotLock); throw new Error('test-stop'); }), /test-stop/);
+    assert.equal((await readKclV2Acceptance(script.practiceId, repo)).sha, accepted.sha);
+    await writeFile(snapshotLock, 'other-process', { flag: 'wx' });
+    try {
+      await assert.rejects(() => readKclV2Inventory(script.practiceId, repo), /conflict|recovery/i);
+      await assert.rejects(() => readKclV2Acceptance(script.practiceId, repo), /conflict|recovery/i);
+      await assert.rejects(() => readLocalKclAcceptedV2(script.practiceId, repo), /conflict|recovery/i);
+      await assert.rejects(() => listLocalKclAcceptedV2(repo), /conflict|recovery/i);
+      await assert.rejects(() => projectKclYasuragi(repo), /conflict|recovery/i);
+      await assert.rejects(() => acceptKclV2Practice(script.practiceId, accepted.sha,
+        { fullPreviewChecked: true, miniPreviewChecked: true, ownerAccepted: true }, repo, result.inventorySha), /conflict|recovery/i);
+    } finally { await unlink(snapshotLock); }
     assert.equal((await readKclV2Acceptance(script.practiceId, repo)).sha, accepted.sha);
     await assert.rejects(() => acceptKclV2Practice(script.practiceId, null, { fullPreviewChecked: true, miniPreviewChecked: true, ownerAccepted: true }, repo, result.inventorySha), /revision conflict/);
     const secondScript = { ...script, practiceId: 'kcl_second_fixture', title: 'Második próba' };

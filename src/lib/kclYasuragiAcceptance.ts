@@ -24,6 +24,7 @@ function fingerprint(snapshot: Awaited<ReturnType<typeof readKclV2InventoryForSo
 
 /** Content acceptance is separate from the trial pointer; stale dependencies revoke current status. */
 export async function readKclV2Acceptance(practiceId: string, repo = process.cwd()) {
+  return workspace().withYasuragiLock(async () => {
   const stored = await workspace().read(key(practiceId), 8_000);
   if (!stored) return null;
   const value: unknown = JSON.parse(stored.bytes.toString("utf8"));
@@ -45,10 +46,12 @@ export async function readKclV2Acceptance(practiceId: string, repo = process.cwd
       snapshot.inventory.readyForOwnerReview && fingerprint(snapshot) === record.snapshotSha;
   } catch { current = false; }
   return { ...record, sha: stored.sha, current, readyForRelease: false as const };
+  });
 }
 
 export async function acceptKclV2Practice(practiceId: string, expectedSha: string | null, decision: Decision, repo = process.cwd(), expectedInventorySha?: string,
   beforeFinalCheck?: () => Promise<void>) {
+  return workspace().withYasuragiLock(async () => {
   if (decision.fullPreviewChecked !== true || decision.miniPreviewChecked !== true || decision.ownerAccepted !== true)
     throw new Error("Explicit owner decision and full and mini private playback are required");
   const before = await readKclV2Acceptance(practiceId, repo);
@@ -72,4 +75,5 @@ export async function acceptKclV2Practice(practiceId: string, expectedSha: strin
   const after = await readKclV2Acceptance(practiceId, repo);
   if (!after || !after.current || after.snapshotSha !== record.snapshotSha) throw new Error("V2 acceptance outcome uncertain");
   return after;
+  });
 }

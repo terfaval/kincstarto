@@ -13,6 +13,7 @@
 - A Kaori helyi projekció a `data/content/kaori/catalog.json` publikus fájlt készíti elő. A `KCL_KAORI_REPO_READ=1` repo-olvasó kódút nincs aktiválva; a proveniencia elfogadási kapuja jelenleg zárt. Az éles leltár hiányában a fixture nem minősül kiadható állománynak.
 - A hitelesített `/admin/kcl-release` csak olvasható kiadásjelölt-előnézet. P06: a tartalmi készültség külön jelenik meg a helyi Git-állapottól, a szerkesztői változatok és nem aktivált borítók kizárva. A kész teljes modulokhoz Git-bázist, forrásrevíziókat, jelöltazonosítót és pontos fájldiffet számít; repo-fájlt nem ír. A Kaori allowlist jelenleg csak `data/content/kaori/catalog.json`. A távoli és telepített állapot nem ellenőrzött.
 - A tár CAS-t, atomi cserét és fájlonkénti korábbi verziót használ. Félbeszakadt írás zárolt fájlt hagyhat; ilyenkor az állapotot ellenőrizni kell. A teljes munkatár mentése ellenőrizhető fájlleltárt és hash-manifestet készít; visszaállítása kizárólag új, repón kívüli célgyökérbe történik, majd az operátor külön állítja át a helyi gyökér konfigurációját.
+- A Yasuragi helyi tárbeli írásai és a v2 elfogadási/leltár/normal-playback/projekció olvasási tranzakciói a `yasuragi/snapshot-guard.json.lock` fájlrendszeri zárat használják. A lock több Node-folyamat között kizárólagos; verseny esetén a művelet elutasított, nincs automatikus újrapróbálás. A zárat kézzel csak a szerverek leállítása és a félbeszakadt művelet tételes ellenőrzése után szabad eltávolítani. A backup továbbra is nyugalmi állapotot követel.
 
 ## Teljes helyi munkatár mentése és visszaállítása
 

@@ -16,7 +16,9 @@ const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/;
 /** Local accepted content is visible only to authenticated callers of the public routes. */
 export async function readLocalKclAcceptedV2(practiceId: string, repo = process.cwd(), beforeFinalCheck?: () => Promise<void>) {
   if (!ID.test(practiceId)) throw new Error("Invalid practice ID");
-  if (!kclLocalRoot()) throw new Error("KCL local mode required");
+  const root = kclLocalRoot();
+  if (!root) throw new Error("KCL local mode required");
+  return fileWorkspace(root).withYasuragiLock(async () => {
   const accepted = await readKclV2Acceptance(practiceId, repo);
   if (!accepted?.current) return null;
   const [draft, catalogue, snapshot] = await Promise.all([
@@ -43,11 +45,13 @@ export async function readLocalKclAcceptedV2(practiceId: string, repo = process.
   if (!acceptanceAfter?.current || acceptanceAfter.sha !== accepted.sha ||
       JSON.stringify(snapshotAfter) !== JSON.stringify(snapshot)) throw new Error("Accepted local v2 source changed during playback read");
   return { summary, script: report.script, report: report.report, poses, switchGuides: guides, coverUrl };
+  });
 }
 
 export async function listLocalKclAcceptedV2(repo = process.cwd()): Promise<PublicPracticeSummary[]> {
   const root = kclLocalRoot();
   if (!root) throw new Error("KCL local mode required");
+  return fileWorkspace(root).withYasuragiLock(async () => {
   const names = await fileWorkspace(root).list("yasuragi/accepted-practices");
   const results: PublicPracticeSummary[] = [];
   for (const name of names.sort()) {
@@ -56,4 +60,5 @@ export async function listLocalKclAcceptedV2(repo = process.cwd()): Promise<Publ
     if (item) results.push(item.summary);
   }
   return results;
+  });
 }
