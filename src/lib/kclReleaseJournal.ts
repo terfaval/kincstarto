@@ -11,10 +11,10 @@ type Candidate = Awaited<ReturnType<typeof freezeKclCandidate>>;
 type JournalState = "frozen" | "applying" | "local-committed" | "recovery-required" | "recovered" | "push-pending" | "push-failed" | "pushed";
 type Journal = { format: "kcl.release-journal.v1"; state: JournalState; createdAt: string;
   candidate: Candidate; objects: Array<{ path: string; sha256: string; bytes: number }>;
-  remoteUrl?: string; parent?: string; commit?: string; recoveryReason?: string };
+  remoteUrl?: string; rollbackOf?: string; parent?: string; commit?: string; recoveryReason?: string };
 
 /** Durable candidate freeze is explicit; it writes only the external workspace, never the repo or Git index. */
-export async function persistKclReleaseJournal(root: string, repo: string, projections: readonly KclModuleProjection[], options?: { remoteUrl: string }) {
+export async function persistKclReleaseJournal(root: string, repo: string, projections: readonly KclModuleProjection[], options?: { remoteUrl: string; rollbackOf?: string }) {
   const candidate = await freezeKclCandidate(repo, projections);
   await verifyKclCandidate(repo, candidate, projections);
   const workspace = fileWorkspace(root, repo);
@@ -35,9 +35,10 @@ export async function persistKclReleaseJournal(root: string, repo: string, proje
   // A concurrent editor or source change must not be hidden by persisted bytes.
   await verifyKclCandidate(repo, candidate, projections);
   if (options && (!options.remoteUrl || options.remoteUrl.length > 2000)) throw new Error("Invalid release remote identity");
+  if (options?.rollbackOf !== undefined && !SHA.test(options.rollbackOf)) throw new Error("Invalid KCL rollback source");
   const record: Journal = { format: "kcl.release-journal.v1", state: "frozen", createdAt: new Date().toISOString(), candidate,
     objects: candidate.files.map(entry => ({ path: entry.path, sha256: entry.sha256, bytes: entry.bytes })),
-    ...(options ? { remoteUrl: options.remoteUrl } : {}) };
+    ...(options ? { remoteUrl: options.remoteUrl, ...(options.rollbackOf ? { rollbackOf: options.rollbackOf } : {}) } : {}) };
   await workspace.create(journalKey(candidate.candidateSha), Buffer.from(JSON.stringify(record)));
   return readKclReleaseJournal(root, candidate.candidateSha, repo);
 }
@@ -49,10 +50,11 @@ export async function readKclReleaseJournal(root: string, candidateSha: string, 
   if (!stored) throw new Error("KCL release journal missing");
   const record = JSON.parse(stored.bytes.toString("utf8")) as Journal;
   const keys = Object.keys(record ?? {});
-  if (!record || keys.some(key => !["candidate", "createdAt", "format", "objects", "state", "remoteUrl", "parent", "commit", "recoveryReason"].includes(key)) ||
+  if (!record || keys.some(key => !["candidate", "createdAt", "format", "objects", "state", "remoteUrl", "rollbackOf", "parent", "commit", "recoveryReason"].includes(key)) ||
       !["candidate", "createdAt", "format", "objects", "state"].every(key => keys.includes(key)) ||
       record.format !== "kcl.release-journal.v1" || !["frozen", "applying", "local-committed", "recovery-required", "recovered", "push-pending", "push-failed", "pushed"].includes(record.state) ||
       (record.remoteUrl !== undefined && (typeof record.remoteUrl !== "string" || !record.remoteUrl || record.remoteUrl.length > 2000)) ||
+      (record.rollbackOf !== undefined && (typeof record.rollbackOf !== "string" || !SHA.test(record.rollbackOf))) ||
       (record.parent !== undefined && !/^[a-f0-9]{40,64}$/.test(record.parent)) ||
       (record.commit !== undefined && !/^[a-f0-9]{40,64}$/.test(record.commit)) ||
       !Number.isFinite(Date.parse(record.createdAt)) ||

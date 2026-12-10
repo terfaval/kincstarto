@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { persistKclReleaseJournal, readKclReleaseJournal } from '../../src/lib/kclReleaseJournal.ts';
 import { commitKclRelease, recoverKclRelease, pushKclRelease, reconcileKclPush } from '../../src/lib/kclReleaseTransaction.ts';
+import { prepareKclRollback } from '../../src/lib/kclReleaseRollback.ts';
 
 const run = promisify(execFile);
 const git = (repo, ...args) => run('git', ['-C', repo, ...args]);
@@ -55,6 +56,7 @@ test('isolated frozen journal commits exactly selected content once and leaves r
     assert.equal((await git(repo, 'rev-parse', 'HEAD')).stdout.trim(), result.commit);
     assert.equal((await git(repo, 'status', '--porcelain')).stdout.trim(), '');
     assert.equal((await readKclReleaseJournal(root, frozen.candidate.candidateSha, repo)).state, 'local-committed');
+    await assert.rejects(() => prepareKclRollback(root, repo, frozen.candidate.candidateSha, ['kaori']), /pushed/i);
     await assert.rejects(() => pushKclRelease(root, repo, frozen.candidate.candidateSha, false), /confirmation/i);
     await git(repo, 'remote', 'set-url', '--push', 'origin', `${bare}-unexpected`);
     await assert.rejects(() => pushKclRelease(root, repo, frozen.candidate.candidateSha, true), /remote/i);
@@ -68,6 +70,21 @@ test('isolated frozen journal commits exactly selected content once and leaves r
     assert.equal(pushed.state, 'pushed'); assert.equal(pushed.commit, result.commit);
     assert.equal((await git(bare, 'rev-parse', 'refs/heads/main')).stdout.trim(), result.commit);
     assert.equal((await readKclReleaseJournal(root, frozen.candidate.candidateSha, repo)).state, 'pushed');
+    await assert.rejects(() => prepareKclRollback(root, repo, frozen.candidate.candidateSha, ['kaori', 'kaori']), /selection/i);
+    await assert.rejects(() => prepareKclRollback(root, repo, frozen.candidate.candidateSha, ['yasuragi']), /selected modules/i);
+    await mkdir(join(root, 'yasuragi', 'practice-v2-drafts'), { recursive: true });
+    await writeFile(join(root, 'yasuragi', 'practice-v2-drafts', 'new-draft.json'), 'editorial untouched');
+    const rollback = await prepareKclRollback(root, repo, frozen.candidate.candidateSha, ['kaori']);
+    assert.deepEqual(rollback.journal.candidate.modules, ['kaori']);
+    const rollbackCommit = await commitKclRelease(root, repo, rollback.journal.candidate.candidateSha, bare,
+      async () => rollback.projections, true);
+    assert.notEqual(rollbackCommit.commit, result.commit);
+    assert.equal(await readFile(join(repo, 'data/content/kaori/catalog.json'), 'utf8'), 'old-kaori');
+    assert.equal(await readFile(join(repo, 'data/content/shiori/library.json'), 'utf8'), 'new-shiori');
+    assert.equal(await readFile(join(root, 'yasuragi', 'practice-v2-drafts', 'new-draft.json'), 'utf8'), 'editorial untouched');
+    assert.equal((await git(bare, 'rev-parse', 'refs/heads/main')).stdout.trim(), result.commit);
+    await pushKclRelease(root, repo, rollback.journal.candidate.candidateSha, true);
+    assert.equal((await git(bare, 'rev-parse', 'refs/heads/main')).stdout.trim(), rollbackCommit.commit);
   } finally { await rm(repo, { recursive: true, force: true }); await rm(bare, { recursive: true, force: true }); await rm(root, { recursive: true, force: true }); }
 });
 
