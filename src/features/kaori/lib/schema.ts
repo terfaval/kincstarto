@@ -64,8 +64,8 @@ export const Groups = z.strictObject({
   ingredients:z.array(Ingredient).max(2000), methods:z.array(Method).max(500),
   teas:z.array(Tea).max(2000), preparationProfiles:z.array(Profile).max(4000),
 });
-const release = z.strictObject({id:id, at:z.string().datetime(), backupPath:z.string().regex(/^kaori\/backups\/[a-f0-9]{32}\.json$/), previousSha:z.string().regex(/^[a-f0-9]{64}$/), nextSha:z.string().regex(/^[a-f0-9]{64}$/), counts:z.record(z.string(),z.number().int().nonnegative())});
-export const Catalog = z.strictObject({format:z.literal("kaori.catalog.v1"), editorial:Groups, published:Groups, releases:z.array(release).max(100)});
+const release = z.strictObject({id:id, at:z.string().datetime(), backupPath:z.string().regex(/^kaori\/backups\/[a-f0-9]{32}\.json$/), previousSha:z.string().regex(/^[a-f0-9]{64}$/), nextSha:z.string().regex(/^[a-f0-9]{64}$/), counts:z.record(z.string(),z.number().int().nonnegative()), migrationBaseSha:z.string().regex(/^[a-f0-9]{64}$/).optional()});
+export const Catalog = z.strictObject({format:z.literal("kaori.catalog.v1"), editorial:Groups, published:Groups, releases:z.array(release).max(100), migrationBaseSha:z.string().regex(/^[a-f0-9]{64}$/).optional()});
 export type KaoriCatalog = z.infer<typeof Catalog>;
 export const EMPTY_CATALOG: KaoriCatalog = {format:"kaori.catalog.v1",editorial:{ingredients:[],methods:[],teas:[],preparationProfiles:[]},published:{ingredients:[],methods:[],teas:[],preparationProfiles:[]},releases:[]};
 
