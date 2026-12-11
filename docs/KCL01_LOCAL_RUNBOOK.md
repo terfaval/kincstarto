@@ -54,6 +54,12 @@ Az `import` az explicit nem-production helyi mód külső munkatáráról előze
 
 **Külső kapu:** tényleges read-only operátori export és független aláírás; Shiorinál az aktív borító/ledger és személyesadat-elválasztás, Yasuraginál a teljes v1/v2 ID-/póz-/eszköz-/kép-/elfogadási leltár, Kaorinál a teljes editorial/published gráf, mértékegység-források és éles forrásazonosság igazolása. Valódi import, kiadás és forrásváltás ebben a körben nem történt.
 
+A Shiori külön borítóaudit egy `{ "format":"kcl.shiori.cover-export.v1", "library":<publikus katalógus>, "registry":<natív registry>, "objectFiles": {"spirit/cover-studio/v1/...":"bundle-beli-fájl"} }` alakú, helyi fájlokra mutató bundle-t fogad. Minden hivatkozott exportledger és kép szükséges; a kimenet mindig `releaseEligible=false`. A teljes signed bundle/import integráció még nyitott.
+
+```powershell
+node --experimental-strip-types --import ./scripts/qa/kaori-ts-import-hook.mjs --experimental-loader ./scripts/qa/shiori-cover-test-loader.mjs scripts/kcl-shiori-cover-inventory.mjs 'C:\absolute\shiori-cover-bundle.json'
+```
+
 Az alábbi korábbi leírás az import CLI bevezetése előtti állapotot rögzíti; a parancsokra és jogosultságokra az aktuális C02 rész az irányadó.
 
 A Shiori offline, natív publikus katalógusból a `deriveShioriEvidenceBody` számolja a könyv-/útvonal-ID és rekordhash leltárt. Az `initializeVerifiedKclShiori` csak az ettől függetlenül aláírt `kcl.migration-evidence.v1` és a megbízható `KCL_MIGRATION_AUDIT_PUBLIC_KEY` mellett inicializálhat új, üres külső munkatárat; az eredeti alap és aláírás külön hash-kötötten marad. Ez jelenleg szerveroldali integrációs függvény, nincs normál operátori import API vagy CLI. A szintetikus tesztkulcs és fixture nem valós leltárbizonyíték. Az aktív borítók teljességének igazolása és a Shiori kiadási readiness továbbra is nyitott.
