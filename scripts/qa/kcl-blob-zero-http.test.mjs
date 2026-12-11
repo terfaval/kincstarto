@@ -4,6 +4,7 @@ import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
+import { createServer as createHttpServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -114,6 +115,64 @@ test('local HTTP admin and logged-out boundaries avoid Blob with configured dumm
     assert.equal(count(calls), 0);
   } finally {
     child?.kill();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('gradual source reaches the explicit legacy Blob read under a blocked network probe', { timeout: 30000 }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'kcl-gradual-blob-probe-'));
+  const log = join(dir, 'calls.log');
+  const probe = resolve('scripts/qa/kcl-blob-fetch-probe.cjs');
+  const port = await unusedPort();
+  let mockCalls = 0;
+  const mock = createHttpServer((request, response) => {
+    if (!request.url?.startsWith('/api/blob?')) { response.writeHead(404).end(); return; }
+    mockCalls++;
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({ blobs: [], cursor: null, hasMore: false }));
+  });
+  await new Promise(resolve => mock.listen(0, '127.0.0.1', resolve));
+  const mockPort = mock.address().port;
+  const env = { ...process.env };
+  const localEnv = await readFile('.env.local', 'utf8').catch(() => '');
+  for (const line of localEnv.split(/\r?\n/)) {
+    const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line);
+    if (match) env[match[1]] = '';
+  }
+  Object.assign(env, { NODE_ENV: 'production', KCL_BLOB_PROBE_FILE: log,
+    VERCEL_BLOB_API_URL: `http://127.0.0.1:${mockPort}/api/blob`, VERCEL_BLOB_RETRIES: '0',
+    NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --require=${probe}`.trim(),
+    KCL_LOCAL_MODE: '', KCL_WORKSPACE_DIR: '', KCL_SHIORI_REPO_READ: '', KCL_KAORI_REPO_READ: '',
+    KCL_YASURAGI_REPO_READ: '', KCL_YASURAGI_GRADUAL_READ: '1',
+    BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_publicfixture_12345678',
+    YASURAGI_PRIVATE_BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_yasuragifixture_12345678',
+    YASURAGI_PUBLICATION_BLOB_TOKEN: 'vercel_blob_rw_publicationfixture_12345678', OPENAI_API_KEY: '' });
+  let child;
+  try {
+    child = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(port)],
+      { cwd: process.cwd(), env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let serverOutput = '';
+    child.stdout.on('data', chunk => { serverOutput = `${serverOutput}${chunk}`.slice(-1000); });
+    child.stderr.on('data', chunk => { serverOutput = `${serverOutput}${chunk}`.slice(-1000); });
+    const base = `http://127.0.0.1:${port}`;
+    let ready = false;
+    for (let attempt = 0; attempt < 30; attempt++) {
+      try { const heartbeat = await fetch(`${base}/manifest.webmanifest`, { signal: AbortSignal.timeout(1000) });
+        ready = heartbeat.status === 200; if (ready) break; }
+      catch { /* wait for Next */ }
+      await delay(250);
+    }
+    assert.ok(ready, `gradual server did not start: ${serverOutput}`);
+    const response = await fetch(`${base}/yasuragi`, { signal: AbortSignal.timeout(8000) });
+    assert.equal(response.status, 200);
+    await response.arrayBuffer();
+    const calls = await readFile(log, 'utf8');
+    assert.ok(mockCalls > 0, `gradual reader did not reach local legacy Blob fixture: ${serverOutput}`);
+    assert.equal(count(calls), 0, 'gradual fixture must not call an external Blob origin');
+  } finally {
+    child?.kill(); child?.stdout?.destroy(); child?.stderr?.destroy(); child?.unref();
+    mock.closeAllConnections();
+    await new Promise(resolve => mock.close(resolve));
     await rm(dir, { recursive: true, force: true });
   }
 });
