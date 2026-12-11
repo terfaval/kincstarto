@@ -15,6 +15,7 @@ import { inspectPracticeV2 } from "@/features/yasuragi/lib/practice-v2-validator
 import { readPrivateYasuragiCover } from "@/features/yasuragi/lib/practice-cover-store";
 import { parseCoverAssetId } from "@/features/yasuragi/lib/practice-cover-id";
 import { resolveKclEquipmentDependencies } from "./kclYasuragiEquipment";
+import { approvedKclMigrationImport } from "./kclMigrationApproval";
 
 const digest = (data: Uint8Array | string) => createHash("sha256").update(data).digest("hex");
 const json = (value: unknown) => Buffer.from(`${JSON.stringify(value, null, 2)}\n`, "utf8");
@@ -30,6 +31,10 @@ export async function projectKclYasuragi(repo = process.cwd()) {
   return workspace.withYasuragiLock(async () => {
   const catalogue = await readKclPoseCatalogue();
   if (!catalogue) throw new Error("Local pose catalogue missing");
+  const legacy = await readKclV1Migration();
+  const legacyApproved = legacy?.liveProvenance && legacy.evidenceReceiptSha && legacy.sourceExportSha
+    ? await approvedKclMigrationImport(root, "yasuragi", legacy.evidenceReceiptSha, legacy.sourceExportSha) : false;
+  const legacyIds = new Set(legacy?.expectedActiveIds ?? []);
   const names = (await workspace.list("yasuragi/accepted-practices")).filter(name => /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}\.json$/.test(name)).sort();
   const files: Projected[] = [];
   const add = (path: string, bytes: Buffer) => files.push({ path, bytes, sha256: digest(bytes) });
@@ -42,6 +47,7 @@ export async function projectKclYasuragi(repo = process.cwd()) {
   const previewAll = buildYasuragiPosePreviews(catalogue.poses);
   for (const name of names) {
     const practiceId = name.slice(0, -5);
+    if (legacyIds.has(practiceId)) throw new Error(`Yasuragi v1/v2 active practice ID collision: ${practiceId}`);
     const accepted = await readKclV2Acceptance(practiceId, repo);
     if (!accepted?.current) throw new Error(`Stale accepted v2 practice: ${practiceId}`);
     const snapshot = await readKclV2InventoryForSource(practiceId, accepted.draftId, accepted.sourceSha, repo);
@@ -97,7 +103,6 @@ export async function projectKclYasuragi(repo = process.cwd()) {
     acceptedDraftIds.push(accepted.draftId);
   }
   add("data/content/yasuragi/catalog.json", json({ format: "kcl.yasuragi.catalog.v1", practices: summaries }));
-  const legacy = await readKclV1Migration();
   let legacyPracticeCount = 0;
   if (legacy) {
     const projectedLegacy = await projectKclYasuragiV1();
@@ -117,7 +122,7 @@ export async function projectKclYasuragi(repo = process.cwd()) {
     files, counts: { practices: summaries.length, poses: assets.size, equipmentImages: equipmentAssets.size, covers: covers.size, legacyPractices: legacyPracticeCount },
     missingLegacyInventory: !legacy, provenance: "fixture" as const,
     releaseBlockers: ["A v2 elfogadási proveniencia igazolt migrációs kapuja még nincs megvalósítva.",
-      ...(!legacy ? ["A natív v1 migrációs leltár hiányzik."] : !legacy.liveProvenance ? ["A natív v1 leltár igazolt éles forrásbizonyítéka hiányzik; a tárolt source címke vagy a fixture-nyugta önmagában nem elegendő."] : [])],
+      ...(!legacy ? ["A natív v1 migrációs leltár hiányzik."] : !legacyApproved ? ["A natív v1 leltár igazolt éles forrásbizonyítéka vagy jóváhagyott importnyugtája hiányzik; a tárolt source címke vagy a fixture-nyugta önmagában nem elegendő."] : [])],
     acceptedDraftIds, acceptedPractices: summaries };
   });
 }

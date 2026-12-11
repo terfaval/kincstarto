@@ -64,9 +64,9 @@ function expectedEvidence(source: "fixture" | "verified-live", releases: PublicR
 }
 function checkEvidence(source: "fixture" | "verified-live", releases: PublicRelease[], ids: string[], inventorySha: string,
   assets: Record<string, Asset>, evidence?: KclSignedEvidence) {
-  if (!evidence || !process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY) return false;
-  verifyKclMigrationEvidence(evidence, expectedEvidence(source, releases, ids, inventorySha, assets, evidence.body), process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY);
-  return true;
+  if (!evidence || !process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY) return { verified: false, receiptSha: null };
+  const proof = verifyKclMigrationEvidence(evidence, expectedEvidence(source, releases, ids, inventorySha, assets, evidence.body), process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY);
+  return { verified: true, receiptSha: proof.receiptSha };
 }
 
 /** Explicit, auditable v1 import snapshot. This function never fetches a live store or remote image URL. */
@@ -83,7 +83,7 @@ export async function initializeKclV1Migration(releases: PublicRelease[], expect
     if (metadata.format !== "png" && metadata.format !== "webp") throw new Error("Unsupported v1 image format");
     imageAssets[ref] = { sha: digest(bytes), format: metadata.format };
   }
-  if (!checkEvidence(source, releases, expectedActiveIds, sourceInventorySha, imageAssets, evidence) && source === "verified-live")
+  if (!checkEvidence(source, releases, expectedActiveIds, sourceInventorySha, imageAssets, evidence).verified && source === "verified-live")
     throw new Error("Verified v1 migration requires independent source evidence");
   for (const ref of refs) {
     const bytes = imageBytes[ref];
@@ -118,8 +118,10 @@ export async function readKclV1Migration() {
     if (!asset || !HASH.test(asset.sha) || (asset.format !== "png" && asset.format !== "webp")) throw new Error("Invalid v1 image mapping");
     await readKclPoseImageAsset(asset.sha, asset.format);
   }
-  const evidenceVerified = checkEvidence(doc.source, doc.releases, doc.expectedActiveIds, doc.sourceInventorySha, doc.imageAssets, doc.evidence);
-  return { ...doc, sha: stored.sha, evidenceVerified, liveProvenance: evidenceVerified && doc.source === "verified-live" };
+  const proof = checkEvidence(doc.source, doc.releases, doc.expectedActiveIds, doc.sourceInventorySha, doc.imageAssets, doc.evidence);
+  return { ...doc, sha: stored.sha, evidenceVerified: proof.verified, evidenceReceiptSha: proof.receiptSha,
+    sourceExportSha: proof.verified ? doc.evidence!.body.exportSha : null,
+    liveProvenance: proof.verified && doc.source === "verified-live" };
 }
 
 /** Frozen v1 payload and images; no v1→v2 conversion, no public Blob dependency. */

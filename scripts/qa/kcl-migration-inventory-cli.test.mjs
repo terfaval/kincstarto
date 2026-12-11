@@ -10,6 +10,7 @@ import sharp from 'sharp';
 import { publicShioriJson } from '../../src/lib/shioriPrivateState.ts';
 import { readKclShiori } from '../../src/lib/kclShioriStore.ts';
 import { projectKclShiori } from '../../src/lib/kclShioriProjection.ts';
+import { readKclV1Migration, projectKclYasuragiV1 } from '../../src/lib/kclYasuragiV1.ts';
 import { makeKaoriQAFixture } from '../../src/features/kaori/lib/qaFixture.ts';
 import { projectKclKaori } from '../../src/lib/kclKaoriProjection.ts';
 import { RELEASE_FORMAT } from '../../src/features/yasuragi/lib/practice-release-core.ts';
@@ -117,6 +118,23 @@ test('offline CLI exports validated read-only inventory bodies for Shiori, Kaori
           else process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY = previousKey;
           if (previousSource === undefined) delete process.env.KCL_SHIORI_TRUSTED_SOURCE_ID;
           else process.env.KCL_SHIORI_TRUSTED_SOURCE_ID = previousSource;
+        }
+      }
+      if (module === 'yasuragi') {
+        const previous = { mode: process.env.KCL_LOCAL_MODE, root: process.env.KCL_WORKSPACE_DIR,
+          key: process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY };
+        try {
+          process.env.KCL_LOCAL_MODE = '1'; process.env.KCL_WORKSPACE_DIR = workspaceRoot;
+          process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY = auditKey;
+          const restarted = await readKclV1Migration();
+          assert.equal(restarted.liveProvenance, true);
+          assert.equal(restarted.evidenceReceiptSha, inspect.receiptSha);
+          assert.equal((await projectKclYasuragiV1()).readyForRelease, false);
+        } finally {
+          for (const [name, value] of Object.entries({ KCL_LOCAL_MODE: previous.mode, KCL_WORKSPACE_DIR: previous.root,
+            KCL_MIGRATION_AUDIT_PUBLIC_KEY: previous.key })) {
+            if (value === undefined) delete process.env[name]; else process.env[name] = value;
+          }
         }
       }
       assert.equal(await approvedKclMigrationImport(workspaceRoot, module, inspect.receiptSha, liveBody.exportSha), true);

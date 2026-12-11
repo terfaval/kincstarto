@@ -46,6 +46,10 @@ test('complete audited v1 snapshot projects frozen native playback and image byt
     assert.ok(moduleProjection.releaseBlockers.some(reason => /v1 leltár.*bizonyít/i.test(reason)));
     assert.deepEqual(moduleProjection.acceptedDraftIds, []);
     assert.ok(moduleProjection.files.some(item => item.path === 'data/content/yasuragi/v1/catalog.json'));
+    const collision = join(root, 'yasuragi', 'accepted-practices', `${release.practiceId}.json`);
+    await mkdir(dirname(collision), { recursive: true }); await writeFile(collision, '{}');
+    await assert.rejects(() => projectKclYasuragi(repo), /v1\/v2.*collision/i);
+    await rm(collision);
     const migrationPath = join(root, 'yasuragi', 'v1-migration.json');
     const historical = await readFile(migrationPath, 'utf8');
     await writeFile(migrationPath, historical.replace('"source": "fixture"', '"source": "verified-live"'));
