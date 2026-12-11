@@ -9,6 +9,8 @@ export type KclSignedEvidence = { format: "kcl.migration-evidence.v1"; body: Kcl
 const HASH = /^[a-f0-9]{64}$/;
 const ID = /^[\p{L}\p{N}][\p{L}\p{N}_.:-]{0,159}$/u;
 const ASSET = /^[A-Za-z0-9][A-Za-z0-9_./:-]{0,255}$/;
+/** Reserved source identities make offline fixtures unreleasable even if a test key is configured. */
+export const kclFixtureSourceIdentity = (identity: string) => /(^|[._:-])(fixture|synthetic|test)([._:-]|$)/i.test(identity);
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 const exact = (value: Record<string, unknown>, fields: string) => Object.keys(value).sort().join("|") === fields;

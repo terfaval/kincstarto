@@ -1,6 +1,10 @@
 # Kincstarto - development handoff
 
-## Active C02/C checkpoint — 2026-12-11
+## Active C02/C positive verification checkpoint — 2026-12-11
+
+C02/B is committed as `7fa8c8c`. C02/C now computes Yasuragi release readiness from the complete signed baseline, approved import, trusted source identity, exact v1/v2 active IDs, current owner receipts and asset dependencies. Reserved fixture/synthetic/test source identities remain release-blocked even if configured as trusted. Negative full-source and legacy fixture regressions, TypeScript, and the token-cleared production build (43/43 static pages) pass. A positive synthetic fixture test that configured `offline-fixture` as trusted live identity was rejected by automatic approval review because it would promote fixture data. The implementation log records the exact next step and operator gates; C02/C is not accepted without a safe positive test. The section below is historical.
+
+## Previous C02/C checkpoint — 2026-12-11
 
 C02/A is committed as `c868791`. C02/B now imports the complete signed bundle into a new local workspace with the existing approval/backup/receipt gates, keeps the original signed source and assets as an immutable readback baseline, and requires a fresh owner acceptance receipt. Imported-source and locally authored v3 receipts are distinct. The synthetic fixture remains release-blocked. The full import/acceptance fixture and existing native acceptance regressions pass; TypeScript passes. The exact C02/C code step, auto-review restriction on fixture promotion, and operator gates are in the single active section of `docs/KCL01_IMPLEMENTATION_LOG.md`. The previous checkpoint below is historical.
 

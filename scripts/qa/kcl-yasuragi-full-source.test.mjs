@@ -20,6 +20,7 @@ import { acceptKclV2Practice, readKclV2Acceptance } from '../../src/lib/kclYasur
 import { fileWorkspace } from '../../src/lib/kclWorkspace.ts';
 import { savePracticeV2Draft } from '../../src/features/yasuragi/lib/practice-v2-draft-store.ts';
 import { readAcceptedV2, selectAcceptedV2 } from '../../src/lib/kclYasuragiAccepted.ts';
+import { projectKclYasuragi } from '../../src/lib/kclYasuragiProjection.ts';
 
 const run = promisify(execFile);
 const sha = value => createHash('sha256').update(value).digest('hex');
@@ -130,6 +131,9 @@ test('complete v1/v2 Yasuragi bundle signs exact active records, native dependen
       delete process.env.KCL_YASURAGI_TRUSTED_SOURCE_ID;
       assert.equal((await readKclFullYasuragiMigration()).approved, true);
       assert.equal(await readKclV2Acceptance(script.practiceId), null, 'historical source acceptance is not a local owner receipt');
+      const beforeOwner = await projectKclYasuragi();
+      assert.equal(beforeOwner.readyForRelease, false);
+      assert.match(beforeOwner.releaseBlockers.join(' '), /tulajdonosi elfogadása hiányzik/i);
       const trial = await readKclV2Inventory(script.practiceId);
       assert.equal(trial.inventory.readyForOwnerReview, true);
       const ownerReceipt = await acceptKclV2Practice(script.practiceId, null,
@@ -146,11 +150,20 @@ test('complete v1/v2 Yasuragi bundle signs exact active records, native dependen
       assert.equal(localNew.origin, 'local-authoring');
       assert.equal(localNew.provenance, 'verified-local');
       assert.equal(localNew.readyForRelease, false);
+      const blocked = await projectKclYasuragi();
+      assert.equal(blocked.readyForRelease, false);
+      assert.match(blocked.releaseBlockers.join(' '), /forrásazonosság/i);
+      process.env.KCL_YASURAGI_TRUSTED_SOURCE_ID = 'offline-fixture';
+      assert.equal((await readKclV2Acceptance(script.practiceId)).readyForRelease, false,
+        'reserved fixture identity cannot be promoted by matching configuration');
+      assert.equal((await projectKclYasuragi()).readyForRelease, false);
+      delete process.env.KCL_YASURAGI_TRUSTED_SOURCE_ID;
       const store = fileWorkspace(workspaceRoot);
       const coverObject = `yasuragi/migration-base/objects/${sha(`v2:cover:${coverId}`)}.bin`;
       const before = await store.read(coverObject);
       await store.cas(coverObject, before.sha, Buffer.from('tampered'));
       await assert.rejects(() => readKclFullYasuragiMigration(), /borító|cover|source|asset/i);
+      await assert.rejects(() => projectKclYasuragi(), /borító|cover|source|asset/i);
       await store.cas(coverObject, (await store.read(coverObject)).sha, cover);
       assert.equal((await readKclFullYasuragiMigration()).approved, true);
     } finally {

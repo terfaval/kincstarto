@@ -16,6 +16,8 @@ import { readPrivateYasuragiCover } from "@/features/yasuragi/lib/practice-cover
 import { parseCoverAssetId } from "@/features/yasuragi/lib/practice-cover-id";
 import { resolveKclEquipmentDependencies } from "./kclYasuragiEquipment";
 import { approvedKclMigrationImport } from "./kclMigrationApproval";
+import { readKclFullYasuragiMigration } from "./kclYasuragiFullMigration";
+import { kclFixtureSourceIdentity } from "./kclMigrationEvidence";
 
 const digest = (data: Uint8Array | string) => createHash("sha256").update(data).digest("hex");
 const json = (value: unknown) => Buffer.from(`${JSON.stringify(value, null, 2)}\n`, "utf8");
@@ -31,10 +33,16 @@ export async function projectKclYasuragi(repo = process.cwd()) {
   return workspace.withYasuragiLock(async () => {
   const catalogue = await readKclPoseCatalogue();
   if (!catalogue) throw new Error("Local pose catalogue missing");
+  const full = await readKclFullYasuragiMigration();
   const legacy = await readKclV1Migration();
   const legacyApproved = legacy?.liveProvenance && legacy.evidenceReceiptSha && legacy.sourceExportSha
     ? await approvedKclMigrationImport(root, "yasuragi", legacy.evidenceReceiptSha, legacy.sourceExportSha) : false;
   const legacyIds = new Set(legacy?.expectedActiveIds ?? []);
+  const fullV1Matches = !!full && !!legacy &&
+    legacy.sourceInventorySha === full.v1Body.inventorySha &&
+    legacy.expectedActiveIds.slice().sort().join("|") === full.source.v1.expectedActiveIds.slice().sort().join("|") &&
+    Object.keys(legacy.imageAssets).sort().join("|") === Object.keys(full.v1Body.assetHashes).sort().join("|") &&
+    Object.entries(full.v1Body.assetHashes).every(([ref, sha]) => legacy.imageAssets[ref]?.sha === sha);
   const names = (await workspace.list("yasuragi/accepted-practices")).filter(name => /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}\.json$/.test(name)).sort();
   const files: Projected[] = [];
   const add = (path: string, bytes: Buffer) => files.push({ path, bytes, sha256: digest(bytes) });
@@ -44,12 +52,14 @@ export async function projectKclYasuragi(repo = process.cwd()) {
   const summaries: Array<{ practiceId: string; title: string; summaryShort: string; version: string; durationSec: number; publishedAt: string; releaseId: string; coverUrl: string | null }> = [];
   const sources: Array<{ practiceId: string; sha: string; equipmentSha: string }> = [];
   const acceptedDraftIds: string[] = [];
+  const unverifiedAcceptedIds: string[] = [];
   const previewAll = buildYasuragiPosePreviews(catalogue.poses);
   for (const name of names) {
     const practiceId = name.slice(0, -5);
     if (legacyIds.has(practiceId)) throw new Error(`Yasuragi v1/v2 active practice ID collision: ${practiceId}`);
     const accepted = await readKclV2Acceptance(practiceId, repo);
     if (!accepted?.current) throw new Error(`Stale accepted v2 practice: ${practiceId}`);
+    if (!accepted.readyForRelease) unverifiedAcceptedIds.push(practiceId);
     const snapshot = await readKclV2InventoryForSource(practiceId, accepted.draftId, accepted.sourceSha, repo);
     if (!snapshot.inventory.readyForOwnerReview || snapshot.catalogueSha !== catalogue.sha) throw new Error("V2 dependency snapshot changed");
     const equipment = await resolveKclEquipmentDependencies(snapshot.inventory.equipmentKeys, repo);
@@ -117,12 +127,27 @@ export async function projectKclYasuragi(repo = process.cwd()) {
   }
   const after = await readKclPoseCatalogue();
   if (after?.sha !== catalogue.sha) throw new Error("Yasuragi catalogue changed during projection");
+  const missingV2Ids = full?.source.v2.expectedActiveIds.filter(id => !names.includes(`${id}.json`)) ?? [];
+  const trustedIdentity = !!full && !!process.env.KCL_YASURAGI_TRUSTED_SOURCE_ID &&
+    full.body.sourceIdentity === process.env.KCL_YASURAGI_TRUSTED_SOURCE_ID &&
+    !kclFixtureSourceIdentity(full.body.sourceIdentity);
+  const releaseBlockers = [
+    ...(!full ? ["A teljes v1/v2 aláírt Yasuragi-forrásleltár hiányzik."] : []),
+    ...(full && !full.approved ? ["A teljes Yasuragi-forrás jóváhagyott importnyugtája hiányzik."] : []),
+    ...(!trustedIdentity ? ["Az igazolt éles Yasuragi-forrásazonosság hiányzik vagy eltér."] : []),
+    ...(!legacy ? ["A natív v1 migrációs leltár hiányzik."] :
+      !fullV1Matches ? ["Az aktív v1 kiadások és képek nem egyeznek a teljes signed forrásalappal."] : []),
+    ...(missingV2Ids.length ? [`A forrásban aktív v2 gyakorlások helyi tulajdonosi elfogadása hiányzik: ${missingV2Ids.join(", ")}.`] : []),
+    ...(unverifiedAcceptedIds.length ? [`A v2 gyakorlások provenienciája vagy elfogadása nem igazolt: ${unverifiedAcceptedIds.join(", ")}.`] : []),
+  ];
   files.sort((a, b) => a.path.localeCompare(b.path));
-  return { module: "yasuragi" as const, readyForRelease: false, acceptedSha: digest(json({ catalogueSha: catalogue.sha, sources, legacySha: legacy?.sha ?? null })),
+  return { module: "yasuragi" as const, readyForRelease: releaseBlockers.length === 0,
+    acceptedSha: digest(json({ catalogueSha: catalogue.sha, sources, legacySha: legacy?.sha ?? null,
+      fullExportSha: full?.sourceExportSha ?? null, fullReceiptSha: full?.receiptSha ?? null })),
     files, counts: { practices: summaries.length, poses: assets.size, equipmentImages: equipmentAssets.size, covers: covers.size, legacyPractices: legacyPracticeCount },
-    missingLegacyInventory: !legacy, provenance: "fixture" as const,
-    releaseBlockers: ["A v2 elfogadási proveniencia igazolt migrációs kapuja még nincs megvalósítva.",
-      ...(!legacy ? ["A natív v1 migrációs leltár hiányzik."] : !legacyApproved ? ["A natív v1 leltár igazolt éles forrásbizonyítéka vagy jóváhagyott importnyugtája hiányzik; a tárolt source címke vagy a fixture-nyugta önmagában nem elegendő."] : [])],
+    missingLegacyInventory: !legacy, provenance: releaseBlockers.length === 0 ? "verified-live" as const : "fixture" as const,
+    releaseBlockers: [...releaseBlockers, ...(!full && legacy && !legacyApproved ?
+      ["A v1-only leltár nyugtája nem igazolja a teljes v1/v2 modult."] : [])],
     acceptedDraftIds, acceptedPractices: summaries };
   });
 }

@@ -4,6 +4,7 @@ import { fileWorkspace, kclLocalRoot } from "./kclWorkspace";
 import { readKclV2Inventory, readKclV2InventoryForSource } from "./kclYasuragiInventory";
 import { readKclFullYasuragiMigration } from "./kclYasuragiFullMigration";
 import { readKclPoseCatalogue } from "./kclYasuragiCatalogue";
+import { kclFixtureSourceIdentity } from "./kclMigrationEvidence";
 
 const HASH = /^[a-f0-9]{64}$/;
 type Decision = { fullPreviewChecked: boolean; miniPreviewChecked: boolean; ownerAccepted: boolean };
@@ -74,6 +75,7 @@ export async function readKclV2Acceptance(practiceId: string, repo = process.cwd
       base.sourceExportSha === record.sourceExportSha && record.origin === origin &&
       !!process.env.KCL_YASURAGI_TRUSTED_SOURCE_ID &&
       base.body.sourceIdentity === process.env.KCL_YASURAGI_TRUSTED_SOURCE_ID &&
+      !kclFixtureSourceIdentity(base.body.sourceIdentity) &&
       (await readKclPoseCatalogue())?.source === "verified-live";
   }
   return { ...record, sha: stored.sha, current, readyForRelease };
