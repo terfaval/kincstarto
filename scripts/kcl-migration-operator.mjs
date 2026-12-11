@@ -8,6 +8,7 @@ import { verifyKclMigrationEvidence } from '../src/lib/kclMigrationEvidence.ts';
 import { initializeVerifiedKclShioriFull } from '../src/lib/kclShioriStore.ts';
 import { initializeVerifiedKaori } from '../src/features/kaori/lib/store.ts';
 import { initializeKclV1Migration } from '../src/lib/kclYasuragiV1.ts';
+import { initializeKclFullYasuragiMigration } from '../src/lib/kclYasuragiFullMigration.ts';
 import { readKclMigrationSource } from './kcl-migration-source.mjs';
 
 const [action, module, sourcePath, evidencePath, approvedReceiptSha, backupPath, extra] = process.argv.slice(2);
@@ -50,7 +51,7 @@ if (!['inspect', 'import'].includes(action) || !['shiori', 'kaori', 'yasuragi'].
   const evidence = JSON.parse(evidenceBytes.toString('utf8'));
   if (evidence?.body?.module !== module || evidence?.body?.sourceKind !== 'operator-live')
     throw new Error('Operator evidence module or source kind mismatch');
-  const { source, images, coverObjects, body, inventory } = await readKclMigrationSource(module, sourcePath, 'operator-live',
+  const { source, images, coverObjects, yasuragiObjects, body, inventory } = await readKclMigrationSource(module, sourcePath, 'operator-live',
     evidence.body.sourceIdentity, evidence.body.sourceRevision);
   const proof = verifyKclMigrationEvidence(evidence, body, key);
   if (!proof.releaseEligible) throw new Error('Operator source proof required');
@@ -83,7 +84,9 @@ if (!['inspect', 'import'].includes(action) || !['shiori', 'kaori', 'yasuragi'].
       imported = await initializeVerifiedKclShioriFull(root, source.library, source.registry, coverObjects, evidence);
     }
     else if (module === 'kaori') imported = await initializeVerifiedKaori(source, evidence);
-    else imported = await initializeKclV1Migration(source.releases, source.expectedActiveIds, images, 'verified-live', evidence);
+    else imported = source?.format === 'kcl.yasuragi.full-source.v1'
+      ? await initializeKclFullYasuragiMigration(source, yasuragiObjects, evidence)
+      : await initializeKclV1Migration(source.releases, source.expectedActiveIds, images, 'verified-live', evidence);
     if (!imported?.evidenceVerified || !imported?.liveProvenance) throw new Error('Imported source failed provenance readback');
     await workspace.create(receiptKey, Buffer.from(JSON.stringify({ format: 'kcl.migration-import.v1', module,
       receiptSha: proof.receiptSha, backupSha, sourceExportSha: body.exportSha, completedAt: new Date().toISOString() })));

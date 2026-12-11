@@ -1,6 +1,10 @@
 # Kincstarto - development handoff
 
-## Active C02/B checkpoint — 2026-12-11
+## Active C02/C checkpoint — 2026-12-11
+
+C02/A is committed as `c868791`. C02/B now imports the complete signed bundle into a new local workspace with the existing approval/backup/receipt gates, keeps the original signed source and assets as an immutable readback baseline, and requires a fresh owner acceptance receipt. Imported-source and locally authored v3 receipts are distinct. The synthetic fixture remains release-blocked. The full import/acceptance fixture and existing native acceptance regressions pass; TypeScript passes. The exact C02/C code step, auto-review restriction on fixture promotion, and operator gates are in the single active section of `docs/KCL01_IMPLEMENTATION_LOG.md`. The previous checkpoint below is historical.
+
+## Previous C02/B checkpoint — 2026-12-11
 
 C02/A adds an offline complete Yasuragi v1/v2 source bundle and signed inventory verification, preserving the legacy v1-only bundle. Native v2 drafts, owner acceptance state, active IDs, canonical poses/equipment, and all required image/cover bytes are hash-bound. The full-source and dry-plan fixture passes 3/3, the legacy three-module CLI regression passes 1/1, and TypeScript passes. The single current continuation point and operator gates are at the top of `docs/KCL01_IMPLEMENTATION_LOG.md`. C02/B must connect this bundle to guarded import and fresh acceptance provenance; C02/C must implement positive readiness. No real live source, push or deploy was used. The section below is historical.
 

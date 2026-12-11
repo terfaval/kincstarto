@@ -57,6 +57,13 @@ export async function deriveKclYasuragiFullInventory(source: unknown, objects: R
     throw new Error("Invalid canonical pose inventory");
   for (const pose of poses) if (!PoseSchema.strict().safeParse(pose).success)
     throw new Error("Invalid native canonical pose record");
+  const inspectionPoses = poses.map(pose => {
+    const bytes = objects[`v2:pose:${pose.id}`];
+    if (!bytes) return pose;
+    const format = bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ? "png" : "webp";
+    return { ...pose, mannequin_angled: { ...pose.mannequin_angled,
+      asset_ref: `/api/admin/kcl/yasuragi/image/${sha(bytes)}.${format}` } };
+  });
   const acceptedRows: Row[] = [];
   const v2PracticeRows: Row[] = [];
   const v2Ids: string[] = [];
@@ -71,7 +78,7 @@ export async function deriveKclYasuragiFullInventory(source: unknown, objects: R
     const draft = drafts.get(raw.draftId);
     if (!draft || draft.sha !== raw.sourceSha || draft.script.practiceId !== raw.practiceId)
       throw new Error("V2 acceptance source mismatch");
-    const inspection = inspectKclV2Inventory(draft.script, poses as never, new Set(poseIds));
+    const inspection = inspectKclV2Inventory(draft.script, inspectionPoses as never, new Set(poseIds.filter(id => !!objects[`v2:pose:${id}`])));
     if (!inspection.readyForOwnerReview) throw new Error("V2 native dependency inventory incomplete");
     for (const id of [...inspection.requiredPoseIds, ...inspection.alternativePoseIds]) usedPoses.add(id);
     for (const key of inspection.equipmentKeys) usedEquipment.add(key);
@@ -94,7 +101,8 @@ export async function deriveKclYasuragiFullInventory(source: unknown, objects: R
   for (const id of usedPoses) {
     const pose = poses.find(item => item.id === id)!;
     const ref = pose.mannequin_angled?.asset_ref;
-    if (typeof ref !== "string" || !(/^(?:\/yogi-images\/[A-Za-z0-9_./-]+|\/api\/admin\/kcl\/yasuragi\/image\/[a-f0-9]{64})\.(?:png|webp)$/.test(ref)))
+    if (typeof ref !== "string" || !(/^(?:\/yogi-images\/[A-Za-z0-9_./-]+|\/api\/admin\/kcl\/yasuragi\/image\/[a-f0-9]{64})\.(?:png|webp)$/.test(ref) ||
+        /^https:\/\/[A-Za-z0-9._/-]+\.(?:png|webp)$/.test(ref)))
       throw new Error("Invalid active v2 pose image reference");
     const bytes = objects[`v2:pose:${id}`];
     const meta = await sharp(bytes, { failOn: "error", limitInputPixels: 24_000_000 }).metadata();
