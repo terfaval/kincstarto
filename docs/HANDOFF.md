@@ -1,5 +1,9 @@
 # Kincstarto - development handoff
 
+## Active C01/C04 checkpoint — 2026-12-11
+
+The C03 guarded HTTP fixture checkpoint is committed as `404bed8`. C01 now has an isolated native writer test: v2 drafts, equipment CAS, pose images, practice covers and native Yogi pose saves all reject a second request while the shared local Yasuragi snapshot lock is held, then save after release without network fetch. The targeted authoring/acceptance/inventory regressions pass 7/7. This is a verified C01 slice; full browser authoring return and visual owner provenance remain open. Next: exact C01 test checkpoint commit, then C04 authenticated/logged-out local/repo/gradual HTTP and instrumented Blob call matrix. C02/C positive live readiness remains BLOCKED_OPERATOR. No live storage, push, deploy or source switch. Historical checkpoint below.
+
 ## Active C03 transaction checkpoint — 2026-12-11
 
 C02 operator export checkpoint commits are `17c9513` and `f7b61ae`. The two requested native snapshot checks pass 2/2. An isolated fixture repo and bare remote now pass the authenticated product HTTP forward rollback → local commit → push/readback path. The five-action logged-out, origin, confirmation and missing-journal HTTP matrix passes 2/2; existing Git journal/recovery tests pass 8/8. TypeScript and token-cleared production build pass (43/43 static pages). No live repository remote or storage was used. The exact C03 local checkpoint commit is next. Fresh content HTTP release still requires real module provenance; C02/C positive release readiness is BLOCKED_OPERATOR. Then continue C01 authoring/source audit and C04 source-mode/zero-Blob matrix. The implementation log has the exact active checkpoint. The section below is historical.
