@@ -1,4 +1,5 @@
 /** Native read-only adapters. Imported only by the explicit operator export CLI. */
+import { verifyShioriRegistrySnapshot, verifyYasuragiDraftSnapshot } from './kcl-migration-native-consistency.mjs';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 async function shiori() {
@@ -33,8 +34,7 @@ async function shiori() {
     verify: async () => {
       const again = await readSpiritJsonBlob();
       if (again.sha256 !== live.sha256 || again.etag !== live.etag) throw new Error('Shiori catalogue changed during export');
-      if (etag !== null && (await cover.readRegistry(store)).etag !== etag)
-        throw new Error('Shiori cover registry changed during export');
+      await verifyShioriRegistrySnapshot(etag, () => cover.readRegistry(store), cover.RegistryNotInitialized);
     } };
 }
 
@@ -96,10 +96,12 @@ async function yasuragi() {
       releases.listActivePublicReleases(), yogi.getYogiKnowledgeStore().readRawPoseSnapshot(), equipment.readEquipmentCatalogue()]);
     if (!same(laterReleases, active) || laterPoses.revision !== poseSnapshot.revision ||
         laterEquipment.revision !== equipmentSnapshot.revision) throw new Error('Yasuragi source changed during export');
-    const ids = []; let next = null;
-    do { const page = await drafts.listPracticeV2Drafts(next); ids.push(...page.items.map(row => row.draftId)); next = page.nextCursor; }
+    const revisions = []; let next = null;
+    do { const page = await drafts.listPracticeV2Drafts(next);
+      revisions.push(...page.items.map(row => ({ draftId: row.draftId, sha256: row.sha256 })));
+      next = page.nextCursor; }
     while (next);
-    if (!same(ids.sort(), draftRows.map(row => row.draftId).sort())) throw new Error('Yasuragi drafts changed during export');
+    verifyYasuragiDraftSnapshot(draftRows, revisions);
   } };
 }
 
