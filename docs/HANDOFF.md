@@ -2,6 +2,8 @@
 
 ## Active C04 instrumented HTTP checkpoint — 2026-12-11
 
+C04 local/repo instrumented HTTP slice is committed as `9609487`. The test-only preload now blocks every non-loopback global or undici fetch, and the local/repo HTTP + SDK positive control still passes 2/2. Gradual HTTP did not reach a verified result under the isolated probe; a timed-out experimental test was removed. The exact next diagnostic/code step and operator gates are at the top of the implementation log. No external storage access was authorized or used.
+
 C01 native writer lock test is committed as `eb40fe9`. A test-only preload now counts and blocks the actual `undici.fetch` path used by `@vercel/blob`; an SDK `get` positive control records one blocked call. With configured dummy Blob-shaped tokens, local authenticated/logged-out HTTP and repo public HTTP tests record zero additional Blob calls (2/2 PASS). Repo content is absent in this checkout, so this is a negative/empty-state matrix, not a positive published catalogue acceptance. Gradual-mode positive content and full three-module fixture HTTP matrix remain OPEN_CODE. C02/C positive live readiness and owner decisions remain BLOCKED_OPERATOR. Next: exact C04 test checkpoint commit, then complete the remaining C04/C01 checks. No live storage, push, deploy or source switch. Historical checkpoint below.
 
 ## Active C01/C04 checkpoint — 2026-12-11
