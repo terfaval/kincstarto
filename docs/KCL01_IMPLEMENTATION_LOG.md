@@ -1,6 +1,12 @@
 # KCL-01 implementációs napló
 
-## Aktuális folytatási pont — C02–C04 (2026-12-11)
+## Aktuális folytatási pont — C02/B (2026-12-11)
+
+- C02/A: `kcl.yasuragi.full-source.v1` offline forrásbundle bevezetve a meglévő v1-only forma mellett. Egyetlen natív leltár köti a v1 kiadásokat és v2 elfogadott gyakorlásokat, a mentett v2 draftokat és elfogadási döntésállapotot, közös póz-/eszközrekordokat, az összes aktív kötelező/alternatív pózképet, eszközképet és borítót. Az exact v1/v2 aktív ID-set, ID-ütközés, sérült/hiányzó asset, natív szerkezet és aláírt exportazonosság ellenőrzött; a száraz plan az új rekordcsoportokat is diffeli. A fixture és a száraz terv kiadhatatlan. Új célzott full-source/plan teszt 3/3 PASS; korábbi hárommodulos CLI-regresszió 1/1 PASS; TypeScript PASS; `git diff --check` PASS. Production build a teljes C02 végén szükséges.
+- **Pontos következő kódlépés:** C02/B-ben a `scripts/kcl-migration-operator.mjs` `import yasuragi` ága jelenleg csak a v1-only `source.releases` formát fogadja. Az új full-source bundle-ből a v1 és v2 natív állományt egy üres külső munkatárba kell importálni, eredeti signed evidence/receipt, backup, CAS és readback mellett. A `kclYasuragiAcceptance.ts` új nyugtája különböztesse meg az igazolt importált alapot, a helyi új tartalmat és a friss tulajdonosi elfogadást; korábbi fixture-nyugta átnevezése nem elegendő. Utána C02/C pozitív readiness az exact teljes bizonyítéklánccal és izolált providerrel, negatív fixture/tamper próbákkal. Production build a teljes C02 végén.
+- **BLOCKED_OPERATOR:** valódi read-only teljes v1/v2 leltár, független aláírás, tulajdonosi teljes/mini kipróbálás és döntés, konfigurált éles forrásazonosság. A technikai B/C fixture-rel végrehajtható. Valódi push/deploy, éles tároló olvasás/írás és forrásváltás tilos.
+
+## Korábbi folytatási pont — C02–C04 (2026-12-11)
 
 - A checkout a kör kezdetén tiszta volt (`main`, `origin/main` előtt 57 commit). A `records` mező, a hárommodulos export → plan visszaút és a signed operator import már a korábbi ellenőrzött checkpoint része; ezeket nem implementáltuk újra. Az izolált migrációs CLI + C03 HTTP/Git tranzakció ellenőrzés 5/5 PASS volt e kör elején.
 - **C02 ellenőrzött kódszelet:** hibás forrás-JSON esetén a Node parser a privát forrás részletét stderr-re írhatta. Az offline inventory, az operátori inspect/import és a Shiori borítóaudit CLI most adatmentes hibaüzenetet ad. Az explicit approval-SHA és a már foglalt cél hibája felismerhető maradt. A regresszió privát sentinel szöveges hibás JSON-t ellenőriz.

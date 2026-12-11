@@ -1,6 +1,10 @@
 # Kincstarto - development handoff
 
-## Active C02–C04 checkpoint — 2026-12-11
+## Active C02/B checkpoint — 2026-12-11
+
+C02/A adds an offline complete Yasuragi v1/v2 source bundle and signed inventory verification, preserving the legacy v1-only bundle. Native v2 drafts, owner acceptance state, active IDs, canonical poses/equipment, and all required image/cover bytes are hash-bound. The full-source and dry-plan fixture passes 3/3, the legacy three-module CLI regression passes 1/1, and TypeScript passes. The single current continuation point and operator gates are at the top of `docs/KCL01_IMPLEMENTATION_LOG.md`. C02/B must connect this bundle to guarded import and fresh acceptance provenance; C02/C must implement positive readiness. No real live source, push or deploy was used. The section below is historical.
+
+## Previous C02–C04 checkpoint — 2026-12-11
 
 The actual checkout is clean on `main` and ahead of `origin/main` by 57 local commits at the start of this round. The three-module `records` inventory → dry plan path and signed operator import were already implemented and verified; do not redo them. This round found and fixed a private-source parser excerpt in offline migration CLI error output. The current verification result, exact next code step and operator gates are in the single active section at the top of `docs/KCL01_IMPLEMENTATION_LOG.md`. Real push, deploy, live storage IO and live source switching remain prohibited. The following C02-only checkpoint is historical.
 

@@ -10,6 +10,7 @@ type Inventory = { format: "kcl.migration-inventory.v1"; body: KclEvidenceBody; 
 const groups = { shiori: ["books", "paths", "themes", "tags", "coverRevisions", "coverLedgers"], kaori: ["ingredients", "methods", "teas", "preparationProfiles",
   "editorialIngredients", "editorialMethods", "editorialTeas", "editorialPreparationProfiles"],
   yasuragi: ["practices"] } as const;
+const fullYasuragiGroups = ["practices", "v2Drafts", "v2Accepted", "poses", "equipment"];
 function inspect(value: unknown): Inventory {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid migration inventory");
   const record = value as Inventory;
@@ -21,8 +22,9 @@ function inspect(value: unknown): Inventory {
   const actualNames = record.records && typeof record.records === "object" && !Array.isArray(record.records) ? Object.keys(record.records) : [];
   const expected = [...names].sort().join("|");
   const legacyShiori = record.body.module === "shiori" && actualNames.sort().join("|") === [...groups.shiori.slice(0, 4)].sort().join("|");
+  const fullYasuragi = record.body.module === "yasuragi" && actualNames.sort().join("|") === fullYasuragiGroups.slice().sort().join("|");
   if (!record.records || typeof record.records !== "object" || Array.isArray(record.records) ||
-      actualNames.sort().join("|") !== expected && !legacyShiori) throw new Error("Invalid migration record groups");
+      actualNames.sort().join("|") !== expected && !legacyShiori && !fullYasuragi) throw new Error("Invalid migration record groups");
   if (legacyShiori && Object.keys(record.body.assetHashes).length) throw new Error("Legacy Shiori inventory cannot claim cover assets");
   for (const name of actualNames) {
     const rows = record.records[name];
@@ -32,7 +34,7 @@ function inspect(value: unknown): Inventory {
         rows.map(row => row.id).join("|") !== rows.map(row => row.id).sort(record.body.module === "yasuragi" ? (a, b) => a.localeCompare(b) : undefined).join("|"))
       throw new Error("Invalid migration record inventory");
   }
-  const inventoryBytes = record.body.module === "yasuragi" ? JSON.stringify(record.records.practices) : JSON.stringify(record.records);
+  const inventoryBytes = record.body.module === "yasuragi" && !fullYasuragi ? JSON.stringify(record.records.practices) : JSON.stringify(record.records);
   if (sha(inventoryBytes) !== record.body.inventorySha) throw new Error("Migration inventory hash mismatch");
   const ids = record.body.module === "shiori" ? record.records.books.map(row => row.id) :
     record.body.module === "yasuragi" ? record.records.practices.map(row => row.id).sort() :
