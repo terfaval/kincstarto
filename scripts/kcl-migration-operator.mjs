@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createKclWorkspaceBackup } from '../src/lib/kclWorkspaceBackup.ts';
 import { fileWorkspace, kclLocalRoot } from '../src/lib/kclWorkspace.ts';
 import { verifyKclMigrationEvidence } from '../src/lib/kclMigrationEvidence.ts';
-import { initializeVerifiedKclShiori } from '../src/lib/kclShioriStore.ts';
+import { initializeVerifiedKclShioriFull } from '../src/lib/kclShioriStore.ts';
 import { initializeVerifiedKaori } from '../src/features/kaori/lib/store.ts';
 import { initializeKclV1Migration } from '../src/lib/kclYasuragiV1.ts';
 import { readKclMigrationSource } from './kcl-migration-source.mjs';
@@ -26,7 +26,7 @@ if (!['inspect', 'import'].includes(action) || !['shiori', 'kaori', 'yasuragi'].
   const evidence = JSON.parse(evidenceBytes.toString('utf8'));
   if (evidence?.body?.module !== module || evidence?.body?.sourceKind !== 'operator-live')
     throw new Error('Operator evidence module or source kind mismatch');
-  const { source, images, body, inventory } = await readKclMigrationSource(module, sourcePath, 'operator-live',
+  const { source, images, coverObjects, body, inventory } = await readKclMigrationSource(module, sourcePath, 'operator-live',
     evidence.body.sourceIdentity, evidence.body.sourceRevision);
   const proof = verifyKclMigrationEvidence(evidence, body, key);
   if (!proof.releaseEligible) throw new Error('Operator source proof required');
@@ -36,11 +36,13 @@ if (!['inspect', 'import'].includes(action) || !['shiori', 'kaori', 'yasuragi'].
     releaseEligible: false, requiresOperatorApproval: true };
   if (action === 'inspect') process.stdout.write(`${JSON.stringify(report)}\n`);
   else {
+    if (module === 'shiori' && (source?.format !== 'kcl.shiori.cover-export.v1' || !coverObjects))
+      throw new Error('Full Shiori cover bundle required for operator import');
     if (approvedReceiptSha !== proof.receiptSha) throw new Error('Explicit approved receipt SHA mismatch');
     const root = kclLocalRoot();
     if (!root) throw new Error('Explicit non-production KCL local mode required');
     const workspace = fileWorkspace(root);
-    const keys = module === 'shiori' ? ['shiori/library.json', 'shiori/migration-base.json'] :
+    const keys = module === 'shiori' ? ['shiori/library.json', 'shiori/migration-base.json', 'private/spirit/cover-studio/v1/registry.json'] :
       module === 'kaori' ? ['kaori/catalog.v1.json', 'kaori/migration-base.json'] : ['yasuragi/v1-migration.json'];
     for (const objectKey of keys) if (await workspace.read(objectKey)) throw new Error(`Existing local content blocks import: ${objectKey}`);
     const pendingKey = `migration/${module}-${proof.receiptSha}.pending.json`;
@@ -51,7 +53,9 @@ if (!['inspect', 'import'].includes(action) || !['shiori', 'kaori', 'yasuragi'].
     await workspace.create(pendingKey, Buffer.from(JSON.stringify({ format: 'kcl.migration-attempt.v1',
       module, receiptSha: proof.receiptSha, backupSha, sourceExportSha: body.exportSha, startedAt: new Date().toISOString() })));
     let imported;
-    if (module === 'shiori') imported = await initializeVerifiedKclShiori(root, source, evidence);
+    if (module === 'shiori') {
+      imported = await initializeVerifiedKclShioriFull(root, source.library, source.registry, coverObjects, evidence);
+    }
     else if (module === 'kaori') imported = await initializeVerifiedKaori(source, evidence);
     else imported = await initializeKclV1Migration(source.releases, source.expectedActiveIds, images, 'verified-live', evidence);
     if (!imported?.evidenceVerified || !imported?.liveProvenance) throw new Error('Imported source failed provenance readback');

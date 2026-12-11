@@ -4,6 +4,8 @@ import { fileWorkspace } from "./kclWorkspace.ts";
 import { validateSpiritLibrary, type SpiritLibrary } from "./spiritSchema.ts";
 import { publicShioriHasPersonalFields, publicShioriJson } from "./shioriPrivateState.ts";
 import { verifyKclMigrationEvidence, type KclEvidenceBody, type KclSignedEvidence } from "./kclMigrationEvidence";
+import { REGISTRY_PATH } from "@/features/shiori/covers/core";
+import { shioriCoverRecordInventory, shioriFullMigrationInventory } from "./kclShioriCoverInventory";
 
 const KEY = "shiori/library.json";
 const MIGRATION_BASE = "shiori/migration-base.json";
@@ -67,16 +69,65 @@ export async function readKclShiori(root: string) {
   if (!stored) throw new Error("Shiori workspace not initialized");
   const current = snapshot(stored);
   if (current.source !== "verified-live" || !current.migrationBaseSha || !process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY)
-    return { ...current, evidenceVerified: false, liveProvenance: false };
+    return { ...current, evidenceVerified: false, liveProvenance: false, fullInventoryVerified: false,
+      evidenceReceiptSha: null, sourceExportSha: null, sourceIdentity: null };
   const base = await fileWorkspace(root).read(MIGRATION_BASE, 5_000_000);
   if (!base || base.sha !== current.migrationBaseSha) throw new Error("Shiori migration base missing or changed");
   const record = JSON.parse(base.bytes.toString("utf8")) as { format: string; library: unknown; evidence: KclSignedEvidence };
-  if (Object.keys(record).sort().join("|") !== "evidence|format|library" || record.format !== "kcl.shiori.migration-base.v1" || !record.evidence?.body)
-    throw new Error("Invalid Shiori migration base");
+  if (!record.evidence?.body) throw new Error("Invalid Shiori migration base");
   const body = record.evidence.body;
-  const expected = deriveShioriEvidenceBody(record.library, "operator-live", body.sourceIdentity, body.sourceRevision);
-  verifyKclMigrationEvidence(record.evidence, expected, process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY);
-  return { ...current, evidenceVerified: true, liveProvenance: true };
+  let expected: KclEvidenceBody;
+  let fullInventoryVerified = false;
+  if (record.format === "kcl.shiori.migration-base.v2") {
+    const full = record as typeof record & { coverRegistry: unknown; objectPaths: string[] };
+    if (Object.keys(full).sort().join("|") !== "coverRegistry|evidence|format|library|objectPaths" ||
+        !Array.isArray(full.objectPaths) || full.objectPaths.length > 20_000 ||
+        full.objectPaths.some(path => typeof path !== "string" || !path.startsWith("spirit/cover-studio/v1/") || path.includes("..")) ||
+        new Set(full.objectPaths).size !== full.objectPaths.length ||
+        full.objectPaths.join("|") !== full.objectPaths.slice().sort().join("|"))
+      throw new Error("Invalid Shiori full migration base");
+    const objects: Record<string, Buffer> = {};
+    for (const path of full.objectPaths) {
+      const saved = await fileWorkspace(root).read(`private/${path}`, 20_000_000);
+      if (!saved) throw new Error(`Shiori migration base object missing: ${path}`);
+      objects[path] = saved.bytes;
+    }
+    const cover = await shioriCoverRecordInventory(full.library, full.coverRegistry, objects);
+    expected = shioriFullMigrationInventory(full.library, cover, "operator-live", body.sourceIdentity, body.sourceRevision).body;
+    fullInventoryVerified = true;
+  } else {
+    if (Object.keys(record).sort().join("|") !== "evidence|format|library" || record.format !== "kcl.shiori.migration-base.v1")
+      throw new Error("Invalid Shiori migration base");
+    expected = deriveShioriEvidenceBody(record.library, "operator-live", body.sourceIdentity, body.sourceRevision);
+  }
+  const proof = verifyKclMigrationEvidence(record.evidence, expected, process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY);
+  return { ...current, evidenceVerified: true, liveProvenance: true, fullInventoryVerified,
+    evidenceReceiptSha: proof.receiptSha, sourceExportSha: expected.exportSha, sourceIdentity: expected.sourceIdentity };
+}
+
+/** Complete separately signed catalogue + cover source. The original objects remain immutable in the private workspace. */
+export async function initializeVerifiedKclShioriFull(root: string, libraryValue: unknown, registryValue: unknown,
+  objects: Record<string, Buffer>, evidence: KclSignedEvidence) {
+  const library = parseKclPublicShiori(libraryValue);
+  const publicLibrary = JSON.parse(publicShioriJson(library));
+  if (!evidence?.body || !process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY) throw new Error("Shiori full source evidence required");
+  const cover = await shioriCoverRecordInventory(publicLibrary, registryValue, objects);
+  const expected = shioriFullMigrationInventory(publicLibrary, cover, "operator-live",
+    evidence.body.sourceIdentity, evidence.body.sourceRevision).body;
+  verifyKclMigrationEvidence(evidence, expected, process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY);
+  const workspace = fileWorkspace(root);
+  const paths = Object.keys(objects).sort();
+  for (const key of [MIGRATION_BASE, KEY, `private/${REGISTRY_PATH}`, ...paths.map(path => `private/${path}`)])
+    if (await workspace.read(key)) throw new Error(`Shiori migration target already exists: ${key}`);
+  const base = Buffer.from(JSON.stringify({ format: "kcl.shiori.migration-base.v2",
+    library: publicLibrary, coverRegistry: registryValue, objectPaths: paths, evidence }));
+  const savedBase = await workspace.create(MIGRATION_BASE, base);
+  for (const path of paths) await workspace.create(`private/${path}`, objects[path]);
+  await workspace.create(`private/${REGISTRY_PATH}`, Buffer.from(JSON.stringify(registryValue)));
+  const record: Stored = { format: "kcl.shiori.workspace.v1", source: "verified-live", savedAt: new Date().toISOString(),
+    library: publicLibrary, migrationBaseSha: savedBase.sha };
+  await workspace.create(KEY, Buffer.from(JSON.stringify(record)));
+  return readKclShiori(root);
 }
 
 /** Independent operator export only; the normal admin initializer remains fixture-only. */

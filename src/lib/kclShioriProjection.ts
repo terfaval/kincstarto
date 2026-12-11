@@ -7,6 +7,7 @@ import { PREFIX, REGISTRY_PATH, coverVisibilitySha, projectCoverBook, sha256 } f
 import { assessShioriCover, diffShioriBooks } from "./kclShioriDiff.ts";
 import { readRepoShiori } from "./kclShioriRepo.ts";
 import type { SpiritLibrary } from "./spiritSchema.ts";
+import { approvedKclMigrationImport } from "./kclMigrationApproval";
 
 type ProjectedFile = { path: string; bytes: Buffer; sha256: string };
 const file = (path: string, bytes: Buffer): ProjectedFile => ({ path, bytes, sha256: sha256(bytes) });
@@ -50,7 +51,11 @@ export async function projectKclShiori(root: string) {
   if (current.workspaceSha !== snapshot.workspaceSha || !currentRegistry || currentRegistry.etag !== etag) {
     throw new Error("Shiori workspace changed during projection");
   }
-  return { source: snapshot.source, acceptedSha: snapshot.sha256, files, covers, readyForRelease: false as const };
+  const approval = snapshot.fullInventoryVerified && snapshot.evidenceReceiptSha && snapshot.sourceExportSha
+    ? await approvedKclMigrationImport(root, "shiori", snapshot.evidenceReceiptSha, snapshot.sourceExportSha) : false;
+  const expectedSource = process.env.KCL_SHIORI_TRUSTED_SOURCE_ID;
+  return { source: snapshot.source, acceptedSha: snapshot.sha256, files, covers,
+    readyForRelease: !!approval && !!expectedSource && expectedSource === snapshot.sourceIdentity };
 }
 
 /** Review the local accepted source against the released repo before creating a candidate. */
@@ -76,7 +81,6 @@ export async function reviewKclShiori(root: string, repo = process.cwd()) {
   const reviewActive = covers.filter(item => item.activeRevision && item.state !== "unchanged");
   const blocked = reviewActive.length > 0 || removedActive.length > 0;
   const releaseBlockers: string[] = [];
-  releaseBlockers.push("A könyvkatalógus igazolt élő provenienciája hiányzik: független migrációs bizonyíték kell, a tárolt source címke önmagában nem elegendő.");
   if (reviewActive.length) releaseBlockers.push(`${reviewActive.length} aktív borító felülvizsgálandó.`);
   if (removedActive.length) releaseBlockers.push(`${removedActive.length} eltávolított könyvhöz még aktív borító tartozik.`);
   const pendingCovers = Object.values(registry.revisions).filter(item => item.status === "staged" || item.status === "approved")
@@ -89,6 +93,9 @@ export async function reviewKclShiori(root: string, repo = process.cwd()) {
   const current = await readKclShiori(root), currentRegistry = await store.read(REGISTRY_PATH, 5_000_000);
   if (current.workspaceSha !== snapshot.workspaceSha || !currentRegistry || currentRegistry.etag !== etag) throw new Error("Shiori workspace changed during review");
   const candidate = blocked ? null : await projectKclShiori(root);
+  if (!candidate?.readyForRelease) releaseBlockers.unshift(snapshot.fullInventoryVerified
+    ? "A Shiori teljes aláírt forrása megvan, de a jóváhagyott importnyugta vagy a külön konfigurált forrásazonosság hiányzik."
+    : "A Shiori teljes könyv+borító forrásának független migrációs bizonyítéka hiányzik; a tárolt source címke önmagában nem elegendő.");
   if (candidate) {
     const finalSnapshot = await readKclShiori(root), finalRegistry = await store.read(REGISTRY_PATH, 5_000_000);
     if (candidate.acceptedSha !== snapshot.sha256 || finalSnapshot.workspaceSha !== snapshot.workspaceSha || finalRegistry?.etag !== etag)

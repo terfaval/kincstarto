@@ -11,6 +11,8 @@ import { publicShioriJson } from '../../src/lib/shioriPrivateState.ts';
 import { shioriCoverRecordInventory, shioriFullMigrationInventory } from '../../src/lib/kclShioriCoverInventory.ts';
 import { canonicalKclEvidence } from '../../src/lib/kclMigrationEvidence.ts';
 import { planKclMigration } from '../../src/lib/kclMigrationPlan.ts';
+import { initializeVerifiedKclShioriFull, readKclShiori } from '../../src/lib/kclShioriStore.ts';
+import { projectKclShiori } from '../../src/lib/kclShioriProjection.ts';
 import { PREFIX, REGISTRY_PATH, STYLE_VERSION, sha256, revisionId, coverVisibilitySha } from '../../src/features/shiori/covers/core.ts';
 import { createStartup } from '../../src/features/shiori/covers/workflow.ts';
 
@@ -86,6 +88,25 @@ test('native Shiori cover inventory binds active revision, historical ledger and
     assert.equal(signedReport.releaseEligible, false);
     assert.equal(signedReport.records.coverRevisions.length, 1);
     assert.deepEqual(planKclMigration(signedReport, signedReport).records, { added: [], changed: [], removed: [] });
+    const root = await mkdtemp(join(tmpdir(), 'kcl-shiori-full-import-'));
+    const oldKey = process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY;
+    const oldSource = process.env.KCL_SHIORI_TRUSTED_SOURCE_ID;
+    try {
+      process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY = env.KCL_MIGRATION_AUDIT_PUBLIC_KEY;
+      delete process.env.KCL_SHIORI_TRUSTED_SOURCE_ID;
+      const saved = await initializeVerifiedKclShioriFull(root, library, registry, objects, evidence);
+      assert.equal(saved.fullInventoryVerified, true);
+      assert.equal((await projectKclShiori(root)).covers.length, 1);
+      assert.equal((await projectKclShiori(root)).readyForRelease, false);
+      await writeFile(join(root, 'private', ...`${PREFIX}assets/master/${pngSha}.png`.split('/')), Buffer.from('tampered'));
+      await assert.rejects(() => readKclShiori(root), /cover asset|corrupt|missing/i);
+    } finally {
+      if (oldKey === undefined) delete process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY;
+      else process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY = oldKey;
+      if (oldSource === undefined) delete process.env.KCL_SHIORI_TRUSTED_SOURCE_ID;
+      else process.env.KCL_SHIORI_TRUSTED_SOURCE_ID = oldSource;
+      await rm(root, { recursive: true, force: true });
+    }
     await writeFile(evidencePath, JSON.stringify({ ...evidence, body: { ...evidence.body, sourceRevision: 'stale' } }));
     await assert.rejects(() => run(process.execPath, [...cli, bundlePath, evidencePath],
       { cwd: process.cwd(), timeout: 30000, env }), /rejected/i);

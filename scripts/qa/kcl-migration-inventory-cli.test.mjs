@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import sharp from 'sharp';
 import { publicShioriJson } from '../../src/lib/shioriPrivateState.ts';
+import { readKclShiori } from '../../src/lib/kclShioriStore.ts';
+import { projectKclShiori } from '../../src/lib/kclShioriProjection.ts';
 import { makeKaoriQAFixture } from '../../src/features/kaori/lib/qaFixture.ts';
 import { projectKclKaori } from '../../src/lib/kclKaoriProjection.ts';
 import { RELEASE_FORMAT } from '../../src/features/yasuragi/lib/practice-release-core.ts';
@@ -35,7 +37,8 @@ test('offline CLI exports validated read-only inventory bodies for Shiori, Kaori
     const workspaceRoot = join(dir, 'workspace');
     await mkdir(workspaceRoot);
     const shiori = JSON.parse(await readFile('data/spirit/library.json', 'utf8'));
-    await writeFile(join(dir, 'shiori.json'), publicShioriJson(shiori));
+    await writeFile(join(dir, 'shiori.json'), JSON.stringify({ format: 'kcl.shiori.cover-export.v1',
+      library: JSON.parse(publicShioriJson(shiori)), registry: { version: 1, revisions: {}, activeRevisionByBook: {}, receipts: {} }, objectFiles: {} }));
     const privateShiori = structuredClone(shiori);
     privateShiori.books[0].notes = 'PRIVATE_FIXTURE_NOTE_MUST_NOT_LEAK';
     await writeFile(join(dir, 'shiori-private.json'), JSON.stringify(privateShiori));
@@ -69,7 +72,7 @@ test('offline CLI exports validated read-only inventory bodies for Shiori, Kaori
       assert.equal(result.body.module, module);
       assert.equal(result.body.sourceKind, 'fixture');
       assert.equal(result.body.activeIds.length, expectedCount);
-      assert.equal(Object.keys(result.records).length, module === 'kaori' ? 8 : module === 'shiori' ? 4 : 1);
+      assert.equal(Object.keys(result.records).length, module === 'kaori' ? 8 : module === 'shiori' ? 6 : 1);
       assert.deepEqual(planKclMigration(result, result).records, { added: [], changed: [], removed: [] });
       const firstImport = planKclMigration(result);
       assert.equal(firstImport.records.added.length, module === 'shiori' ? shiori.books.length + (shiori.paths?.length ?? 0) + (shiori.thematic_pills?.length ?? 0) + Object.keys(shiori.tag_labels ?? {}).length : module === 'kaori' ? 20 : expectedCount);
@@ -101,6 +104,21 @@ test('offline CLI exports validated read-only inventory bodies for Shiori, Kaori
         [...importArgs, inspect.receiptSha, join(dir, `${module}-backup`)],
         { cwd: process.cwd(), timeout: 30000, env: operatorEnv })).stdout);
       assert.equal(imported.imported, true);
+      if (module === 'shiori') {
+        const previousKey = process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY;
+        const previousSource = process.env.KCL_SHIORI_TRUSTED_SOURCE_ID;
+        try {
+          process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY = auditKey;
+          delete process.env.KCL_SHIORI_TRUSTED_SOURCE_ID;
+          assert.equal((await readKclShiori(workspaceRoot)).fullInventoryVerified, true);
+          assert.equal((await projectKclShiori(workspaceRoot)).readyForRelease, false);
+        } finally {
+          if (previousKey === undefined) delete process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY;
+          else process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY = previousKey;
+          if (previousSource === undefined) delete process.env.KCL_SHIORI_TRUSTED_SOURCE_ID;
+          else process.env.KCL_SHIORI_TRUSTED_SOURCE_ID = previousSource;
+        }
+      }
       assert.equal(await approvedKclMigrationImport(workspaceRoot, module, inspect.receiptSha, liveBody.exportSha), true);
       assert.equal(await approvedKclMigrationImport(workspaceRoot, module, inspect.receiptSha, '0'.repeat(64)), false);
       if (module === 'kaori') {
