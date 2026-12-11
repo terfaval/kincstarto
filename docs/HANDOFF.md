@@ -1,5 +1,9 @@
 # Kincstarto - development handoff
 
+## Active C04 instrumented HTTP checkpoint — 2026-12-11
+
+C01 native writer lock test is committed as `eb40fe9`. A test-only preload now counts and blocks the actual `undici.fetch` path used by `@vercel/blob`; an SDK `get` positive control records one blocked call. With configured dummy Blob-shaped tokens, local authenticated/logged-out HTTP and repo public HTTP tests record zero additional Blob calls (2/2 PASS). Repo content is absent in this checkout, so this is a negative/empty-state matrix, not a positive published catalogue acceptance. Gradual-mode positive content and full three-module fixture HTTP matrix remain OPEN_CODE. C02/C positive live readiness and owner decisions remain BLOCKED_OPERATOR. Next: exact C04 test checkpoint commit, then complete the remaining C04/C01 checks. No live storage, push, deploy or source switch. Historical checkpoint below.
+
 ## Active C01/C04 checkpoint — 2026-12-11
 
 The C03 guarded HTTP fixture checkpoint is committed as `404bed8`. C01 now has an isolated native writer test: v2 drafts, equipment CAS, pose images, practice covers and native Yogi pose saves all reject a second request while the shared local Yasuragi snapshot lock is held, then save after release without network fetch. The targeted authoring/acceptance/inventory regressions pass 7/7. This is a verified C01 slice; full browser authoring return and visual owner provenance remain open. Next: exact C01 test checkpoint commit, then C04 authenticated/logged-out local/repo/gradual HTTP and instrumented Blob call matrix. C02/C positive live readiness remains BLOCKED_OPERATOR. No live storage, push, deploy or source switch. Historical checkpoint below.
