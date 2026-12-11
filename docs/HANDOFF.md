@@ -1,6 +1,10 @@
 # Kincstarto - development handoff
 
-## Active C04 instrumented HTTP checkpoint — 2026-12-11
+## Active C04 HTTP checkpoint — 2026-12-11
+
+The repo and gradual source modes now also have authenticated catalogue HTTP requests in the instrumented network fixture. The three mode tests pass 3/3: repo and local access cause zero Vercel Blob calls; gradual mode reaches only a loopback legacy Blob list fixture. A transient Next dev 404 during route compilation is retried in the test. This is an empty-content source-mode matrix, not positive published content acceptance. Next code step: construct an isolated, unreleasable v1/v2 repo fixture and test positive catalogue/detail/player reads with authenticated and logged-out requests. C02/C positive live readiness remains BLOCKED_OPERATOR; C01 browser authoring/visual acceptance remains open. No live storage, push, deploy or source switch was used.
+
+## Historical C04 instrumented HTTP checkpoint — 2026-12-11
 
 C04 gradual HTTP now uses a loopback fixture API via the SDK's supported `VERCEL_BLOB_API_URL` override, in the test child only. It proves the legacy v1 list path is reached while the preload prevents all external network IO. Repo/local/gradual HTTP tests pass 3/3 with dummy tokens; gradual currently covers an empty active v1 list. Next: exact checkpoint commit, then positive non-releasable v1/v2 repo content and full authenticated/logged-out catalogue/detail/player matrix. C02/C live readiness remains BLOCKED_OPERATOR.
 

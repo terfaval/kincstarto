@@ -39,7 +39,7 @@ test('repo HTTP reads have instrumented zero Vercel Blob IO with configured dumm
       const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line);
       if (match) env[match[1]] = '';
     }
-    Object.assign(env, { NODE_ENV: 'production', KCL_BLOB_PROBE_FILE: log,
+    Object.assign(env, { NODE_ENV: 'production', ADMIN_KEY: 'kcl-repo-blob-fixture', ADMIN_PASSWORD: '', KCL_BLOB_PROBE_FILE: log,
       NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --require=${probe}`.trim(),
       KCL_LOCAL_MODE: '', KCL_WORKSPACE_DIR: '', KCL_SHIORI_REPO_READ: '1',
       KCL_KAORI_REPO_READ: '1', KCL_YASURAGI_REPO_READ: '1', KCL_YASURAGI_GRADUAL_READ: '',
@@ -63,6 +63,8 @@ test('repo HTTP reads have instrumented zero Vercel Blob IO with configured dumm
         `${path} returned an unexpected status: ${response.status}`);
       await response.arrayBuffer();
     }
+    const cookie = `kinc_admin_session=${createAdminSession(env.ADMIN_KEY, false)}`;
+    assert.equal((await fetch(`${base}/yasuragi`, { headers: { Cookie: cookie } })).status, 200);
     const calls = await readFile(log, 'utf8');
     assert.ok((calls.match(/^probe-ready$/gm) ?? []).length >= 2, 'HTTP server did not load network probe');
     assert.equal(count(calls), 1, 'no additional Vercel Blob SDK fetch may occur in repo mode');
@@ -106,7 +108,12 @@ test('local HTTP admin and logged-out boundaries avoid Blob with configured dumm
     assert.ok(up, 'local Next fixture did not start');
     const cookie = `kinc_admin_session=${createAdminSession(env.ADMIN_KEY, false)}`;
     assert.equal((await fetch(`${base}/api/admin/kcl/yasuragi/accepted`)).status, 401);
-    assert.equal((await fetch(`${base}/api/admin/kcl/yasuragi/accepted`, { headers: { Cookie: cookie } })).status, 200);
+    let acceptedStatus = 404;
+    for (let attempt = 0; attempt < 10 && acceptedStatus === 404; attempt++) {
+      acceptedStatus = (await fetch(`${base}/api/admin/kcl/yasuragi/accepted`, { headers: { Cookie: cookie } })).status;
+      if (acceptedStatus === 404) await delay(500);
+    }
+    assert.equal(acceptedStatus, 200);
     assert.equal((await fetch(`${base}/api/kaori`)).status, 401);
     assert.equal((await fetch(`${base}/shiori`, { redirect: 'manual' })).status, 307);
     assert.equal((await fetch(`${base}/kaori`, { redirect: 'manual' })).status, 307);
@@ -139,7 +146,7 @@ test('gradual source reaches the explicit legacy Blob read under a blocked netwo
     const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line);
     if (match) env[match[1]] = '';
   }
-  Object.assign(env, { NODE_ENV: 'production', KCL_BLOB_PROBE_FILE: log,
+  Object.assign(env, { NODE_ENV: 'production', ADMIN_KEY: 'kcl-gradual-blob-fixture', ADMIN_PASSWORD: '', KCL_BLOB_PROBE_FILE: log,
     VERCEL_BLOB_API_URL: `http://127.0.0.1:${mockPort}/api/blob`, VERCEL_BLOB_RETRIES: '0',
     NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --require=${probe}`.trim(),
     KCL_LOCAL_MODE: '', KCL_WORKSPACE_DIR: '', KCL_SHIORI_REPO_READ: '', KCL_KAORI_REPO_READ: '',
@@ -166,6 +173,8 @@ test('gradual source reaches the explicit legacy Blob read under a blocked netwo
     const response = await fetch(`${base}/yasuragi`, { signal: AbortSignal.timeout(8000) });
     assert.equal(response.status, 200);
     await response.arrayBuffer();
+    const cookie = `kinc_admin_session=${createAdminSession(env.ADMIN_KEY, false)}`;
+    assert.equal((await fetch(`${base}/yasuragi`, { headers: { Cookie: cookie }, signal: AbortSignal.timeout(8000) })).status, 200);
     const calls = await readFile(log, 'utf8');
     assert.ok(mockCalls > 0, `gradual reader did not reach local legacy Blob fixture: ${serverOutput}`);
     assert.equal(count(calls), 0, 'gradual fixture must not call an external Blob origin');

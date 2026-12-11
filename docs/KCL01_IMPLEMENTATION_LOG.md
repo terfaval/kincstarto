@@ -1,6 +1,12 @@
 # KCL-01 implementációs napló
 
-## Aktuális folytatási pont — C04 forrásmód/HTTP-mátrix (2026-12-11)
+## Aktuális folytatási pont — C04 pozitív repo HTTP-fixture (2026-12-11)
+
+- **IMPLEMENTED/TESTED:** a repo és a gradual mód hitelesített Yasuragi-katalógus GET-kérése bekerült az instrumentált HTTP-próbába. A helyi Next dev szerver átmeneti útvonal-fordítási 404 válaszát a teszt rövid, kizárólag erre az állapotra korlátozott újrapróbálással kezeli. A repo/local/gradual célzott teszt 3/3 PASS. A repo és a local mód nulla Vercel Blob-hívást végez érvényes alakú, nem éles dummy tokenekkel. A gradual mód csak helyi loopback Blob-lista-fixture-t ér el, külső hálózati I/O nélkül.
+- **OPEN_CODE, pontos következő kódlépés:** építs izolált, nem kiadható v1/v2 repo-fixture-t; indítsd a publikus Next olvasót erre a fixture-repóra, és ellenőrizd a pozitív katalógus/adatlap/lejátszó HTTP útvonalakat hitelesített és kijelentkezett módban. Ezután hárommodulos pozitív forrásmód-mátrix, teljes releváns regresszió, TypeScript és production build. A C01 böngészős authoring-visszaút külön nyitott.
+- **BLOCKED_OPERATOR:** valódi read-only hárommodulos leltár, független aláírás, tulajdonosi teljes/mini kipróbálás és döntés, konfigurált valódi forrásazonosság; a C02/C pozitív éles kiadhatósági igazolása nem teljesített. Valódi push/deploy, éles tároló olvasás/írás és forrásváltás tilos.
+
+## Korábbi folytatási pont — C04 forrásmód/HTTP-mátrix (2026-12-11)
 
 - **C04 gradual fixture-szelet:** a `VERCEL_BLOB_API_URL` támogatott SDK-beállítás csak a teszt szerverfolyamatában loopback JSON-fixture API-ra mutat; a Next gradual Yasuragi katalógus HTTP-kérése valóban eléri a legacy v1 `list` utat. Az üres aktív leltárból 200-as katalógus-válasz keletkezik, miközben az instrumentált probe nulla külső Blob-célú hívást lát. A repo/local/gradual célzott HTTP-mátrix együtt 3/3 PASS. Valódi éles Blob-token és -forrás nem szerepelt a próbában. **OPEN_CODE, pontos következő lépés:** a 3/3 C04 szelet célzott checkpoint commitja, majd konzisztens, nem kiadható v1/v2 repo-fixture-rel a pozitív katalógus/adatlap/lejátszó és hitelesített/kijelentkezett mátrix. A C02/C pozitív éles kiadhatóság BLOCKED_OPERATOR marad.
 - **C04 checkpoint:** `9609487`, test-only hálózati zár `e5d2acf`. A preload minden nem loopback `fetch` és `undici.fetch` hívást blokkol. A korábbi közvetlen SDK-mock próbája időtúllépett; a fenti, külön loopback API-val végzett diagnózis és újrapróba oldotta fel ezt a technikai teszthibát.
