@@ -2,7 +2,7 @@
 
 ## Active C02/C positive verification checkpoint — 2026-12-11
 
-C02/B is committed as `7fa8c8c`. C02/C now computes Yasuragi release readiness from the complete signed baseline, approved import, trusted source identity, exact v1/v2 active IDs, current owner receipts and asset dependencies. Reserved fixture/synthetic/test source identities remain release-blocked even if configured as trusted. Negative full-source and legacy fixture regressions, TypeScript, and the token-cleared production build (43/43 static pages) pass. A positive synthetic fixture test that configured `offline-fixture` as trusted live identity was rejected by automatic approval review because it would promote fixture data. The implementation log records the exact next step and operator gates; C02/C is not accepted without a safe positive test. The section below is historical.
+C02/B is committed as `7fa8c8c`; the tested C02/C negative-gate slice is `e58a89f`. C02/C now computes Yasuragi release readiness from the complete signed baseline, approved import, trusted source identity, exact v1/v2 active IDs, current owner receipts and asset dependencies. Reserved fixture/synthetic/test source identities remain release-blocked even if configured as trusted. Negative full-source and legacy fixture regressions, TypeScript, and the token-cleared production build (43/43 static pages) pass. A positive synthetic fixture test that configured `offline-fixture` as trusted live identity was rejected by automatic approval review because it would promote fixture data. The implementation log records the exact next step and operator gates; C02/C is not accepted without a safe positive test. The section below is historical.
 
 ## Previous C02/C checkpoint — 2026-12-11
 
