@@ -8,12 +8,16 @@ import { verifyKclMigrationEvidence, type KclEvidenceBody, type KclSignedEvidenc
 const PATH="kaori/catalog.v1.json";
 const MIGRATION_BASE="kaori/migration-base.json";
 const ordered = <T extends {id:string}>(rows:T[]) => rows.map(row=>({id:row.id,sha:hash(JSON.stringify(row))})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+export function kaoriRecordInventory(value:unknown) {
+  const catalog=Catalog.parse(value); validateLinks(catalog.editorial); validateLinks(catalog.published);
+  const p=catalog.published;
+  return {ingredients:ordered(p.ingredients),methods:ordered(p.methods),teas:ordered(p.teas),preparationProfiles:ordered(p.preparationProfiles)};
+}
 /** Read-only inventory of every native active tea/profile dependency. */
 export function deriveKaoriEvidenceBody(value:unknown,sourceKind:KclEvidenceBody["sourceKind"],sourceIdentity:string,sourceRevision:string):KclEvidenceBody {
   const catalog=Catalog.parse(value); validateLinks(catalog.editorial); validateLinks(catalog.published);
   if(catalog.migrationBaseSha) throw new Error("Kaori source export must be an unmigrated native catalogue");
-  const p=catalog.published;
-  const inventory={ingredients:ordered(p.ingredients),methods:ordered(p.methods),teas:ordered(p.teas),preparationProfiles:ordered(p.preparationProfiles)};
+  const inventory=kaoriRecordInventory(value);
   const activeIds=Object.entries(inventory).flatMap(([kind,rows])=>rows.map(row=>`${kind}:${row.id}`)).sort();
   return {module:"kaori",sourceKind,sourceIdentity,sourceRevision,exportSha:hash(serialize(catalog)),
     inventorySha:hash(JSON.stringify(inventory)),activeIds,assetHashes:{}};
@@ -21,28 +25,28 @@ export function deriveKaoriEvidenceBody(value:unknown,sourceKind:KclEvidenceBody
 async function localProvenance(root:string,catalog:KaoriCatalog,raw:string) {
   const workspace=fileWorkspace(root);
   const base=await workspace.read(MIGRATION_BASE,5_000_000);
-  if(!base||!process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY) return {evidenceVerified:false,liveProvenance:false,migrationBaseSha:null};
+  if(!base||!process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY) return {evidenceVerified:false,liveProvenance:false,migrationBaseSha:null,evidenceReceiptSha:null,sourceExportSha:null,sourceIdentity:null};
   const doc=JSON.parse(base.bytes.toString("utf8")) as {format:string;catalog:unknown;evidence:KclSignedEvidence};
   if(Object.keys(doc).sort().join("|")!=="catalog|evidence|format"||doc.format!=="kcl.kaori.migration-base.v1"||!doc.evidence?.body)
     throw new Error("Invalid Kaori migration base");
   const original=Catalog.parse(doc.catalog);
   const body=doc.evidence.body;
   const expected=deriveKaoriEvidenceBody(original,"operator-live",body.sourceIdentity,body.sourceRevision);
-  verifyKclMigrationEvidence(doc.evidence,expected,process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY);
+  const proof=verifyKclMigrationEvidence(doc.evidence,expected,process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY);
   const baseSha=hash(serialize(original));
-  if(catalog.migrationBaseSha!==base.sha) return {evidenceVerified:false,liveProvenance:false,migrationBaseSha:null};
+  if(catalog.migrationBaseSha!==base.sha) return {evidenceVerified:false,liveProvenance:false,migrationBaseSha:null,evidenceReceiptSha:null,sourceExportSha:null,sourceIdentity:null};
   if(hash(serialize({...catalog,migrationBaseSha:undefined}))!==baseSha) {
     const last=catalog.releases.at(-1);
     if(!last||last.migrationBaseSha!==base.sha||last.nextSha!==hash(serialize(catalog.editorial)))
-      return {evidenceVerified:false,liveProvenance:false,migrationBaseSha:null};
+      return {evidenceVerified:false,liveProvenance:false,migrationBaseSha:null,evidenceReceiptSha:null,sourceExportSha:null,sourceIdentity:null};
     const backup=await workspace.read(last.backupPath,5_000_000);
     if(!backup||backup.sha!==last.previousSha) throw new Error("Kaori migration lineage backup missing or corrupt");
     const before=Catalog.parse(JSON.parse(backup.bytes.toString("utf8")));
     const originalBefore=before.migrationBaseSha===base.sha&&hash(serialize({...before,migrationBaseSha:undefined}))===baseSha;
     if(!originalBefore&&before.releases.at(-1)?.migrationBaseSha!==base.sha)
-      return {evidenceVerified:false,liveProvenance:false,migrationBaseSha:null};
+      return {evidenceVerified:false,liveProvenance:false,migrationBaseSha:null,evidenceReceiptSha:null,sourceExportSha:null,sourceIdentity:null};
   }
-  return {evidenceVerified:true,liveProvenance:true,migrationBaseSha:base.sha};
+  return {evidenceVerified:true,liveProvenance:true,migrationBaseSha:base.sha,evidenceReceiptSha:proof.receiptSha,sourceExportSha:expected.exportSha,sourceIdentity:expected.sourceIdentity};
 }
 /** Independent offline operator export only; the normal initializer remains fixture-only. */
 export async function initializeVerifiedKaori(value:unknown,evidence:KclSignedEvidence) {
@@ -103,7 +107,7 @@ export async function readKaori() {
   if(!parsed.success)throw new Error("Az éles Kaori katalógus sémája ismeretlen. Import zárolva.");
   validateLinks(parsed.data.editorial);
   validateLinks(parsed.data.published);
-  return {catalog:parsed.data,sha:hash(raw),etag:meta.etag,raw,evidenceVerified:false,liveProvenance:false,migrationBaseSha:null};
+  return {catalog:parsed.data,sha:hash(raw),etag:meta.etag,raw,evidenceVerified:false,liveProvenance:false,migrationBaseSha:null,evidenceReceiptSha:null,sourceExportSha:null,sourceIdentity:null};
 }
 /** One-time explicit admin initialization; never called during GET or via the public route. */
 export async function initializeKaori() {

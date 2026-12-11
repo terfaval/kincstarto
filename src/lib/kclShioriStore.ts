@@ -20,14 +20,22 @@ type Stored = { format: "kcl.shiori.workspace.v1"; source: Source; savedAt: stri
   taskReceipts?: ShioriTaskReceipt[]; migrationBaseSha?: string };
 
 /** Read-only inventory body derived from a complete public Shiori source export. */
+export function shioriRecordInventory(value: unknown) {
+  const library = parseKclPublicShiori(value);
+  const books = library.books.map(book => ({ id: book.id, sha: hash(JSON.stringify(book)) })).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const paths = (library.paths ?? []).map(path => ({ id: path.id, sha: hash(JSON.stringify(path)) })).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const themes = library.thematic_pills.map(pill => ({ id: pill.slug, sha: hash(JSON.stringify(pill)) })).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const tags = Object.entries(library.tag_labels ?? {}).map(([id, label]) => ({ id, sha: hash(JSON.stringify({ id, label })) }))
+    .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  return { books, paths, themes, tags };
+}
 export function deriveShioriEvidenceBody(value: unknown, sourceKind: KclEvidenceBody["sourceKind"], sourceIdentity: string,
   sourceRevision: string): KclEvidenceBody {
   const library = parseKclPublicShiori(value);
   const raw = publicShioriJson(library);
-  const books = library.books.map(book => ({ id: book.id, sha: hash(JSON.stringify(book)) })).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-  const paths = (library.paths ?? []).map(path => ({ id: path.id, sha: hash(JSON.stringify(path)) })).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const inventory = shioriRecordInventory(value);
   return { module: "shiori", sourceKind, sourceIdentity, sourceRevision, exportSha: hash(raw),
-    inventorySha: hash(JSON.stringify({ books, paths })), activeIds: books.map(book => book.id), assetHashes: {} };
+    inventorySha: hash(JSON.stringify(inventory)), activeIds: inventory.books.map(book => book.id), assetHashes: {} };
 }
 
 function lostField(source: unknown, parsed: unknown): boolean {

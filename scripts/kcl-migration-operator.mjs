@@ -1,0 +1,65 @@
+/** Offline signed-export verification and explicitly approved local import. Never opens a live source. */
+import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+import { createKclWorkspaceBackup } from '../src/lib/kclWorkspaceBackup.ts';
+import { fileWorkspace, kclLocalRoot } from '../src/lib/kclWorkspace.ts';
+import { verifyKclMigrationEvidence } from '../src/lib/kclMigrationEvidence.ts';
+import { initializeVerifiedKclShiori } from '../src/lib/kclShioriStore.ts';
+import { initializeVerifiedKaori } from '../src/features/kaori/lib/store.ts';
+import { initializeKclV1Migration } from '../src/lib/kclYasuragiV1.ts';
+import { readKclMigrationSource } from './kcl-migration-source.mjs';
+
+const [action, module, sourcePath, evidencePath, approvedReceiptSha, backupPath, extra] = process.argv.slice(2);
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+if (!['inspect', 'import'].includes(action) || !['shiori', 'kaori', 'yasuragi'].includes(module) ||
+    !sourcePath || !evidencePath || extra !== undefined ||
+    (action === 'inspect' && (approvedReceiptSha !== undefined || backupPath !== undefined)) ||
+    (action === 'import' && (!/^[a-f0-9]{64}$/.test(approvedReceiptSha ?? '') || !backupPath))) {
+  process.stderr.write('Usage: kcl-migration-operator <inspect|import> <module> <source.json> <evidence.json> [approved-receipt-sha backup-root]\n');
+  process.exitCode = 2;
+} else try {
+  const key = process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY;
+  if (!key) throw new Error('Independent audit public key is required');
+  const evidenceBytes = await readFile(evidencePath);
+  if (evidenceBytes.length > 20_000) throw new Error('Evidence exceeds bound');
+  const evidence = JSON.parse(evidenceBytes.toString('utf8'));
+  if (evidence?.body?.module !== module || evidence?.body?.sourceKind !== 'operator-live')
+    throw new Error('Operator evidence module or source kind mismatch');
+  const { source, images, body, inventory } = await readKclMigrationSource(module, sourcePath, 'operator-live',
+    evidence.body.sourceIdentity, evidence.body.sourceRevision);
+  const proof = verifyKclMigrationEvidence(evidence, body, key);
+  if (!proof.releaseEligible) throw new Error('Operator source proof required');
+  const report = { module, sourceIdentity: body.sourceIdentity, sourceRevision: body.sourceRevision,
+    exportSha: body.exportSha, inventorySha: body.inventorySha, activeIds: body.activeIds,
+    assetHashes: body.assetHashes, receiptSha: proof.receiptSha, records: inventory.records,
+    releaseEligible: false, requiresOperatorApproval: true };
+  if (action === 'inspect') process.stdout.write(`${JSON.stringify(report)}\n`);
+  else {
+    if (approvedReceiptSha !== proof.receiptSha) throw new Error('Explicit approved receipt SHA mismatch');
+    const root = kclLocalRoot();
+    if (!root) throw new Error('Explicit non-production KCL local mode required');
+    const workspace = fileWorkspace(root);
+    const keys = module === 'shiori' ? ['shiori/library.json', 'shiori/migration-base.json'] :
+      module === 'kaori' ? ['kaori/catalog.v1.json', 'kaori/migration-base.json'] : ['yasuragi/v1-migration.json'];
+    for (const objectKey of keys) if (await workspace.read(objectKey)) throw new Error(`Existing local content blocks import: ${objectKey}`);
+    const pendingKey = `migration/${module}-${proof.receiptSha}.pending.json`;
+    const receiptKey = `migration/${module}-${proof.receiptSha}.receipt.json`;
+    if (await workspace.read(pendingKey) || await workspace.read(receiptKey)) throw new Error('Migration attempt already exists; inspect recovery state');
+    await createKclWorkspaceBackup(root, backupPath);
+    const backupSha = hash(await readFile(join(backupPath, 'manifest.json')));
+    await workspace.create(pendingKey, Buffer.from(JSON.stringify({ format: 'kcl.migration-attempt.v1',
+      module, receiptSha: proof.receiptSha, backupSha, sourceExportSha: body.exportSha, startedAt: new Date().toISOString() })));
+    let imported;
+    if (module === 'shiori') imported = await initializeVerifiedKclShiori(root, source, evidence);
+    else if (module === 'kaori') imported = await initializeVerifiedKaori(source, evidence);
+    else imported = await initializeKclV1Migration(source.releases, source.expectedActiveIds, images, 'verified-live', evidence);
+    if (!imported?.evidenceVerified || !imported?.liveProvenance) throw new Error('Imported source failed provenance readback');
+    await workspace.create(receiptKey, Buffer.from(JSON.stringify({ format: 'kcl.migration-import.v1', module,
+      receiptSha: proof.receiptSha, backupSha, sourceExportSha: body.exportSha, completedAt: new Date().toISOString() })));
+    process.stdout.write(`${JSON.stringify({ imported: true, module, receiptSha: proof.receiptSha, backupSha })}\n`);
+  }
+} catch (error) {
+  process.stderr.write(`KCL operator migration failed: ${error instanceof Error ? error.message : 'unknown error'}\n`);
+  process.exitCode = 1;
+}

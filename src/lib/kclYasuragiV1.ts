@@ -31,6 +31,11 @@ function validateReleases(releases: PublicRelease[], expectedIds: string[]) {
   for (const release of releases) if (!validRelease(release, release.practiceId, release.releaseId)) throw new Error("Invalid native v1 release");
   return digest(JSON.stringify(releases.map(release => ({ id: release.practiceId, sha: digestRelease(release) })).sort((a, b) => a.id.localeCompare(b.id))));
 }
+export function yasuragiV1RecordInventory(releases: PublicRelease[], expectedActiveIds: string[]) {
+  validateReleases(releases, expectedActiveIds);
+  return { practices: releases.map(release => ({ id: release.practiceId, sha: digestRelease(release) }))
+    .sort((a, b) => a.id.localeCompare(b.id)) };
+}
 function imageRefs(releases: PublicRelease[]) {
   return [...new Set(releases.flatMap(release => Object.values(release.poses).map(pose => pose.imageUrl)))].sort();
 }

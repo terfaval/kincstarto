@@ -1,5 +1,9 @@
 # Kincstarto - development handoff
 
+## Active C02 checkpoint — 2026-12-11
+
+This round is restricted to C02. The current checkout adds a three-module offline inventory → dry plan path, separately signed operator-export verification, and an explicitly approved local import CLI with backup, pending/completed receipts and provenance readback. The normal Kaori release gate additionally requires a configured trusted source identity; synthetic fixtures remain closed. C02 is still open for full Shiori cover/history inventory, Yasuragi v1/v2 provenance and real operator source evidence. The exact next code step, tested scope and operator gates are at the top of `docs/KCL01_IMPLEMENTATION_LOG.md`. Local development, exact staging and verified local developer commits are allowed. Real push, deploy, live storage IO and live source switching remain prohibited. The older checkpoint below is historical.
+
 ## Current KCL-01 checkpoint — 2026-12-10, C01–C04 integration in progress
 
 Current authorization: local development, tests, exact-path staging, and verified local developer checkpoint commits on main are permitted. This supersedes historical no-commit instructions. Real push, deploy, live storage reads/writes, and live source switching remain prohibited. Product release actions still require their own approval gates.

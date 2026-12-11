@@ -38,6 +38,24 @@ Az izolált fixture-próba: `node --experimental-strip-types --import ./scripts/
 
 ## Shiori helyi átvétel és száraz kiadásjelölt
 
+### Aktuális C02 operátori út (2026-12-11)
+
+A read-only offline CLI a Shiori könyv-, útvonal-, téma- és címkerekordjait, a Kaori elfogadott tea/profil/összetevő/módszer rekordjait, valamint a Yasuragi v1 aktív gyakorlásait és képhash-eit leltározza. Az `operator-live` módhoz külön Ed25519 aláírt exportbizonyíték és előre konfigurált `KCL_MIGRATION_AUDIT_PUBLIC_KEY` kell. A CLI sem élő tárolót nem olvas, sem aláírást nem készít. A száraz terv minden esetben `releaseEligible=false`.
+
+```powershell
+node --experimental-strip-types --import ./scripts/qa/kaori-ts-import-hook.mjs --experimental-loader ./scripts/qa/shiori-cover-test-loader.mjs scripts/kcl-migration-inventory.mjs shiori 'C:\absolute\source.json' operator-live 'trusted-source-id' 'source-revision' 'C:\absolute\evidence.json'
+node --experimental-strip-types --experimental-loader ./scripts/qa/shiori-cover-test-loader.mjs scripts/kcl-migration-plan.mjs 'C:\absolute\new-inventory.json' 'C:\absolute\previous-inventory.json'
+node --experimental-strip-types --import ./scripts/qa/kaori-ts-import-hook.mjs --experimental-loader ./scripts/qa/shiori-cover-test-loader.mjs scripts/kcl-migration-operator.mjs inspect shiori 'C:\absolute\source.json' 'C:\absolute\evidence.json'
+# Csak külön operátori döntés, egyező receiptSha, új backupcél és üres helyi modulcél esetén:
+node --experimental-strip-types --import ./scripts/qa/kaori-ts-import-hook.mjs --experimental-loader ./scripts/qa/shiori-cover-test-loader.mjs scripts/kcl-migration-operator.mjs import shiori 'C:\absolute\source.json' 'C:\absolute\evidence.json' '<approved-receiptSha>' 'C:\absolute\new-backup-root'
+```
+
+Az `import` az explicit nem-production helyi mód külső munkatáráról előzetes hash-manifestes backupot készít, privát pending nyugtát ír, a natív állományt visszaolvassa, majd append-only sikeres nyugtát ír. Megszakadt importnál nincs vak újrapróbálás: a pending nyugtát és a backupot kell vizsgálni. Ugyanez a parancs `kaori` és `yasuragi` modullal is használható; Yasuraginál a bundle minden hivatkozott képet helyi fájlban tartalmaz. A normál Kaori kiadási kapu ezen felül az előre konfigurált `KCL_KAORI_TRUSTED_SOURCE_ID` egyezését és teljes elfogadott gráfot követel. Szintetikus tesztkulcs és fixture mellett ez a kapu zárt.
+
+**Külső kapu:** tényleges read-only operátori export és független aláírás; Shiorinál az aktív borító/ledger és személyesadat-elválasztás, Yasuraginál a teljes v1/v2 ID-/póz-/eszköz-/kép-/elfogadási leltár, Kaorinál a teljes editorial/published gráf, mértékegység-források és éles forrásazonosság igazolása. Valódi import, kiadás és forrásváltás ebben a körben nem történt.
+
+Az alábbi korábbi leírás az import CLI bevezetése előtti állapotot rögzíti; a parancsokra és jogosultságokra az aktuális C02 rész az irányadó.
+
 A Shiori offline, natív publikus katalógusból a `deriveShioriEvidenceBody` számolja a könyv-/útvonal-ID és rekordhash leltárt. Az `initializeVerifiedKclShiori` csak az ettől függetlenül aláírt `kcl.migration-evidence.v1` és a megbízható `KCL_MIGRATION_AUDIT_PUBLIC_KEY` mellett inicializálhat új, üres külső munkatárat; az eredeti alap és aláírás külön hash-kötötten marad. Ez jelenleg szerveroldali integrációs függvény, nincs normál operátori import API vagy CLI. A szintetikus tesztkulcs és fixture nem valós leltárbizonyíték. Az aktív borítók teljességének igazolása és a Shiori kiadási readiness továbbra is nyitott.
 
 A Kaori offline, natív katalógusából a `deriveKaoriEvidenceBody` számolja a teljes export és a publikált tea/profil/összetevő/módszer leltár hashét. Az `initializeVerifiedKaori` ugyanilyen független aláírt bizonyítékkal, csak explicit helyi módban és új, üres munkatárban hoz létre egyszeri alapot. A helyi katalógus és a későbbi CAS-kiadási nyugták az alap SHA-ját hordozzák; jelölő nélküli fixture vagy sérült utolsó backup nem igazolható. Normál import API/CLI, valós operátori export és Kaori kiadási readiness még nincs.
