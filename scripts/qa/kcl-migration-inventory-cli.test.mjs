@@ -59,10 +59,10 @@ test('offline CLI exports validated read-only inventory bodies for Shiori, Kaori
       assert.equal(result.body.module, module);
       assert.equal(result.body.sourceKind, 'fixture');
       assert.equal(result.body.activeIds.length, expectedCount);
-      assert.equal(Object.keys(result.records).length, module === 'kaori' || module === 'shiori' ? 4 : 1);
+      assert.equal(Object.keys(result.records).length, module === 'kaori' ? 8 : module === 'shiori' ? 4 : 1);
       assert.deepEqual(planKclMigration(result, result).records, { added: [], changed: [], removed: [] });
       const firstImport = planKclMigration(result);
-      assert.equal(firstImport.records.added.length, module === 'shiori' ? shiori.books.length + (shiori.paths?.length ?? 0) + (shiori.thematic_pills?.length ?? 0) + Object.keys(shiori.tag_labels ?? {}).length : expectedCount);
+      assert.equal(firstImport.records.added.length, module === 'shiori' ? shiori.books.length + (shiori.paths?.length ?? 0) + (shiori.thematic_pills?.length ?? 0) + Object.keys(shiori.tag_labels ?? {}).length : module === 'kaori' ? 20 : expectedCount);
       assert.equal(firstImport.releaseEligible, false);
       const liveBody = { ...result.body, sourceKind: 'operator-live' };
       const signed = { format: 'kcl.migration-evidence.v1', body: liveBody,

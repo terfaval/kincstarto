@@ -7,7 +7,8 @@ const HASH = /^[a-f0-9]{64}$/;
 type Row = { id: string; sha: string };
 type Records = Record<string, Row[]>;
 type Inventory = { format: "kcl.migration-inventory.v1"; body: KclEvidenceBody; records: Records; releaseEligible: false };
-const groups = { shiori: ["books", "paths", "themes", "tags"], kaori: ["ingredients", "methods", "teas", "preparationProfiles"],
+const groups = { shiori: ["books", "paths", "themes", "tags"], kaori: ["ingredients", "methods", "teas", "preparationProfiles",
+  "editorialIngredients", "editorialMethods", "editorialTeas", "editorialPreparationProfiles"],
   yasuragi: ["practices"] } as const;
 function inspect(value: unknown): Inventory {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid migration inventory");
@@ -31,7 +32,7 @@ function inspect(value: unknown): Inventory {
   if (sha(inventoryBytes) !== record.body.inventorySha) throw new Error("Migration inventory hash mismatch");
   const ids = record.body.module === "shiori" ? record.records.books.map(row => row.id) :
     record.body.module === "yasuragi" ? record.records.practices.map(row => row.id).sort() :
-      names.flatMap(name => record.records[name].map(row => `${name}:${row.id}`)).sort();
+      names.filter(name => !name.startsWith("editorial")).flatMap(name => record.records[name].map(row => `${name}:${row.id}`)).sort();
   if (ids.join("|") !== record.body.activeIds.join("|")) throw new Error("Migration active ID inventory mismatch");
   return record;
 }

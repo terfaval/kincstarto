@@ -40,7 +40,7 @@ Az izolált fixture-próba: `node --experimental-strip-types --import ./scripts/
 
 ### Aktuális C02 operátori út (2026-12-11)
 
-A read-only offline CLI a Shiori könyv-, útvonal-, téma- és címkerekordjait, a Kaori elfogadott tea/profil/összetevő/módszer rekordjait, valamint a Yasuragi v1 aktív gyakorlásait és képhash-eit leltározza. Az `operator-live` módhoz külön Ed25519 aláírt exportbizonyíték és előre konfigurált `KCL_MIGRATION_AUDIT_PUBLIC_KEY` kell. A CLI sem élő tárolót nem olvas, sem aláírást nem készít. A száraz terv minden esetben `releaseEligible=false`.
+A read-only offline CLI a Shiori könyv-, útvonal-, téma- és címkerekordjait, a Kaori publikált és editorial tea/profil/összetevő/módszer rekordjait, valamint a Yasuragi v1 aktív gyakorlásait és képhash-eit leltározza. Az `operator-live` módhoz külön Ed25519 aláírt exportbizonyíték és előre konfigurált `KCL_MIGRATION_AUDIT_PUBLIC_KEY` kell. A CLI sem élő tárolót nem olvas, sem aláírást nem készít. A száraz terv minden esetben `releaseEligible=false`.
 
 ```powershell
 node --experimental-strip-types --import ./scripts/qa/kaori-ts-import-hook.mjs --experimental-loader ./scripts/qa/shiori-cover-test-loader.mjs scripts/kcl-migration-inventory.mjs shiori 'C:\absolute\source.json' operator-live 'trusted-source-id' 'source-revision' 'C:\absolute\evidence.json'

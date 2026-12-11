@@ -10,15 +10,18 @@ const MIGRATION_BASE="kaori/migration-base.json";
 const ordered = <T extends {id:string}>(rows:T[]) => rows.map(row=>({id:row.id,sha:hash(JSON.stringify(row))})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
 export function kaoriRecordInventory(value:unknown) {
   const catalog=Catalog.parse(value); validateLinks(catalog.editorial); validateLinks(catalog.published);
-  const p=catalog.published;
-  return {ingredients:ordered(p.ingredients),methods:ordered(p.methods),teas:ordered(p.teas),preparationProfiles:ordered(p.preparationProfiles)};
+  const p=catalog.published,e=catalog.editorial;
+  return {ingredients:ordered(p.ingredients),methods:ordered(p.methods),teas:ordered(p.teas),preparationProfiles:ordered(p.preparationProfiles),
+    editorialIngredients:ordered(e.ingredients),editorialMethods:ordered(e.methods),editorialTeas:ordered(e.teas),
+    editorialPreparationProfiles:ordered(e.preparationProfiles)};
 }
 /** Read-only inventory of every native active tea/profile dependency. */
 export function deriveKaoriEvidenceBody(value:unknown,sourceKind:KclEvidenceBody["sourceKind"],sourceIdentity:string,sourceRevision:string):KclEvidenceBody {
   const catalog=Catalog.parse(value); validateLinks(catalog.editorial); validateLinks(catalog.published);
   if(catalog.migrationBaseSha) throw new Error("Kaori source export must be an unmigrated native catalogue");
   const inventory=kaoriRecordInventory(value);
-  const activeIds=Object.entries(inventory).flatMap(([kind,rows])=>rows.map(row=>`${kind}:${row.id}`)).sort();
+  const activeIds=Object.entries(inventory).filter(([kind])=>!kind.startsWith("editorial"))
+    .flatMap(([kind,rows])=>rows.map(row=>`${kind}:${row.id}`)).sort();
   return {module:"kaori",sourceKind,sourceIdentity,sourceRevision,exportSha:hash(serialize(catalog)),
     inventorySha:hash(JSON.stringify(inventory)),activeIds,assetHashes:{}};
 }
