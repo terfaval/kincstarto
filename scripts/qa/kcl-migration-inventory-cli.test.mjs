@@ -36,6 +36,16 @@ test('offline CLI exports validated read-only inventory bodies for Shiori, Kaori
     await mkdir(workspaceRoot);
     const shiori = JSON.parse(await readFile('data/spirit/library.json', 'utf8'));
     await writeFile(join(dir, 'shiori.json'), publicShioriJson(shiori));
+    const privateShiori = structuredClone(shiori);
+    privateShiori.books[0].notes = 'PRIVATE_FIXTURE_NOTE_MUST_NOT_LEAK';
+    await writeFile(join(dir, 'shiori-private.json'), JSON.stringify(privateShiori));
+    await assert.rejects(() => run(process.execPath,
+      [...args, 'shiori', join(dir, 'shiori-private.json'), 'fixture', 'offline-shiori', 'rev-1'],
+      { cwd: process.cwd(), timeout: 30000 }), error => {
+      assert.equal(error.stdout, '');
+      assert.doesNotMatch(error.stderr, /PRIVATE_FIXTURE_NOTE_MUST_NOT_LEAK/);
+      return true;
+    });
     await writeFile(join(dir, 'kaori.json'), JSON.stringify(nativeKaori()));
     const ref = 'https://example.public.blob.vercel-storage.com/legacy-pose.png';
     const poseId = 'pose_fixture';
@@ -130,6 +140,11 @@ test('offline CLI exports validated read-only inventory bodies for Shiori, Kaori
       { cwd: process.cwd(), timeout: 30000 }), /invalid|incomplete/i);
     const unsafe = JSON.parse(await readFile(join(dir, 'yasuragi.json'), 'utf8'));
     unsafe.imageFiles[ref] = '../outside.png';
+    await writeFile(join(dir, 'yasuragi.json'), JSON.stringify(unsafe));
+    await assert.rejects(() => run(process.execPath, [...args, 'yasuragi', join(dir, 'yasuragi.json'), 'fixture', 'offline-yasuragi', 'rev-1'],
+      { cwd: process.cwd(), timeout: 30000 }), /invalid|incomplete/i);
+    unsafe.imageFiles[ref] = 'pose.png';
+    unsafe.expectedActiveIds = ['legacy_fixture', 'legacy_fixture'];
     await writeFile(join(dir, 'yasuragi.json'), JSON.stringify(unsafe));
     await assert.rejects(() => run(process.execPath, [...args, 'yasuragi', join(dir, 'yasuragi.json'), 'fixture', 'offline-yasuragi', 'rev-1'],
       { cwd: process.cwd(), timeout: 30000 }), /invalid|incomplete/i);
