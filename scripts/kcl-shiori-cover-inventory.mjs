@@ -44,6 +44,6 @@ if (!bundlePath || extra !== undefined || evidencePath && !process.env.KCL_MIGRA
     process.stdout.write(`${JSON.stringify(full)}\n`);
   }
 } catch (error) {
-  process.stderr.write(`Shiori cover inventory rejected: ${error instanceof Error ? error.message : 'unknown error'}\n`);
+  process.stderr.write('Shiori cover inventory rejected; source or evidence is invalid.\n');
   process.exitCode = 1;
 }

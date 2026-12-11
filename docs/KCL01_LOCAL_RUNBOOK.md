@@ -2,6 +2,10 @@
 
 Állapot: fejlesztés alatt. Az éles leltárból történő átvétel, hárommodulos kiadás és forrásváltás nincs végrehajtva. A mérföldkövek pontos állapota a [KCL01_IMPLEMENTATION_LOG.md](./KCL01_IMPLEMENTATION_LOG.md) fájlban van.
 
+Az offline migrációs CLI-k hibás forrás vagy bizonyíték esetén szándékosan nem írják ki a parser és a natív validátor eredeti hibaüzenetét: az privát forrásrészletet tartalmazhat. Sikertelen `inspect`/`import` után a helyi forrásbundle-t, a jóváhagyott receipt SHA-t és az esetleges privát pending nyugtát külön ellenőrizd; stderr naplót ne tekints részletes leltárnak. A hárommodulos `records` export → száraz plan út és a signed import már megvan. A Yasuragi v2 teljes éles forrás- és acceptance-proveniencia még nyitott; fixture nyugta nem kiadható.
+
+Az operátori import üres helyi modulcélt igényel. A Shiori `shiori/` és privát cover-studio névterét, a Kaori `kaori/`, a Yasuragi `yasuragi/` névterét rekurzívan ellenőrzi. Egy meglévő szerkesztői fájl vagy symlink a backup és az importnyugta előtt megállítja a műveletet; a korábbi munkát külön migrációs konfliktusként kell kezelni.
+
 ## Tartós kiadásjelölt és izolált Git-próba
 
 - A hitelesített `/admin/kcl-release` előnézet továbbra is csak olvas; a külön **Jelölt befagyasztása** gomb a `POST /api/admin/kcl/release` útvonalon, az előnézet pontos SHA-jával és modulválasztásával a külső munkatár `releases/` névterébe ír. A `GET /api/admin/kcl/release?candidateSha=<sha>` restart után hash-ellenőrzötten olvassa vissza a journal állapotát. A jelölt SHA-ja alapján az oldalon a journal újra megnyitható.

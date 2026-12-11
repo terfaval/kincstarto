@@ -18,7 +18,8 @@ if (extra !== undefined || !['shiori', 'kaori', 'yasuragi'].includes(module) ||
     verifyKclMigrationEvidence(JSON.parse(evidenceBytes.toString('utf8')), body, process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY);
   }
   process.stdout.write(`${JSON.stringify(inventory)}\n`);
-} catch (error) {
-  process.stderr.write(`KCL offline inventory invalid or incomplete: ${error instanceof Error ? error.message : 'unknown error'}; no output produced.\n`);
+} catch {
+  // Parser and native-validation exceptions can contain fragments of private source bytes.
+  process.stderr.write('KCL offline inventory invalid or incomplete; no output produced.\n');
   process.exitCode = 1;
 }

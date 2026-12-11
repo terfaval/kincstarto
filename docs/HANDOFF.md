@@ -1,6 +1,10 @@
 # Kincstarto - development handoff
 
-## Active C02 checkpoint — 2026-12-11
+## Active C02–C04 checkpoint — 2026-12-11
+
+The actual checkout is clean on `main` and ahead of `origin/main` by 57 local commits at the start of this round. The three-module `records` inventory → dry plan path and signed operator import were already implemented and verified; do not redo them. This round found and fixed a private-source parser excerpt in offline migration CLI error output. The current verification result, exact next code step and operator gates are in the single active section at the top of `docs/KCL01_IMPLEMENTATION_LOG.md`. Real push, deploy, live storage IO and live source switching remain prohibited. The following C02-only checkpoint is historical.
+
+## Previous C02 checkpoint — 2026-12-11
 
 This round is restricted to C02. Local commits `a6f7fbb`, `044ead1`, `45cdfbf`, `7add79b`, `3facb75`, `73e745f` and `0dd2d09` cover three-module offline inventory → dry plan, signed operator-export verification, approved local imports with backup/receipts/readback, Kaori editorial diffs, full native Shiori book+cover migration with guarded readiness, and Yasuragi v1 ID/import-receipt protection. Synthetic fixtures remain release-blocked. Scoped tests, TypeScript and the latest production build pass. C02 is still open for Yasuragi v2 source and acceptance provenance, the final fixture matrix and real operator source evidence. The exact next code step, tested scope and operator gates are at the top of `docs/KCL01_IMPLEMENTATION_LOG.md`. Local development, exact staging and verified local developer commits are allowed. Real push, deploy, live storage IO and live source switching remain prohibited. The older checkpoint below is historical.
 

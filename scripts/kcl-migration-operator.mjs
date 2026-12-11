@@ -1,5 +1,5 @@
 /** Offline signed-export verification and explicitly approved local import. Never opens a live source. */
-import { readFile } from 'node:fs/promises';
+import { lstat, readFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { createKclWorkspaceBackup } from '../src/lib/kclWorkspaceBackup.ts';
@@ -12,6 +12,30 @@ import { readKclMigrationSource } from './kcl-migration-source.mjs';
 
 const [action, module, sourcePath, evidencePath, approvedReceiptSha, backupPath, extra] = process.argv.slice(2);
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+async function hasModuleContent(directory, remaining = { count: 0 }) {
+  try { if ((await lstat(directory)).isSymbolicLink()) return true; }
+  catch (error) { if (error?.code === 'ENOENT') return false; throw error; }
+  let entries;
+  try { entries = await readdir(directory, { withFileTypes: true }); }
+  catch (error) { if (error?.code === 'ENOENT') return false; throw error; }
+  for (const entry of entries) {
+    if (++remaining.count > 20_000 || entry.isSymbolicLink() || !entry.isDirectory()) return true;
+    if (await hasModuleContent(join(directory, entry.name), remaining)) return true;
+  }
+  return false;
+}
+async function assertEmptyModule(root, module) {
+  const paths = module === 'shiori' ? ['shiori', 'private/spirit/cover-studio/v1'] : [module];
+  for (const path of paths) {
+    let current = root;
+    for (const part of path.split('/')) {
+      current = join(current, part);
+      try { if ((await lstat(current)).isSymbolicLink()) throw new Error('Existing local content blocks import'); }
+      catch (error) { if (error?.code !== 'ENOENT') throw error; }
+    }
+    if (await hasModuleContent(current)) throw new Error('Existing local content blocks import');
+  }
+}
 if (!['inspect', 'import'].includes(action) || !['shiori', 'kaori', 'yasuragi'].includes(module) ||
     !sourcePath || !evidencePath || extra !== undefined ||
     (action === 'inspect' && (approvedReceiptSha !== undefined || backupPath !== undefined)) ||
@@ -42,6 +66,7 @@ if (!['inspect', 'import'].includes(action) || !['shiori', 'kaori', 'yasuragi'].
     const root = kclLocalRoot();
     if (!root) throw new Error('Explicit non-production KCL local mode required');
     const workspace = fileWorkspace(root);
+    await assertEmptyModule(root, module);
     const keys = module === 'shiori' ? ['shiori/library.json', 'shiori/migration-base.json', 'private/spirit/cover-studio/v1/registry.json'] :
       module === 'kaori' ? ['kaori/catalog.v1.json', 'kaori/migration-base.json'] : ['yasuragi/v1-migration.json'];
     for (const objectKey of keys) if (await workspace.read(objectKey)) throw new Error(`Existing local content blocks import: ${objectKey}`);
@@ -49,6 +74,7 @@ if (!['inspect', 'import'].includes(action) || !['shiori', 'kaori', 'yasuragi'].
     const receiptKey = `migration/${module}-${proof.receiptSha}.receipt.json`;
     if (await workspace.read(pendingKey) || await workspace.read(receiptKey)) throw new Error('Migration attempt already exists; inspect recovery state');
     await createKclWorkspaceBackup(root, backupPath);
+    await assertEmptyModule(root, module);
     const backupSha = hash(await readFile(join(backupPath, 'manifest.json')));
     await workspace.create(pendingKey, Buffer.from(JSON.stringify({ format: 'kcl.migration-attempt.v1',
       module, receiptSha: proof.receiptSha, backupSha, sourceExportSha: body.exportSha, startedAt: new Date().toISOString() })));
@@ -64,6 +90,12 @@ if (!['inspect', 'import'].includes(action) || !['shiori', 'kaori', 'yasuragi'].
     process.stdout.write(`${JSON.stringify({ imported: true, module, receiptSha: proof.receiptSha, backupSha })}\n`);
   }
 } catch (error) {
-  process.stderr.write(`KCL operator migration failed: ${error instanceof Error ? error.message : 'unknown error'}\n`);
+  // Do not echo parser excerpts or private source fields into an operator terminal log.
+  const reason = error instanceof Error && /^Explicit approved receipt SHA mismatch$/.test(error.message)
+    ? 'Explicit approved receipt SHA mismatch'
+    : error instanceof Error && /^Existing local content blocks import(?:: |$)/.test(error.message)
+      ? 'Existing local content blocks import'
+      : 'source, evidence or recovery state invalid';
+  process.stderr.write(`KCL operator migration failed: ${reason}.\n`);
   process.exitCode = 1;
 }

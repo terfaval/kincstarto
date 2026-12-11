@@ -50,6 +50,14 @@ test('offline CLI exports validated read-only inventory bodies for Shiori, Kaori
       assert.doesNotMatch(error.stderr, /PRIVATE_FIXTURE_NOTE_MUST_NOT_LEAK/);
       return true;
     });
+    await writeFile(join(dir, 'malformed-private.json'), 'PRIVATE_MALFORMED_SOURCE_MUST_NOT_LEAK');
+    await assert.rejects(() => run(process.execPath,
+      [...args, 'shiori', join(dir, 'malformed-private.json'), 'fixture', 'offline-shiori', 'rev-1'],
+      { cwd: process.cwd(), timeout: 30000 }), error => {
+      assert.equal(error.stdout, '');
+      assert.doesNotMatch(error.stderr, /PRIVATE_MALFORMED_SOURCE_MUST_NOT_LEAK/);
+      return true;
+    });
     await writeFile(join(dir, 'kaori.json'), JSON.stringify(nativeKaori()));
     const ref = 'https://example.public.blob.vercel-storage.com/legacy-pose.png';
     const poseId = 'pose_fixture';
@@ -92,12 +100,30 @@ test('offline CLI exports validated read-only inventory bodies for Shiori, Kaori
       const operatorArgs = [...args.slice(0, -1), 'scripts/kcl-migration-operator.mjs'];
       const operatorEnv = { ...process.env, NODE_ENV: 'development', KCL_LOCAL_MODE: '1',
         KCL_WORKSPACE_DIR: workspaceRoot, KCL_MIGRATION_AUDIT_PUBLIC_KEY: auditKey };
+      if (module === 'shiori') await assert.rejects(() => run(process.execPath,
+        [...operatorArgs, 'inspect', module, join(dir, 'malformed-private.json'), evidencePath],
+        { cwd: process.cwd(), timeout: 30000, env: operatorEnv }), error => {
+        assert.equal(error.stdout, '');
+        assert.doesNotMatch(error.stderr, /PRIVATE_MALFORMED_SOURCE_MUST_NOT_LEAK/);
+        return true;
+      });
       const inspect = JSON.parse((await run(process.execPath,
         [...operatorArgs, 'inspect', module, join(dir, `${module}.json`), evidencePath],
         { cwd: process.cwd(), timeout: 30000, env: operatorEnv })).stdout);
       assert.equal(inspect.releaseEligible, false);
       assert.match(inspect.receiptSha, /^[a-f0-9]{64}$/);
       const importArgs = [...operatorArgs, 'import', module, join(dir, `${module}.json`), evidencePath];
+      if (module === 'shiori') {
+        const occupiedRoot = join(dir, 'occupied-shiori-workspace');
+        const preexisting = join(occupiedRoot, 'private', 'spirit', 'cover-studio', 'v1', 'nested', 'editorial.json');
+        await mkdir(join(occupiedRoot, 'private', 'spirit', 'cover-studio', 'v1', 'nested'), { recursive: true });
+        await writeFile(preexisting, 'keep-editorial-work');
+        const occupiedBackup = join(dir, 'occupied-shiori-backup');
+        await assert.rejects(() => run(process.execPath, [...importArgs, inspect.receiptSha, occupiedBackup],
+          { cwd: process.cwd(), timeout: 30000, env: { ...operatorEnv, KCL_WORKSPACE_DIR: occupiedRoot } }), /existing local content/i);
+        assert.equal(await readFile(preexisting, 'utf8'), 'keep-editorial-work');
+        await assert.rejects(() => readFile(join(occupiedBackup, 'manifest.json')));
+      }
       await assert.rejects(() => run(process.execPath, [...importArgs, '0'.repeat(64), join(dir, `${module}-bad-backup`)],
         { cwd: process.cwd(), timeout: 30000, env: operatorEnv }), /approved receipt SHA mismatch/i);
       assert.equal(await approvedKclMigrationImport(workspaceRoot, module, inspect.receiptSha, liveBody.exportSha), false);
