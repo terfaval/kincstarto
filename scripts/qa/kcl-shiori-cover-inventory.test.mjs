@@ -5,9 +5,12 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { generateKeyPairSync, sign } from 'node:crypto';
 import sharp from 'sharp';
 import { publicShioriJson } from '../../src/lib/shioriPrivateState.ts';
-import { shioriCoverRecordInventory } from '../../src/lib/kclShioriCoverInventory.ts';
+import { shioriCoverRecordInventory, shioriFullMigrationInventory } from '../../src/lib/kclShioriCoverInventory.ts';
+import { canonicalKclEvidence } from '../../src/lib/kclMigrationEvidence.ts';
+import { planKclMigration } from '../../src/lib/kclMigrationPlan.ts';
 import { PREFIX, REGISTRY_PATH, STYLE_VERSION, sha256, revisionId, coverVisibilitySha } from '../../src/features/shiori/covers/core.ts';
 import { createStartup } from '../../src/features/shiori/covers/workflow.ts';
 
@@ -71,6 +74,21 @@ test('native Shiori cover inventory binds active revision, historical ledger and
     const report = JSON.parse((await run(process.execPath, [...cli, bundlePath], { cwd: process.cwd(), timeout: 30000 })).stdout);
     assert.equal(report.releaseEligible, false);
     assert.deepEqual(report.activeByBook, inventory.activeByBook);
+    const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+    const full = shioriFullMigrationInventory(library, inventory, 'operator-live', 'trusted-shiori', 'revision-1');
+    const evidence = { format: 'kcl.migration-evidence.v1', body: full.body,
+      signature: sign(null, Buffer.from(canonicalKclEvidence(full.body)), privateKey).toString('base64') };
+    const evidencePath = join(dir, 'evidence.json');
+    await writeFile(evidencePath, JSON.stringify(evidence));
+    const env = { ...process.env, KCL_MIGRATION_AUDIT_PUBLIC_KEY: publicKey.export({ type: 'spki', format: 'pem' }) };
+    const signedReport = JSON.parse((await run(process.execPath, [...cli, bundlePath, evidencePath],
+      { cwd: process.cwd(), timeout: 30000, env })).stdout);
+    assert.equal(signedReport.releaseEligible, false);
+    assert.equal(signedReport.records.coverRevisions.length, 1);
+    assert.deepEqual(planKclMigration(signedReport, signedReport).records, { added: [], changed: [], removed: [] });
+    await writeFile(evidencePath, JSON.stringify({ ...evidence, body: { ...evidence.body, sourceRevision: 'stale' } }));
+    await assert.rejects(() => run(process.execPath, [...cli, bundlePath, evidencePath],
+      { cwd: process.cwd(), timeout: 30000, env }), /rejected/i);
     objectFiles[`${PREFIX}assets/master/${pngSha}.png`] = '../outside.png';
     await writeFile(bundlePath, JSON.stringify({ format: 'kcl.shiori.cover-export.v1', library, registry, objectFiles }));
     await assert.rejects(() => run(process.execPath, [...cli, bundlePath], { cwd: process.cwd(), timeout: 30000 }), /rejected/i);

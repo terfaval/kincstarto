@@ -54,10 +54,11 @@ Az `import` az explicit nem-production helyi mód külső munkatáráról előze
 
 **Külső kapu:** tényleges read-only operátori export és független aláírás; Shiorinál az aktív borító/ledger és személyesadat-elválasztás, Yasuraginál a teljes v1/v2 ID-/póz-/eszköz-/kép-/elfogadási leltár, Kaorinál a teljes editorial/published gráf, mértékegység-források és éles forrásazonosság igazolása. Valódi import, kiadás és forrásváltás ebben a körben nem történt.
 
-A Shiori külön borítóaudit egy `{ "format":"kcl.shiori.cover-export.v1", "library":<publikus katalógus>, "registry":<natív registry>, "objectFiles": {"spirit/cover-studio/v1/...":"bundle-beli-fájl"} }` alakú, helyi fájlokra mutató bundle-t fogad. Minden hivatkozott exportledger és kép szükséges; a kimenet mindig `releaseEligible=false`. A teljes signed bundle/import integráció még nyitott.
+A Shiori külön borítóaudit egy `{ "format":"kcl.shiori.cover-export.v1", "library":<publikus katalógus>, "registry":<natív registry>, "objectFiles": {"spirit/cover-studio/v1/...":"bundle-beli-fájl"} }` alakú, helyi fájlokra mutató bundle-t fogad. Minden hivatkozott exportledger és kép szükséges; a kimenet mindig `releaseEligible=false`. Opcionális, függetlenül aláírt bizonyítékkal a katalógus és a borítófüggőségek közös, szigorú `kcl.migration-inventory.v1` leltára készül. A kiadható helyi import és readiness ehhez a teljes bundle-höz még nincs bekötve; a katalógus-only aláírás nem igazolja a borítókat.
 
 ```powershell
 node --experimental-strip-types --import ./scripts/qa/kaori-ts-import-hook.mjs --experimental-loader ./scripts/qa/shiori-cover-test-loader.mjs scripts/kcl-shiori-cover-inventory.mjs 'C:\absolute\shiori-cover-bundle.json'
+node --experimental-strip-types --import ./scripts/qa/kaori-ts-import-hook.mjs --experimental-loader ./scripts/qa/shiori-cover-test-loader.mjs scripts/kcl-shiori-cover-inventory.mjs 'C:\absolute\shiori-cover-bundle.json' 'C:\absolute\signed-full-evidence.json'
 ```
 
 Az alábbi korábbi leírás az import CLI bevezetése előtti állapotot rögzíti; a parancsokra és jogosultságokra az aktuális C02 rész az irányadó.

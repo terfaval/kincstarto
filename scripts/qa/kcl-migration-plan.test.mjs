@@ -14,8 +14,8 @@ const receipt = (module, records, assets = {}, revision = 'rev-1') => ({ format:
   records, releaseEligible: false });
 
 test('dry Shiori plan reports exact record and asset changes without making fixtures releasable', () => {
-  const before = receipt('shiori', { books: [row('a', 'old'), row('b', 'same')], paths: [], themes: [row('t', 'same')], tags: [row('x', 'old')] }, { cover_a: sha('old') });
-  const after = receipt('shiori', { books: [row('a', 'new'), row('b', 'same'), row('c', 'add')], paths: [], themes: [row('t', 'same')], tags: [row('x', 'new')] }, { cover_a: sha('new') }, 'rev-2');
+  const before = receipt('shiori', { books: [row('a', 'old'), row('b', 'same')], paths: [], themes: [row('t', 'same')], tags: [row('x', 'old')], coverRevisions: [], coverLedgers: [] }, { cover_a: sha('old') });
+  const after = receipt('shiori', { books: [row('a', 'new'), row('b', 'same'), row('c', 'add')], paths: [], themes: [row('t', 'same')], tags: [row('x', 'new')], coverRevisions: [], coverLedgers: [] }, { cover_a: sha('new') }, 'rev-2');
   const plan = planKclMigration(after, before);
   assert.deepEqual(plan.records, { added: ['books:c'], changed: ['books:a', 'tags:x'], removed: [] });
   assert.deepEqual(plan.assets, { added: [], changed: ['cover_a'], removed: [] });

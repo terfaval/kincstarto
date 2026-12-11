@@ -7,7 +7,7 @@ const HASH = /^[a-f0-9]{64}$/;
 type Row = { id: string; sha: string };
 type Records = Record<string, Row[]>;
 type Inventory = { format: "kcl.migration-inventory.v1"; body: KclEvidenceBody; records: Records; releaseEligible: false };
-const groups = { shiori: ["books", "paths", "themes", "tags"], kaori: ["ingredients", "methods", "teas", "preparationProfiles",
+const groups = { shiori: ["books", "paths", "themes", "tags", "coverRevisions", "coverLedgers"], kaori: ["ingredients", "methods", "teas", "preparationProfiles",
   "editorialIngredients", "editorialMethods", "editorialTeas", "editorialPreparationProfiles"],
   yasuragi: ["practices"] } as const;
 function inspect(value: unknown): Inventory {
@@ -18,9 +18,13 @@ function inspect(value: unknown): Inventory {
     throw new Error("Invalid migration inventory envelope");
   assertKclEvidenceBody(record.body);
   const names = groups[record.body.module];
+  const actualNames = record.records && typeof record.records === "object" && !Array.isArray(record.records) ? Object.keys(record.records) : [];
+  const expected = [...names].sort().join("|");
+  const legacyShiori = record.body.module === "shiori" && actualNames.sort().join("|") === [...groups.shiori.slice(0, 4)].sort().join("|");
   if (!record.records || typeof record.records !== "object" || Array.isArray(record.records) ||
-      Object.keys(record.records).sort().join("|") !== [...names].sort().join("|")) throw new Error("Invalid migration record groups");
-  for (const name of names) {
+      actualNames.sort().join("|") !== expected && !legacyShiori) throw new Error("Invalid migration record groups");
+  if (legacyShiori && Object.keys(record.body.assetHashes).length) throw new Error("Legacy Shiori inventory cannot claim cover assets");
+  for (const name of actualNames) {
     const rows = record.records[name];
     if (!Array.isArray(rows) || rows.some(row => !row || Object.keys(row).sort().join("|") !== "id|sha" ||
         typeof row.id !== "string" || !row.id || typeof row.sha !== "string" || !HASH.test(row.sha)) ||
@@ -32,7 +36,7 @@ function inspect(value: unknown): Inventory {
   if (sha(inventoryBytes) !== record.body.inventorySha) throw new Error("Migration inventory hash mismatch");
   const ids = record.body.module === "shiori" ? record.records.books.map(row => row.id) :
     record.body.module === "yasuragi" ? record.records.practices.map(row => row.id).sort() :
-      names.filter(name => !name.startsWith("editorial")).flatMap(name => record.records[name].map(row => `${name}:${row.id}`)).sort();
+      actualNames.filter(name => !name.startsWith("editorial")).flatMap(name => record.records[name].map(row => `${name}:${row.id}`)).sort();
   if (ids.join("|") !== record.body.activeIds.join("|")) throw new Error("Migration active ID inventory mismatch");
   return record;
 }

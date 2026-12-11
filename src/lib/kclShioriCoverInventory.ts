@@ -3,7 +3,8 @@ import sharp from "sharp";
 import { assertRegistry, PREFIX, sha256, type CoverRegistry } from "@/features/shiori/covers/core";
 import { activeView, legacyVisibilityByRevision, readLedger } from "@/features/shiori/covers/workflow";
 import type { CoverStore } from "@/features/shiori/covers/store";
-import { parseKclPublicShiori } from "./kclShioriStore";
+import { deriveShioriEvidenceBody, parseKclPublicShiori, shioriRecordInventory } from "./kclShioriStore";
+import type { KclEvidenceBody } from "./kclMigrationEvidence";
 
 const roleExtension = { master: "png", composed: "png", preview: "webp", thumbnail: "webp", importedPreview: "webp" } as const;
 const exportId = /^[A-Za-z0-9_-]{1,100}$/;
@@ -59,4 +60,17 @@ export async function shioriCoverRecordInventory(libraryValue: unknown, registry
     activeByBook: Object.fromEntries(Object.entries(registry.activeRevisionByBook).sort(([a], [b]) => a.localeCompare(b))),
     assetHashes: Object.fromEntries(Object.entries(hashes).filter(([path]) => path.includes("/assets/"))
       .sort(([a], [b]) => a.localeCompare(b))) };
+}
+
+/** One signed source identity must cover both the public catalogue and private native cover dependencies. */
+export function shioriFullMigrationInventory(libraryValue: unknown,
+  cover: Awaited<ReturnType<typeof shioriCoverRecordInventory>>,
+  sourceKind: KclEvidenceBody["sourceKind"], sourceIdentity: string, sourceRevision: string) {
+  const catalogue = deriveShioriEvidenceBody(libraryValue, sourceKind, sourceIdentity, sourceRevision);
+  const records = { ...shioriRecordInventory(libraryValue), coverRevisions: cover.revisions, coverLedgers: cover.ledgers };
+  const body: KclEvidenceBody = { ...catalogue,
+    exportSha: sha256(JSON.stringify({ catalogueSha: catalogue.exportSha, registrySha: cover.registrySha,
+      ledgers: cover.ledgers, assets: cover.assetHashes })),
+    inventorySha: sha256(JSON.stringify(records)), assetHashes: cover.assetHashes };
+  return { format: "kcl.migration-inventory.v1" as const, body, records, releaseEligible: false as const };
 }
