@@ -39,7 +39,7 @@ async function localImage(repo: string, ref: string) {
   return bytes;
 }
 
-/** Projects the complete canonical catalogue, including unlinked poses and both native image slots. */
+/** Projects every published native pose, including poses unused by practices. Drafts remain local. */
 export async function projectKclPoseCatalogue(repo: string, poses: readonly Pose[], sourceSha: string) {
   if (!/^[a-f0-9]{64}$/.test(sourceSha)) throw new Error("Invalid pose catalogue revision");
   const rows = PoseSchema.array().max(2000).parse(poses);
@@ -49,10 +49,14 @@ export async function projectKclPoseCatalogue(repo: string, poses: readonly Pose
   for (const pose of rows) {
     if (ids.has(pose.id) || slugs.has(pose.slug)) throw new Error("Duplicate pose ID or slug");
     ids.add(pose.id); slugs.add(pose.slug);
+    if (pose.status !== "active" || pose.content_status !== "published") continue;
+    if (pose.mannequin_angled?.status !== "verified" || !pose.mannequin_angled.asset_ref)
+      throw new Error(`Published pose image is not verified: ${pose.id}`);
     const copy = { ...pose };
     for (const slot of ["mannequin_front", "mannequin_angled"] as const) {
       const current = pose[slot];
       if (!current) continue;
+      if (current.status !== "verified") { copy[slot] = { ...current, asset_ref: null }; continue; }
       const ref = current.asset_ref;
       if (!ref) { copy[slot] = { ...current, asset_ref: null }; continue; }
       const privateMatch = privateRef.exec(ref);
@@ -85,6 +89,9 @@ export async function readRepoKclPoseCatalogue(repo = process.cwd()) {
   const ids = new Set<string>(), slugs = new Set<string>(), checked = new Set<string>();
   for (const pose of poses) {
     if (ids.has(pose.id) || slugs.has(pose.slug)) throw new Error("Duplicate public pose ID or slug");
+    if (pose.status !== "active" || pose.content_status !== "published" ||
+        pose.mannequin_angled?.status !== "verified" || !pose.mannequin_angled.asset_ref)
+      throw new Error("Unpublished pose in public catalogue");
     ids.add(pose.id); slugs.add(pose.slug);
     for (const slot of [pose.mannequin_front, pose.mannequin_angled]) {
       const ref = slot?.asset_ref;

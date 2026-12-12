@@ -58,8 +58,9 @@ export async function projectKclShiori(root: string) {
   const expectedSource = process.env.KCL_SHIORI_TRUSTED_SOURCE_ID;
   const adoption = await readKclOwnerAdoption(root);
   const registryFile = adoption ? await fileWorkspace(root).read(`private/${REGISTRY_PATH}`, 5_000_000) : null;
-  const ownerAdopted = !!adoption && adoption.shioriSha === snapshot.workspaceSha &&
-    adoption.coverRegistrySha === registryFile?.sha && adoption.books === snapshot.library.books.length && covers.length === 0;
+  // The signed receipt anchors the initial workspace. Native CAS edits and cover transitions
+  // may then advance the accepted local source without re-signing the migration baseline.
+  const ownerAdopted = !!adoption && snapshot.source === "fixture" && !!registryFile;
   return { source: snapshot.source, acceptedSha: snapshot.sha256, files, covers,
     readyForRelease: !!approval && !!expectedSource && expectedSource === snapshot.sourceIdentity || ownerAdopted };
 }

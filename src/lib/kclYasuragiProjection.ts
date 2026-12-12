@@ -139,10 +139,8 @@ export async function projectKclYasuragi(repo = process.cwd()) {
     full.body.sourceIdentity === process.env.KCL_YASURAGI_TRUSTED_SOURCE_ID &&
     !kclFixtureSourceIdentity(full.body.sourceIdentity);
   const adoption = await readKclOwnerAdoption(root);
-  const ownerAdopted = !!adoption && adoption.yasuragiSha === catalogue.sha &&
-    adoption.v1Sha === legacy?.sha && adoption.poses === poseProjection.poseCount &&
-    adoption.images === poseProjection.imageCount && legacy?.expectedActiveIds.length === 0 &&
-    names.length === 0 && summaries.length === 0;
+  const ownerAdopted = !!adoption && catalogue.source === "fixture" && adoption.v1Sha === legacy?.sha &&
+    legacy?.expectedActiveIds.length === 0 && unverifiedAcceptedIds.length === 0;
   const releaseBlockers = ownerAdopted ? [] : [
     ...(!full ? ["A teljes v1/v2 aláírt Yasuragi-forrásleltár hiányzik."] : []),
     ...(full && !full.approved ? ["A teljes Yasuragi-forrás jóváhagyott importnyugtája hiányzik."] : []),

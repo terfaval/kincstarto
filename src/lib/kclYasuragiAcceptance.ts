@@ -5,6 +5,7 @@ import { readKclV2Inventory, readKclV2InventoryForSource } from "./kclYasuragiIn
 import { readKclFullYasuragiMigration } from "./kclYasuragiFullMigration";
 import { readKclPoseCatalogue } from "./kclYasuragiCatalogue";
 import { kclFixtureSourceIdentity } from "./kclMigrationEvidence";
+import { readKclOwnerAdoption } from "./kclOwnerAdoption";
 
 const HASH = /^[a-f0-9]{64}$/;
 type Decision = { fullPreviewChecked: boolean; miniPreviewChecked: boolean; ownerAccepted: boolean };
@@ -13,6 +14,8 @@ type RecordV1 = { format: "kcl.yasuragi.accepted-practice.v1"; practiceId: strin
 type RecordV2 = Omit<RecordV1, "format"> & { format: "kcl.yasuragi.accepted-practice.v2"; semanticSha: string };
 type RecordV3 = Omit<RecordV2, "format" | "provenance"> & { format: "kcl.yasuragi.accepted-practice.v3";
   provenance: "verified-local"; origin: "imported-source" | "local-authoring"; sourceExportSha: string; sourceReceiptSha: string };
+type RecordV4 = Omit<RecordV2, "format" | "provenance"> & { format: "kcl.yasuragi.accepted-practice.v4";
+  provenance: "owner-adopted-local"; sourceReceiptSha: string };
 const sha = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const key = (practiceId: string) => {
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(practiceId)) throw new Error("Invalid practice ID");
@@ -43,14 +46,17 @@ export async function readKclV2Acceptance(practiceId: string, repo = process.cwd
   const row = value as Record<string, unknown>;
   const isV2 = row.format === "kcl.yasuragi.accepted-practice.v2";
   const isV3 = row.format === "kcl.yasuragi.accepted-practice.v3";
-  if (Object.keys(row).sort().join("|") !== (isV3 ? "acceptedAt|decision|draftId|format|origin|practiceId|provenance|semanticSha|snapshotSha|sourceExportSha|sourceReceiptSha|sourceSha" :
+  const isV4 = row.format === "kcl.yasuragi.accepted-practice.v4";
+  if (Object.keys(row).sort().join("|") !== (isV4 ? "acceptedAt|decision|draftId|format|practiceId|provenance|semanticSha|snapshotSha|sourceReceiptSha|sourceSha" :
+    isV3 ? "acceptedAt|decision|draftId|format|origin|practiceId|provenance|semanticSha|snapshotSha|sourceExportSha|sourceReceiptSha|sourceSha" :
     isV2 ? "acceptedAt|decision|draftId|format|practiceId|provenance|semanticSha|snapshotSha|sourceSha" :
     "acceptedAt|decision|draftId|format|practiceId|provenance|snapshotSha|sourceSha") ||
-    (!isV3 && !isV2 && row.format !== "kcl.yasuragi.accepted-practice.v1") || row.practiceId !== practiceId ||
-    row.provenance !== (isV3 ? "verified-local" : "fixture") ||
+    (!isV4 && !isV3 && !isV2 && row.format !== "kcl.yasuragi.accepted-practice.v1") || row.practiceId !== practiceId ||
+    row.provenance !== (isV4 ? "owner-adopted-local" : isV3 ? "verified-local" : "fixture") ||
     typeof row.draftId !== "string" || typeof row.sourceSha !== "string" || !HASH.test(row.sourceSha) ||
     typeof row.snapshotSha !== "string" || !HASH.test(row.snapshotSha) ||
-    ((isV2 || isV3) && (typeof row.semanticSha !== "string" || !HASH.test(row.semanticSha))) ||
+    ((isV2 || isV3 || isV4) && (typeof row.semanticSha !== "string" || !HASH.test(row.semanticSha))) ||
+    (isV4 && (typeof row.sourceReceiptSha !== "string" || !HASH.test(row.sourceReceiptSha))) ||
     (isV3 && (typeof row.sourceExportSha !== "string" || !HASH.test(row.sourceExportSha) ||
       typeof row.sourceReceiptSha !== "string" || !HASH.test(row.sourceReceiptSha) ||
       !["imported-source", "local-authoring"].includes(String(row.origin)))) ||
@@ -58,7 +64,7 @@ export async function readKclV2Acceptance(practiceId: string, repo = process.cwd
     !row.decision || typeof row.decision !== "object" || Array.isArray(row.decision) ||
     Object.keys(row.decision).sort().join("|") !== "fullPreviewChecked|miniPreviewChecked|ownerAccepted" ||
     !Object.values(row.decision).every(value => value === true)) throw new Error("Invalid v2 acceptance");
-  const record = value as RecordV1 | RecordV2 | RecordV3;
+  const record = value as RecordV1 | RecordV2 | RecordV3 | RecordV4;
   let current = false;
   try {
     const snapshot = await readKclV2InventoryForSource(practiceId, record.draftId, record.sourceSha, repo);
@@ -77,6 +83,12 @@ export async function readKclV2Acceptance(practiceId: string, repo = process.cwd
       base.body.sourceIdentity === process.env.KCL_YASURAGI_TRUSTED_SOURCE_ID &&
       !kclFixtureSourceIdentity(base.body.sourceIdentity) &&
       (await readKclPoseCatalogue())?.source === "verified-live";
+  }
+  if (record.format === "kcl.yasuragi.accepted-practice.v4" && current) {
+    const root = kclLocalRoot();
+    const adoption = root ? await readKclOwnerAdoption(root) : null;
+    readyForRelease = !!adoption && sha(adoption) === record.sourceReceiptSha &&
+      (await readKclPoseCatalogue())?.source === "fixture";
   }
   return { ...record, sha: stored.sha, current, readyForRelease };
   });
@@ -99,16 +111,21 @@ export async function acceptKclV2Practice(practiceId: string, expectedSha: strin
   const finalPrevious = await workspace().read(key(practiceId), 8_000);
   if ((finalPrevious?.sha ?? null) !== expectedSha) throw new Error("V2 acceptance revision conflict");
   const base = await readKclFullYasuragiMigration();
-  if (base && (!base.approved || (await readKclPoseCatalogue())?.source !== "verified-live"))
+  const catalogue = await readKclPoseCatalogue();
+  if (base && (!base.approved || catalogue?.source !== "verified-live"))
     throw new Error("Verified Yasuragi migration import missing");
+  const root = kclLocalRoot();
+  const adoption = !base && root && catalogue?.source === "fixture" ? await readKclOwnerAdoption(root) : null;
   const shared = { practiceId,
     draftId: snapshot.draftId, sourceSha: snapshot.draftSha, snapshotSha: fingerprint(snapshot), semanticSha: semanticFingerprint(snapshot),
     acceptedAt: new Date().toISOString(), decision: { fullPreviewChecked: true, miniPreviewChecked: true, ownerAccepted: true },
   } as const;
-  const record: RecordV2 | RecordV3 = base ? { ...shared, format: "kcl.yasuragi.accepted-practice.v3",
+  const record: RecordV2 | RecordV3 | RecordV4 = base ? { ...shared, format: "kcl.yasuragi.accepted-practice.v3",
     provenance: "verified-local", sourceExportSha: base.sourceExportSha, sourceReceiptSha: base.receiptSha,
     origin: base.source.v2.accepted.some(item => item.practiceId === practiceId &&
       item.draftId === snapshot.draftId && item.sourceSha === snapshot.draftSha) ? "imported-source" : "local-authoring" }
+    : adoption ? { ...shared, format: "kcl.yasuragi.accepted-practice.v4", provenance: "owner-adopted-local",
+      sourceReceiptSha: sha(adoption) }
     : { ...shared, format: "kcl.yasuragi.accepted-practice.v2", provenance: "fixture" };
   const bytes = Buffer.from(`${JSON.stringify(record, null, 2)}\n`, "utf8");
   if (expectedSha === null) await workspace().create(key(practiceId), bytes);

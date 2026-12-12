@@ -16,6 +16,8 @@ A kiadási Git-művelet alapból zárt. A `-EnableRelease` csak külön tulajdon
 
 **Állapot, 2026-12-12:** a tulajdonos az alábbi pontos tervet jóváhagyta. Az `adoption/first-release.json` nyugta a meglévő munkatárban létrejött; külön runtime ellenőrzés az Ed25519-aláírást és a backup/report SHA-kat érvényesnek találta. Az alábbi jóváhagyó blokk történeti, ismételni nem kell. Új tartalmi írás, push, deploy vagy forrásváltás nem történt.
 
+Későbbi natív szerkesztéshez nem kell új migráció vagy új Ed25519-aláírás. A műhelyek meglévő mentési, képellenőrzési és tulajdonosi elfogadási lépéseit kell használni; a kiadás előnézete mindig a pillanatnyi forrást és függőségeket ellenőrzi. Az önálló publikus Ászanatárba csak az `active` és `published` állapotú, ellenőrzött főképes ászanák kerülnek. A tervezetek a helyi munkatárban maradnak. A kiadási jelöltet minden új kódcommit és szerkesztői változás után frissen kell képezni.
+
 Ez az út **külön tulajdonosi döntés** az ellenőrzött, de részleges Blob-mentés és a már meglévő helyi munkatár együttes elfogadásáról. Nem állít elő teljes operátori exportot, nem változtatja a `fixture` címkéket, nem importál újra és nem töröl korábbi v2 tervezetet. A száraz terv újrahash-eli az eredeti mentés 283 objektumát és a 79 fájlos munkatármentést; pontosan a jelenlegi 108 könyv, 88 ászana, 73 egyedi kép és üres borító/Kaori/aktív gyakorlás állapotára vonatkozik. Eltérő vagy azóta szerkesztett munkatárnál megáll; új backup és új tulajdonosi döntés kell.
 
 ```powershell

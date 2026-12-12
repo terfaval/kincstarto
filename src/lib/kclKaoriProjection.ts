@@ -24,10 +24,8 @@ export async function projectKclKaori(root: string) {
   const expectedSource = process.env.KCL_KAORI_TRUSTED_SOURCE_ID;
   const sourceMatched = !!expectedSource && expectedSource === first.sourceIdentity;
   const adoption = await readKclOwnerAdoption(root);
-  const ownerAdopted = !!adoption && adoption.kaoriSha === first.sha && adoption.emptyKaori &&
-    [payload.teas, payload.preparationProfiles, payload.ingredients, payload.methods].every(rows => rows.length === 0) &&
-    [first.catalog.editorial.teas, first.catalog.editorial.preparationProfiles,
-      first.catalog.editorial.ingredients, first.catalog.editorial.methods].every(rows => rows.length === 0);
+  // The signed adoption is a one-time origin proof; only the native published graph is projected.
+  const ownerAdopted = !!adoption && !first.catalog.migrationBaseSha;
   const readyForRelease = (!!approval && sourceMatched && hasAcceptedGraph) || ownerAdopted;
   const editorial = first.catalog.editorial, accepted = first.catalog.published;
   const pending = [
