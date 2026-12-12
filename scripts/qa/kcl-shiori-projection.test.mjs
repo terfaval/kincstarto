@@ -77,7 +77,7 @@ test('active cover projection verifies both public assets and bakes visibility w
     assert.equal(review.candidate, null);
     assert.equal(review.baselineSha, null);
     assert.equal(review.activeChanges, null);
-    assert.ok(review.releaseBlockers.some(reason => reason.includes("provenienciája")));
+    assert.ok(review.releaseBlockers.some(reason => /forrás.*bizonyít|importnyugta/i.test(reason)));
     assert.ok(review.releaseBlockers.some(reason => reason.includes("felülvizsgálandó")));
     assert.equal(review.books.length, snapshot.library.books.length);
     assert.equal(review.pendingCovers.length, 0);

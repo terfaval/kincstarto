@@ -56,7 +56,8 @@ export async function startFixtureServer({ args, cwd, env, readyPath = '/manifes
   const child = spawn(process.execPath, args(port), { cwd, env, stdio: 'ignore', windowsHide: true, detached: !windows });
   let outcome;
   const closed = new Promise(resolve => {
-    child.once('error', error => { outcome = { error }; });
+    child.once('error', error => { outcome = { error }; resolve(outcome); });
+    child.once('exit', (code, signal) => { outcome ??= { code, signal }; resolve(outcome); });
     child.once('close', (code, signal) => { outcome ??= { code, signal }; resolve(outcome); });
   });
   let stopping;
@@ -77,6 +78,10 @@ export async function startFixtureServer({ args, cwd, env, readyPath = '/manifes
           try { process.kill(-child.pid, 'SIGKILL'); }
           catch (error) { if (error.code !== 'ESRCH') killError = error; }
         }
+      }
+      if (killError) {
+        child.kill('SIGKILL');
+        throw new Error(`Fixture process-tree termination failed: ${killError.message}`);
       }
       const signal = AbortSignal.timeout(stopMs);
       await new Promise((resolve, reject) => {

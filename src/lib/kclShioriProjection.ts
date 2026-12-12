@@ -8,6 +8,8 @@ import { assessShioriCover, diffShioriBooks } from "./kclShioriDiff.ts";
 import { readRepoShiori } from "./kclShioriRepo.ts";
 import type { SpiritLibrary } from "./spiritSchema.ts";
 import { approvedKclMigrationImport } from "./kclMigrationApproval";
+import { readKclOwnerAdoption } from "./kclOwnerAdoption";
+import { fileWorkspace } from "./kclWorkspace";
 
 type ProjectedFile = { path: string; bytes: Buffer; sha256: string };
 const file = (path: string, bytes: Buffer): ProjectedFile => ({ path, bytes, sha256: sha256(bytes) });
@@ -54,8 +56,12 @@ export async function projectKclShiori(root: string) {
   const approval = snapshot.fullInventoryVerified && snapshot.evidenceReceiptSha && snapshot.sourceExportSha
     ? await approvedKclMigrationImport(root, "shiori", snapshot.evidenceReceiptSha, snapshot.sourceExportSha) : false;
   const expectedSource = process.env.KCL_SHIORI_TRUSTED_SOURCE_ID;
+  const adoption = await readKclOwnerAdoption(root);
+  const registryFile = adoption ? await fileWorkspace(root).read(`private/${REGISTRY_PATH}`, 5_000_000) : null;
+  const ownerAdopted = !!adoption && adoption.shioriSha === snapshot.workspaceSha &&
+    adoption.coverRegistrySha === registryFile?.sha && adoption.books === snapshot.library.books.length && covers.length === 0;
   return { source: snapshot.source, acceptedSha: snapshot.sha256, files, covers,
-    readyForRelease: !!approval && !!expectedSource && expectedSource === snapshot.sourceIdentity };
+    readyForRelease: !!approval && !!expectedSource && expectedSource === snapshot.sourceIdentity || ownerAdopted };
 }
 
 /** Review the local accepted source against the released repo before creating a candidate. */

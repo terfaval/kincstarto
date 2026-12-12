@@ -17,8 +17,10 @@ if ($workspace.StartsWith($repo + [IO.Path]::DirectorySeparatorChar, [StringComp
 if (-not (Test-Path -LiteralPath (Join-Path $repo 'node_modules\next\dist\bin\next') -PathType Leaf)) {
   throw 'Local dependencies are unavailable; install only by a separate operator decision.'
 }
-if ($EnableRelease -and (-not $env:KCL_RELEASE_APPROVED_REMOTE -or -not $env:KCL_RELEASE_APPROVED_BRANCH)) {
-  throw 'Release mode requires separately approved remote and branch settings.'
+if ($EnableRelease -and (-not $env:KCL_RELEASE_APPROVED_REMOTE -or -not $env:KCL_RELEASE_APPROVED_BRANCH -or
+    -not $env:KCL_OWNER_ADOPTION_PUBLIC_KEY -or -not $env:KCL_OWNER_ADOPTION_REPORT_SHA -or
+    -not $env:KCL_OWNER_ADOPTION_BACKUP_SHA)) {
+  throw 'Release mode requires separately approved remote, branch and signed adoption evidence settings.'
 }
 if ($Check) {
   Write-Host "KCL local launcher ready: $repo; workspace outside Git; fixed port 3000. Release mode requested: $EnableRelease"

@@ -12,6 +12,48 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-kcl-local.ps
 
 A kiadási Git-művelet alapból zárt. A `-EnableRelease` csak külön tulajdonosi jóváhagyás után, pontos `KCL_RELEASE_APPROVED_REMOTE` és `KCL_RELEASE_APPROVED_BRANCH` konfigurációval használható; ez sem hajt végre automatikus commitot vagy push-t. A 2026-12-12-i, 79 fájlos hash-ellenőrzött munkatármentés `%USERPROFILE%\Kincstarto-adatmentes\kcl-preclose-2026-12-12` alatt van. Az eredeti Blob-mentés `PARTIAL` besorolású, nem teljes migrációs bizonyíték. A tartalmi átvételi jóváhagyás és a publikus forrásváltás még külön kapu.
 
+## Első adatátvételi jóváhagyás: részleges mentés és helyi állomány
+
+Ez az út **külön tulajdonosi döntés** az ellenőrzött, de részleges Blob-mentés és a már meglévő helyi munkatár együttes elfogadásáról. Nem állít elő teljes operátori exportot, nem változtatja a `fixture` címkéket, nem importál újra és nem töröl korábbi v2 tervezetet. A száraz terv újrahash-eli az eredeti mentés 283 objektumát és a 79 fájlos munkatármentést; pontosan a jelenlegi 108 könyv, 88 ászana, 73 egyedi kép és üres borító/Kaori/aktív gyakorlás állapotára vonatkozik. Eltérő vagy azóta szerkesztett munkatárnál megáll; új backup és új tulajdonosi döntés kell.
+
+```powershell
+Set-Location C:\kincstarto
+$env:NODE_ENV = 'development'
+$env:KCL_LOCAL_MODE = '1'
+$env:KCL_WORKSPACE_DIR = Join-Path $env:USERPROFILE 'Kincstarto-muhely'
+$original = Join-Path $env:USERPROFILE 'Kincstarto-adatmentes\blob-2026-12-11T22-05-58-137Z-01344916'
+$backup = Join-Path $env:USERPROFILE 'Kincstarto-adatmentes\kcl-preclose-2026-12-12'
+$nodeArgs = @('--experimental-strip-types','--import','./scripts/qa/kaori-ts-import-hook.mjs','--experimental-loader','./scripts/qa/shiori-cover-test-loader.mjs')
+node @nodeArgs .\scripts\kcl-owner-adoption.mjs inspect $env:KCL_WORKSPACE_DIR $original $backup
+if ($LASTEXITCODE -ne 0) { throw 'Adoption inspection failed' }
+```
+
+A 2026-12-12-i ellenőrzött terv SHA-ja `2c24584ca26b7405c2a33bdcc8e3d2dd65d06aab43db6ed943111375c90fb98e`; az eredeti `REPORT.json` SHA-ja `7fd4fc205bffdc52ab891d31f7e50f403f6cad56d7d2a8fa262fd65f45d64ee7`, a workspace-backup manifest SHA-ja `ed8f3d18dcdd33c055f5207403bc7a260a064fe6e59801a37a8cbbb61d8bf9ea`. A teljes SHA-kat és az üres gyűjtemények állapotát a tulajdonosnak külön jóvá kell hagynia; az alábbi blokkot csak ezután szabad futtatni. A privát kulcs a repón kívül marad. Ugyanaz az Ed25519 kulcs használható, amelynek publikus párját a független operátor külön ellenőrizte; ha nincs ilyen, az operátor a migrációs útmutatóban leírt módon generáljon új kulcspárt.
+
+```powershell
+# Csak a pontos terv tulajdonosi jóváhagyása után:
+$approvedSha = '2c24584ca26b7405c2a33bdcc8e3d2dd65d06aab43db6ed943111375c90fb98e'
+$keyDir = Join-Path $env:USERPROFILE 'Kincstarto-adatmentes\adoption-keys'
+$env:KCL_OWNER_ADOPTION_PUBLIC_KEY = Get-Content -LiteralPath (Join-Path $keyDir 'public.pem') -Raw
+$env:KCL_OWNER_ADOPTION_ACK = "OWNER_APPROVED_$approvedSha"
+node @nodeArgs .\scripts\kcl-owner-adoption.mjs approve $env:KCL_WORKSPACE_DIR $original $backup $approvedSha (Join-Path $keyDir 'private.pem')
+if ($LASTEXITCODE -ne 0) { throw 'Adoption approval failed; inspect before retry' }
+$env:KCL_OWNER_ADOPTION_REPORT_SHA = '7fd4fc205bffdc52ab891d31f7e50f403f6cad56d7d2a8fa262fd65f45d64ee7'
+$env:KCL_OWNER_ADOPTION_BACKUP_SHA = 'ed8f3d18dcdd33c055f5207403bc7a260a064fe6e59801a37a8cbbb61d8bf9ea'
+```
+
+A külön aláírt nyugta `adoption/first-release.json` alatt jön létre a privát munkatárban. A három modul ezt a nyugtát csak pontos, jelenlegi forráshash-egyezésnél fogadja el; az üres Kaori és aktív gyakorlás szabályos első indulás. A valódi kiadási jelölt, a Git push, a deploy és az online repo-olvasás bekapcsolása ezután is külön jóváhagyás és ellenőrzés tárgya.
+
+## Első online kiadás sorrendje — külön jóváhagyási kapukkal
+
+1. A fenti tulajdonosi átvételi nyugta után ellenőrizd a Kiadáskezelőben a három modul pontos előnézetét. A 108 Shiori könyv, az önálló 88 ászana/73 kép, valamint az üres Kaori és gyakorláskatalógus a várt első kiadás. A 18 tervezet státusza megmarad. Ellenőrizd az új `/yasuragi/asanas` publikus olvasót is izolált repo-fixture-ben; éles tartalomfájl még nincs a checkoutban.
+2. A helyi fejlesztői commitok külön kódkiadást alkotnak. A termékbeli Git push **pontosan egy** kimenő tartalomcommitot fogad el; a jelenleg felgyűlt kódcommitokat ezért a külön engedélyezett kód-push és remote readback után kell lezárni, a publikus tartalom jelöltjét csak ezután szabad befagyasztani. Kód-deploy először a `KCL_*_REPO_READ` kapcsolók nélkül; éles adatforrásváltás nincs ebben a lépésben.
+3. Az első tartalmi jelölt előtt ellenőrizd az üres indexet és munkafát, a pontos `data/content/{shiori,kaori,yasuragi}` és `public/content/{shiori,yasuragi}` fájlallowlistet, a három modul nyugtáját és a Git remote/branch/HEAD egyezését. A helyi alkalmazást csak külön engedély után indítsd `-EnableRelease` módban; a Kiadáskezelő befagyasztás, commit és push gombjai külön megerősítést kérnek. A tényleges push előtt újabb konkrét tulajdonosi jóváhagyás szükséges.
+4. A tartalmi commit remote readback és deploy után ellenőrizd a konzisztens repo-katalógust, képeket és a publikus `/yasuragi/asanas` olvasót. Csak ezután, külön engedéllyel állítsd át a Shiori/Kaori/Yasuragi repo-olvasási kapcsolókat. Ellenőrizd a kijelentkezett és hitelesített HTTP-útvonalakat, valamint az instrumentált zero-Blob próbát.
+5. Hiba esetén állítsd meg a forrásváltást. Már pusholt, konzisztens tartalomnál a Kiadáskezelő forward rollbackje új commitot készít a korábbi igazolt bájtokból; bizonytalan push-nál előbb `reconcile`. A privát munkatár külön, 79 fájlos mentésből új célkönyvtárba állítható vissza, és az eredeti Blob-fájlok megmaradnak.
+
+A személyes `data/body/activity-logs.json` már a történeti Git-előzményben szerepel; a lezárási checkpoint a **jelenlegi** Git-fából kiveszi, miközben a helyi példányt megtartja. A korábbi history ettől nem törlődik. A személyes olvasási állapot és aktivitásadatok nem kerülnek új tartalmi projekcióba.
+
 Állapot: fejlesztés alatt. Az éles leltárból történő átvétel, hárommodulos kiadás és forrásváltás nincs végrehajtva. A mérföldkövek pontos állapota a [KCL01_IMPLEMENTATION_LOG.md](./KCL01_IMPLEMENTATION_LOG.md) fájlban van.
 
 **C04/A – szerver életciklus-regresszió (helyi ellenőrzés szükséges).** A teszt-only futtató külön loopback portot használ, határidővel olvassa a választestet, Windows alatt a launcher PID teljes fáját állítja le, POSIX alatt a külön process groupot. Megvárja a launcher bezárását és ellenőrzi a port felszabadulását. A port ellenőrzés nem általános, minden leszármazottra kiterjedő OS-processzleltár; a Windows-ágat helyben kell igazolni. Leállítási hiba esetén ne töröld kézzel a tesztmunkatárat futó szerver alól, és ne állíts le más folyamatot név vagy port alapján. A repo/local/gradual próbák csak a tesztgyermek környezetében adnak dummy tokeneket; a preload az instrumentált fetch/undici utat ellenőrzi. Az eredeti checkoutban futó üres állapotú próbákhoz a korábban ellenőrzött build kell, a local próba a checkout `.next/dev` gyorsítótárát használja. Állítsd le előtte az emberi/Codex dev szervert. Pozitív repo tartalomhoz a következő szelet külön ideiglenes projektkönyvtárat használ; ide most még nem kerül valódi tartalom.

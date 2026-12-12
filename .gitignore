@@ -54,5 +54,8 @@ next-env.d.ts
 # Local Yasuragi draft imports (private, excluded from assistant ZIPs)
 /private/
 
+# Personal activity state remains local; never include it in a new release tree.
+/data/body/activity-logs.json
+
 # Local Next.js backups
 /.next-backup-*/

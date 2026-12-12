@@ -19,6 +19,7 @@ import { approvedKclMigrationImport } from "./kclMigrationApproval";
 import { readKclFullYasuragiMigration } from "./kclYasuragiFullMigration";
 import { kclFixtureSourceIdentity } from "./kclMigrationEvidence";
 import { projectKclPoseCatalogue } from "./kclYasuragiPoseRepo";
+import { readKclOwnerAdoption } from "./kclOwnerAdoption";
 
 const digest = (data: Uint8Array | string) => createHash("sha256").update(data).digest("hex");
 const json = (value: unknown) => Buffer.from(`${JSON.stringify(value, null, 2)}\n`, "utf8");
@@ -137,7 +138,12 @@ export async function projectKclYasuragi(repo = process.cwd()) {
   const trustedIdentity = !!full && !!process.env.KCL_YASURAGI_TRUSTED_SOURCE_ID &&
     full.body.sourceIdentity === process.env.KCL_YASURAGI_TRUSTED_SOURCE_ID &&
     !kclFixtureSourceIdentity(full.body.sourceIdentity);
-  const releaseBlockers = [
+  const adoption = await readKclOwnerAdoption(root);
+  const ownerAdopted = !!adoption && adoption.yasuragiSha === catalogue.sha &&
+    adoption.v1Sha === legacy?.sha && adoption.poses === poseProjection.poseCount &&
+    adoption.images === poseProjection.imageCount && legacy?.expectedActiveIds.length === 0 &&
+    names.length === 0 && summaries.length === 0;
+  const releaseBlockers = ownerAdopted ? [] : [
     ...(!full ? ["A teljes v1/v2 aláírt Yasuragi-forrásleltár hiányzik."] : []),
     ...(full && !full.approved ? ["A teljes Yasuragi-forrás jóváhagyott importnyugtája hiányzik."] : []),
     ...(!trustedIdentity ? ["Az igazolt éles Yasuragi-forrásazonosság hiányzik vagy eltér."] : []),
@@ -152,8 +158,9 @@ export async function projectKclYasuragi(repo = process.cwd()) {
       fullExportSha: full?.sourceExportSha ?? null, fullReceiptSha: full?.receiptSha ?? null })),
     files, counts: { practices: summaries.length, poses: assets.size, cataloguePoses: poseProjection.poseCount,
       equipmentImages: equipmentAssets.size, covers: covers.size, legacyPractices: legacyPracticeCount },
-    missingLegacyInventory: !legacy, provenance: releaseBlockers.length === 0 ? "verified-live" as const : "fixture" as const,
-    releaseBlockers: [...releaseBlockers, ...(!full && legacy && !legacyApproved ?
+    missingLegacyInventory: !legacy, provenance: ownerAdopted ? "owner-adopted" as const :
+      releaseBlockers.length === 0 ? "verified-live" as const : "fixture" as const,
+    releaseBlockers: [...releaseBlockers, ...(!ownerAdopted && !full && legacy && !legacyApproved ?
       ["A v1-only leltár nyugtája nem igazolja a teljes v1/v2 modult."] : [])],
     acceptedDraftIds, acceptedPractices: summaries };
   });
