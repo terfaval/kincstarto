@@ -10,9 +10,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-kcl-local.ps
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-kcl-local.ps1
 ```
 
-A kiadási Git-művelet alapból zárt. A `-EnableRelease` csak külön tulajdonosi jóváhagyás után, pontos `KCL_RELEASE_APPROVED_REMOTE` és `KCL_RELEASE_APPROVED_BRANCH` konfigurációval használható; ez sem hajt végre automatikus commitot vagy push-t. A 2026-12-12-i, 79 fájlos hash-ellenőrzött munkatármentés `%USERPROFILE%\Kincstarto-adatmentes\kcl-preclose-2026-12-12` alatt van. Az eredeti Blob-mentés `PARTIAL` besorolású, nem teljes migrációs bizonyíték. A tartalmi átvételi jóváhagyás és a publikus forrásváltás még külön kapu.
+A kiadási Git-művelet alapból zárt. A `-EnableRelease` csak külön tulajdonosi jóváhagyás után, pontos `KCL_RELEASE_APPROVED_REMOTE` és `KCL_RELEASE_APPROVED_BRANCH` konfigurációval használható; ez sem hajt végre automatikus commitot vagy push-t. A 2026-12-12-i, 79 fájlos hash-ellenőrzött munkatármentés `%USERPROFILE%\Kincstarto-adatmentes\kcl-preclose-2026-12-12` alatt van. Az eredeti Blob-mentés `PARTIAL` besorolású, nem teljes migrációs bizonyíték. A pontos első adatátvételi tervet a tulajdonos jóváhagyta, és az aláírt nyugtát külön ellenőriztük. A publikus forrásváltás továbbra is külön kapu.
 
 ## Első adatátvételi jóváhagyás: részleges mentés és helyi állomány
+
+**Állapot, 2026-12-12:** a tulajdonos az alábbi pontos tervet jóváhagyta. Az `adoption/first-release.json` nyugta a meglévő munkatárban létrejött; külön runtime ellenőrzés az Ed25519-aláírást és a backup/report SHA-kat érvényesnek találta. Az alábbi jóváhagyó blokk történeti, ismételni nem kell. Új tartalmi írás, push, deploy vagy forrásváltás nem történt.
 
 Ez az út **külön tulajdonosi döntés** az ellenőrzött, de részleges Blob-mentés és a már meglévő helyi munkatár együttes elfogadásáról. Nem állít elő teljes operátori exportot, nem változtatja a `fixture` címkéket, nem importál újra és nem töröl korábbi v2 tervezetet. A száraz terv újrahash-eli az eredeti mentés 283 objektumát és a 79 fájlos munkatármentést; pontosan a jelenlegi 108 könyv, 88 ászana, 73 egyedi kép és üres borító/Kaori/aktív gyakorlás állapotára vonatkozik. Eltérő vagy azóta szerkesztett munkatárnál megáll; új backup és új tulajdonosi döntés kell.
 
