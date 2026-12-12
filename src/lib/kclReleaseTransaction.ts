@@ -9,9 +9,11 @@ import { verifyKclCandidate, verifyKclGitReleaseBoundary, type KclModuleProjecti
 import { advanceKclReleaseJournal, readKclReleaseJournal } from "./kclReleaseJournal";
 
 const run = promisify(execFile);
+// Bound local Git calls; allow substantially more time for large network transfers.
+const gitTimeout = (command: string) => command === "push" ? 180_000 : command === "ls-remote" || command === "commit" || command === "--literal-pathspecs" ? 60_000 : 15_000;
 const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 async function git(repo: string, ...args: string[]) {
-  const { stdout } = await run("git", ["-C", repo, ...args], { encoding: "utf8", maxBuffer: 8_000_000, timeout: 15_000 });
+  const { stdout } = await run("git", ["-C", repo, ...args], { encoding: "utf8", maxBuffer: 8_000_000, timeout: gitTimeout(args[0]) });
   return stdout;
 }
 async function gitBytes(repo: string, ...args: string[]) {
@@ -200,17 +202,12 @@ async function remoteTip(repo: string, branch: string) {
     throw new Error("KCL remote tip cannot be verified");
   return fields[0];
 }
-async function verifyPushIdentity(repo: string, journal: Awaited<ReturnType<typeof readKclReleaseJournal>>) {
-  const { candidate, commit, remoteUrl } = journal;
-  if (!commit || !remoteUrl) throw new Error("KCL push journal lacks exact commit or remote");
+type ReleaseJournal = Awaited<ReturnType<typeof readKclReleaseJournal>>;
+async function verifyRemoteIdentity(repo: string, remoteUrl: string) {
   if (/^https?:\/\//i.test(remoteUrl)) {
     const url = new URL(remoteUrl);
     if (url.username || url.password || url.search || url.hash) throw new Error("KCL push remote URL contains forbidden credentials or parameters");
   }
-  if ((await git(repo, "symbolic-ref", "--quiet", "--short", "HEAD")).trim() !== candidate.branch ||
-      (await git(repo, "rev-parse", "HEAD")).trim() !== commit ||
-      (await git(repo, "rev-parse", "HEAD^")).trim() !== candidate.head) throw new Error("KCL push branch, commit or parent changed");
-  if ((await git(repo, "status", "--porcelain=v1", "--untracked-files=all")).trim()) throw new Error("KCL push worktree or index is not clean");
   const fetchUrl = (await git(repo, "remote", "get-url", "origin")).trim();
   const pushUrls = (await git(repo, "remote", "get-url", "--push", "--all", "origin")).trim().split(/\r?\n/).filter(Boolean);
   if (fetchUrl !== remoteUrl || pushUrls.length !== 1 || pushUrls[0] !== remoteUrl) throw new Error("KCL push remote target changed");
@@ -218,6 +215,39 @@ async function verifyPushIdentity(repo: string, journal: Awaited<ReturnType<type
       (await optionalGit(repo, "config", "--get-all", "remote.origin.push")).trim() ||
       (await optionalGit(repo, "config", "--get-all", "remote.origin.mirror")).trim() === "true")
     throw new Error("KCL push rewrite, refspec or mirror forbidden");
+}
+async function verifyPushIdentity(repo: string, journal: ReleaseJournal) {
+  const { candidate, commit, remoteUrl } = journal;
+  if (!commit || !remoteUrl) throw new Error("KCL push journal lacks exact commit or remote");
+  if ((await git(repo, "symbolic-ref", "--quiet", "--short", "HEAD")).trim() !== candidate.branch ||
+      (await git(repo, "rev-parse", "HEAD")).trim() !== commit ||
+      (await git(repo, "rev-parse", "HEAD^")).trim() !== candidate.head) throw new Error("KCL push branch, commit or parent changed");
+  if ((await git(repo, "status", "--porcelain=v1", "--untracked-files=all")).trim()) throw new Error("KCL push worktree or index is not clean");
+  await verifyRemoteIdentity(repo, remoteUrl);
+}
+
+/** Readback proves the immutable release commit, not the current worktree.
+ * Later local code commits must not prevent acknowledging an already sent release.
+ * The stricter HEAD/index/outbound checks above still apply to every actual push. */
+async function verifyReadbackIdentity(repo: string, journal: ReleaseJournal) {
+  const { candidate, commit, remoteUrl } = journal;
+  if (!commit || !remoteUrl || journal.parent !== candidate.head) throw new Error("KCL readback lacks exact release identity");
+  await verifyRemoteIdentity(repo, remoteUrl);
+  if ((await git(repo, "symbolic-ref", "--quiet", "--short", "HEAD")).trim() !== candidate.branch)
+    throw new Error("KCL readback branch changed");
+  await git(repo, "merge-base", "--is-ancestor", commit, "HEAD");
+  const parents = (await git(repo, "rev-list", "--parents", "-n", "1", commit)).trim().split(/\s+/);
+  const message = (await git(repo, "show", "-s", "--format=%s", commit)).trim();
+  const expectedPaths = [...candidate.files.filter(file => file.change !== "same").map(file => file.path), ...candidate.removed.map(file => file.path)];
+  const changedPaths = (await git(repo, "diff-tree", "--no-commit-id", "--no-renames", "--name-only", "-r", "-z", commit)).split("\0").filter(Boolean);
+  if (parents.length !== 2 || parents[0] !== commit || parents[1] !== candidate.head || message !== `KCL content release ${candidate.candidateSha.slice(0, 12)}` || !same(changedPaths, expectedPaths))
+    throw new Error("KCL readback commit identity mismatch");
+  for (const file of candidate.files) {
+    if (sha(await gitBytes(repo, "show", `${commit}:${file.path}`)) !== file.sha256) throw new Error("KCL readback committed bytes mismatch");
+  }
+  for (const file of candidate.removed) {
+    if ((await git(repo, "--literal-pathspecs", "ls-tree", "-r", "--name-only", commit, "--", file.path)).trim()) throw new Error("KCL readback deletion mismatch");
+  }
 }
 async function verifyPushBoundary(repo: string, journal: Awaited<ReturnType<typeof readKclReleaseJournal>>) {
   await verifyPushIdentity(repo, journal);
@@ -260,17 +290,18 @@ export async function pushKclRelease(root: string, repo: string, candidateSha: s
   });
 }
 
-/** A pending push is read back only; this function never retries a network write. */
+/** Pending or failed pushes are read back only; this function never retries a network write. */
 export async function reconcileKclPush(root: string, repo: string, candidateSha: string) {
   const workspace = fileWorkspace(root, repo);
   return workspace.withReleaseLock(async () => {
     const journal = await readKclReleaseJournal(root, candidateSha, repo);
-    if (journal.state !== "push-pending" || !journal.commit) throw new Error("KCL push has no uncertain result");
-    await verifyPushIdentity(repo, journal);
+    if (journal.state === "pushed" && journal.commit) return { state: journal.state, commit: journal.commit };
+    if ((journal.state !== "push-pending" && journal.state !== "push-failed") || !journal.commit) throw new Error("KCL push has no uncertain result");
+    await verifyReadbackIdentity(repo, journal);
     const tip = await remoteTip(repo, journal.candidate.branch);
     if (tip !== journal.commit && tip !== journal.candidate.head) throw new Error("KCL push remote diverged; manual reconciliation required");
     const state = tip === journal.commit ? "pushed" : "push-failed";
-    await advanceKclReleaseJournal(root, repo, journal, { state, parent: journal.parent, commit: journal.commit });
+    if (state !== journal.state) await advanceKclReleaseJournal(root, repo, journal, { state, parent: journal.parent, commit: journal.commit });
     return { state, commit: journal.commit, remoteTip: tip };
   });
 }

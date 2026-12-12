@@ -22,7 +22,7 @@ export function releaseStateLabel(state: string) {
     case "recovered": return "Helyreállítva";
     case "local-committed": return "Helyben rögzítve";
     case "push-pending": return "Küldés ellenőrzésre vár";
-    case "push-failed": return "Küldés sikertelen";
+    case "push-failed": return "Küldés ellenőrzésre vár";
     case "pushed": return "Elküldve (telepítés nem igazolt)";
     default: return "Ismeretlen állapot";
   }

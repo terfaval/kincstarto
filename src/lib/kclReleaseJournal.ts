@@ -84,7 +84,8 @@ export async function advanceKclReleaseJournal(root: string, repo: string, curre
     (current.state === "applying" || current.state === "recovery-required") && next.state === "recovered" && next.parent === current.candidate.head ||
     current.state === "recovery-required" && next.state === "local-committed" && !!next.commit && next.parent === current.parent ||
     (current.state === "local-committed" || current.state === "push-failed") && next.state === "push-pending" && next.commit === current.commit ||
-    current.state === "push-pending" && (next.state === "pushed" || next.state === "push-failed") && next.commit === current.commit;
+    current.state === "push-pending" && (next.state === "pushed" || next.state === "push-failed") && next.commit === current.commit ||
+    current.state === "push-failed" && next.state === "pushed" && !!current.commit && next.commit === current.commit && next.parent === current.parent;
   if (!allowed) throw new Error("Invalid KCL release journal transition");
   const { sha, files, ...record } = current;
   const updated: Journal = { ...record, state: next.state,

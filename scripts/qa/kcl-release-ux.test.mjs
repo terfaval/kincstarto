@@ -64,3 +64,21 @@ test('admin-only logo entry, Hungarian route and compatible old query links; rou
   assert.match(css,/@media \(max-width:620px\)/);
   for (const source of [page, freeze, journal]) assert.doesNotMatch(source,/\/admin\/kcl-release(?:\?|["`])/);
 });
+
+
+test('failed or pending sends show readback before retry and long operations have visible feedback', async () => {
+  const [page, form, journal, freeze] = await Promise.all([
+    'src/app/admin/kiadasok/page.tsx','src/app/admin/kcl-release/KclReleasePreviewForm.tsx',
+    'src/app/admin/kcl-release/KclReleaseJournalControls.tsx','src/app/admin/kcl-release/KclReleaseFreeze.tsx',
+  ].map(path => readFile(path,'utf8')));
+  assert.match(journal, /journal.state === "push-failed" \? \(retryChecked \? \["push", "reconcile"\] : \["reconcile"\]\)/);
+  assert.match(journal, /const current = await refresh\(\).catch/);
+  assert.match(journal, /current\?\.state === "pushed"/);
+  assert.match(journal, /aria-busy=\{busy\}/);
+  assert.match(form, /method="get" action="\/admin\/kiadasok#kiadas-elonezet"/);
+  assert.match(form, /disabled=\{busy\}/);
+  assert.match(page, /id="kiadas-elonezet"/);
+  assert.match(page, /yasuragi.counts.cataloguePoses/);
+  assert.match(page, /fileStats.added\} új fájl · \{fileStats.modified\} módosítás · \{fileStats.removed\} törlés/);
+  assert.match(freeze, /if \(saved\?\.state\) setState\(saved.state\)/);
+});

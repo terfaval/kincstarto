@@ -40,8 +40,10 @@ test('read-only page uses native readiness, distinguishes missing baselines, dra
   assert.doesNotMatch(page,/verifyKclGitReleaseBoundary\(|\bfetch\(|method="post"|writeFile\(/);
   assert.match(shiori,/removedActive\.length > 0/);
   assert.match(shiori,/item\.status === "staged" \|\| item\.status === "approved"/);
-  // Historical unconditional false checks predate C02. Assert the current, stricter native gates instead.
-  assert.match(kaori,/const readyForRelease = !!approval && sourceMatched && hasAcceptedGraph/);
+  // Closure introduced a separate verified owner-adoption path; preserve both gates.
+  assert.match(kaori,/const adoption = await readKclOwnerAdoption\(root\)/);
+  assert.match(kaori,/const ownerAdopted = !!adoption && !first.catalog.migrationBaseSha/);
+  assert.match(kaori,/const readyForRelease = \(!!approval && sourceMatched && hasAcceptedGraph\) \|\| ownerAdopted/);
   assert.match(yasuragi,/readyForRelease: releaseBlockers.length === 0/);
   assert.match(yasuragi,/!kclFixtureSourceIdentity\(full.body.sourceIdentity\)/);
   assert.match(yasuragi,/!fullV1Matches/);

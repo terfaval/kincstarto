@@ -19,6 +19,7 @@ import { listKclReleaseHistory } from "@/lib/kclReleaseJournal";
 import { localPoseSummary, moduleReleaseStatus, releaseStateLabel, releaseModuleName } from "@/lib/kclReleaseUx";
 import { readKclGitOverview } from "@/lib/kclReleaseGitOverview";
 import KclReleaseFreeze from "../kcl-release/KclReleaseFreeze";
+import KclReleasePreviewForm from "../kcl-release/KclReleasePreviewForm";
 import KclReleaseJournalControls from "../kcl-release/KclReleaseJournalControls";
 import styles from "../kcl-release/release.module.css";
 
@@ -65,6 +66,15 @@ export default async function KclReleasePage({ searchParams }: Props) {
   try { root = kclLocalRoot(); } catch { /* Production and invalid configurations remain closed. */ }
   if (!root) return <main className={styles.page}><Link href="/admin">← Admin</Link><h1>Kiadáskezelő</h1><p>A Kiadáskezelő a helyi műhelyből használható. Indítsd a Kincstartót a helyi munkatárat megnyitó indítóval.</p></main>;
   const repo = process.cwd();
+  const query = await searchParams;
+  const journalCandidate = typeof query.candidateSha === "string" && /^[a-f0-9]{64}$/.test(query.candidateSha) ? query.candidateSha : null;
+  // Resume a saved release without rebuilding all three module projections on every visit.
+  if (journalCandidate) return <main className={styles.page}>
+    <Link href="/admin">← Admin főmenü</Link>
+    <header><h1>Kiadáskezelő</h1><p>A mentett kiadás folytatása.</p></header>
+    <section className={styles.panel}><KclReleaseJournalControls key={journalCandidate} candidateSha={journalCandidate} /><Link href="/admin/kiadasok">Vissza az áttekintéshez</Link></section>
+  </main>;
+
   // Each source is independent; a failed projection must not hide the other modules.
   const [shiori, kaori, yasuragi, git, draftPage, poseCatalogue, history] = await Promise.all([
     reviewKclShiori(root).catch(() => null),
@@ -80,13 +90,11 @@ export default async function KclReleasePage({ searchParams }: Props) {
   if (kaori?.readyForRelease) projections.push(kaori);
   if (yasuragi?.readyForRelease) projections.push(yasuragi);
   const ready = projections.map(item => item.module);
-  const query = await searchParams;
-  const journalCandidate = typeof query.candidateSha === "string" && /^[a-f0-9]{64}$/.test(query.candidateSha) ? query.candidateSha : null;
   const requested = requestedKclModules(query.modules, query.submitted, ready);
   const selected = projections.filter(item => requested.includes(item.module));
   let frozen: Awaited<ReturnType<typeof freezeKclCandidate>> | null = null;
   let freezeError = "";
-  if (selected.length) try { frozen = await freezeKclCandidate(repo, selected); } catch { freezeError = "A Git-bázis vagy a kiválasztott projekció nem konzisztens. Számítsd újra a jelöltet."; }
+  if (selected.length && (query.submitted !== undefined || query.modules !== undefined)) try { frozen = await freezeKclCandidate(repo, selected); } catch { freezeError = "A Git-bázis vagy a kiválasztott projekció nem konzisztens. Számítsd újra a jelöltet."; }
   let kaoriChanges: ReleaseChange[] | null = null;
   if (kaori) try {
     const prior = await readRepoKaori(repo);
@@ -111,8 +119,7 @@ export default async function KclReleasePage({ searchParams }: Props) {
   return <main className={styles.page}>
     <Link href="/admin">← Admin főmenü</Link>
     <header><h1>Kiadáskezelő</h1><p>Az online Kincstartó frissítése. A félkész munkák helyben maradnak.</p></header>
-    {journalCandidate && <section className={styles.panel}><KclReleaseJournalControls key={journalCandidate} candidateSha={journalCandidate} /><Link href="/admin/kiadasok">Vissza az áttekintéshez</Link></section>}
-    <form method="get" className={styles.form}>
+    <KclReleasePreviewForm ready={ready.length > 0}>
       <div className={styles.sectionHeading}><h2>{ready.length ? "Mit szeretnél kiadni?" : "Helyi gyűjtemények"}</h2><span className={styles.note}>Az online állapot nincs ellenőrizve.</span></div>
       <input type="hidden" name="submitted" value="1" />
       <section aria-label="Modulonkénti tartalom" className={styles.modules}>
@@ -125,7 +132,7 @@ export default async function KclReleasePage({ searchParams }: Props) {
             <ProjectionFiles projection={shiori.candidate}/></>}
         </ModuleCard>
         <ModuleCard module="yasuragi" readable={Boolean(yasuragi && poseSummary)} empty={Boolean(yasuragi && poseSummary && !poseSummary.poses && !yasuragi.counts.practices && !yasuragi.counts.legacyPractices)} overview={<>{poseSummary ? <><strong>{poseSummary.poses} ászana</strong><span>{poseSummary.imageRefs} hivatkozott illusztráció</span></> : <span>Az Ászanatár állapota nem olvasható.</span>}{yasuragi ? <small>{yasuragi.counts.practices + yasuragi.counts.legacyPractices} elfogadott vagy átvett aktív gyakorlás</small> : <small>A gyakorlások kiadási állapota nem ellenőrizhető.</small>}</>} ready={ready.includes("yasuragi")} requested={requested.includes("yasuragi")} reasons={yasuragi?.releaseBlockers ?? ["Az elfogadási nyugta, gyakorlás, pózkatalógus vagy képfüggőség nem olvasható konzisztensen."]}>
-          {yasuragi && <><p className={styles.muted}>Az online kiadási projekció jelenleg a gyakorlásokhoz tartozó képeket tartalmazza, nem az önálló teljes Ászanatárat.</p><p className={styles.metrics}>{yasuragi.counts.practices} v2 elfogadott gyakorlás · {yasuragi.counts.legacyPractices} v1 leltárrekord · {yasuragi.counts.poses} v2 pózkép · {yasuragi.counts.covers} v2 borító</p>
+          {yasuragi && <><p className={styles.muted}>A kiadás az aktív, elfogadott és ellenőrzött főképes Ászanatár-rekordokat, valamint az elfogadott gyakorlásokat tartalmazza. A többi ászana helyben marad.</p><p className={styles.metrics}>{yasuragi.counts.practices} v2 elfogadott gyakorlás · {yasuragi.counts.legacyPractices} v1 leltárrekord · {yasuragi.counts.cataloguePoses} kiadható ászana · {yasuragi.counts.poses} kiadási pózkép · {yasuragi.counts.covers} v2 borító</p>
             <details><summary>Elfogadott v2 gyakorlások ({yasuragi.acceptedPractices.length})</summary><ul className={styles.rows}>{yasuragi.acceptedPractices.map(row => <li key={row.practiceId}><strong>{row.title}</strong><small>{row.practiceId} · {row.version} · {row.durationSec} mp</small></li>)}</ul></details>
             <details><summary>v2 rekordeltérések a helyi repo-bázishoz képest</summary><RecordChanges changes={yasuragiChanges}/></details><ProjectionFiles projection={yasuragi}/></>}
           {pendingDrafts !== null && draftPage ? <details><summary>Nem a jelenlegi elfogadott verziók · {pendingDrafts.length}{draftPage.hasMore ? "+" : ""} az első oldalon</summary><p className={styles.muted}>A natív előzménylista első oldala; régi, lecserélt verziókat is tartalmazhat. Nem teljes függőfeladat-leltár.</p><ul className={styles.rows}>{pendingDrafts.map(row => <li key={row.draftId}><strong>{row.title}</strong><small>{row.version} · {row.practiceId}</small></li>)}</ul></details> : <p className={styles.muted}>A nem elfogadott verziók elkülönítése jelenleg nem ellenőrizhető.</p>}
@@ -137,10 +144,11 @@ export default async function KclReleasePage({ searchParams }: Props) {
             <details><summary>Szerkesztői eltérések, a jelöltből kizárva ({kaori.pending.length})</summary><p className={styles.muted}>Az elfogadott és a szerkesztői állomány eltérései; metaadatkülönbséget is tartalmazhatnak.</p><RecordChanges changes={kaori.pending}/></details><ProjectionFiles projection={kaori}/></>}
         </ModuleCard>
       </section>
-      <section className={styles.action}><div><h2>{ready.length ? "Kiadás előkészítése" : "Még nincs indítható kiadás"}</h2><p>{ready.length ? "A kiválasztott terek előnézete; ez még nem küld semmit online." : "Helyben tovább dolgozhatsz. A kiadás feltételeit a részleteknél találod."}</p></div><button className={ready.length ? styles.primary : undefined} type="submit">{ready.length ? "Kiadás előkészítése" : "Állapot frissítése"}</button></section>
-    </form>
+    </KclReleasePreviewForm>
+    <div id="kiadas-elonezet" className={styles.previewAnchor} />
     {ready.length > 0 && (!git || git.blockers.length > 0) && <section className={styles.notice}><strong>Az online kiadás előtt a fejlesztési állapotot is rendezni kell.</strong><p>A helyi tartalmaid ettől nem vesznek el. A technikai információk lent találhatók.</p></section>}
-    {frozen && fileStats && <section className={styles.panel}><h2>Kiadás előnézete</h2><p>{frozen.modules.map(releaseModuleName).join(" · ")}</p><p>{fileStats.added + fileStats.modified + fileStats.removed} módosuló kiadási fájl. A többi tér változatlan marad.</p>{(gitMismatch || !git || git.blockers.length > 0) && <p role="status">A fejlesztési állapot rendezéséig a kiadás mentése nem indítható.</p>}{!fileStats.added && !fileStats.modified && !fileStats.removed && <p>Nincs új fájlváltozás a helyi kiadási alaphoz képest.</p>}<KclReleaseFreeze key={frozen.candidateSha} candidateSha={frozen.candidateSha} modules={frozen.modules} disabled={gitMismatch || !git || git.blockers.length > 0 || !fileStats.added && !fileStats.modified && !fileStats.removed} /></section>}
+    {frozen && fileStats && <section className={styles.panel}><h2>Kiadás előnézete</h2><p>{frozen.modules.map(releaseModuleName).join(" · ")}</p><p>{fileStats.added} új fájl · {fileStats.modified} módosítás · {fileStats.removed} törlés. A többi tér változatlan marad.</p>{(gitMismatch || !git || git.blockers.length > 0) && <p role="status">A fejlesztési állapot rendezéséig a kiadás mentése nem indítható.</p>}{!fileStats.added && !fileStats.modified && !fileStats.removed && <p>Nincs új fájlváltozás a helyi kiadási alaphoz képest.</p>}<KclReleaseFreeze key={frozen.candidateSha} candidateSha={frozen.candidateSha} modules={frozen.modules} disabled={gitMismatch || !git || git.blockers.length > 0 || !fileStats.added && !fileStats.modified && !fileStats.removed} /></section>}
+    {query.submitted !== undefined && !selected.length && <p className={styles.notice} role="status">Nincs kiválasztott, kiadásra kész tér.</p>}
     {freezeError && <p className={styles.notice} role="alert">Az előnézet nem készíthető el. Frissítsd az oldalt, vagy nézd meg a technikai részleteket.</p>}
     <section className={styles.secondary} aria-label="Kiadási előzmények és segítség">
     <details className={styles.history}><summary>Korábbi kiadások és félbehagyott műveletek</summary>
@@ -149,7 +157,7 @@ export default async function KclReleasePage({ searchParams }: Props) {
       <p className={styles.note}>Helyi előzmények; a mentett kiadás teljes ellenőrzése megnyitáskor történik. Az elküldés nem igazolja az online telepítést.</p>
     </details>
     <details className={styles.advanced}><summary>Haladó beállítások és diagnosztika</summary>
-    <section className={styles.panel}><h2>Mentett kiadás megnyitása azonosítóval</h2><form method="get"><label>Jelölt SHA <input name="candidateSha" defaultValue={journalCandidate ?? ""} pattern="[a-f0-9]{64}" required /></label><button type="submit">Megnyitás</button></form></section>
+    <section className={styles.panel}><h2>Mentett kiadás megnyitása azonosítóval</h2><form method="get"><label>Jelölt SHA <input name="candidateSha" defaultValue="" pattern="[a-f0-9]{64}" required /></label><button type="submit">Megnyitás</button></form></section>
     <section className={styles.summary} aria-label="Kiadási állapot"><div><strong>{ready.length} / {modules.length}</strong><span>tartalmilag kész modul</span></div><div><strong>{selected.length}</strong><span>kijelölt modul</span></div><div><strong>{git ? git.blockers.length : "—"}</strong><span>észlelt helyi Git-akadály</span></div></section>
     <section className={styles.panel}><h2>Helyi Git-állapot</h2><p className={styles.muted}>Csak a helyi Git-adatokból, fetch és távoli ellenőrzés nélkül. Ez nem helyettesíti a tényleges kiadási kapukat.</p>
       {git ? <><dl className={styles.facts}><dt>Ág</dt><dd>{git.branch ?? "Nincs"}</dd><dt>HEAD</dt><dd><code>{git.head}</code></dd><dt>Munkafa / staging</dt><dd>{git.unstaged} módosított · {git.staged} staged · {git.untracked} nem követett útvonal</dd><dt>Helyi upstream</dt><dd>{git.upstream ?? "Nem ismert"}</dd><dt>Gyorsítótárazott eltérés</dt><dd>{git.ahead === null || git.behind === null ? "Nem ismert" : `${git.ahead} előrébb · ${git.behind} hátrébb`}</dd></dl>{git.blockers.length ? <ul className={styles.reasons}>{git.blockers.map(reason => <li key={reason}>{reason}</li>)}</ul> : <p>Az olvasott helyi Git-állapotban nincs észlelt akadály.</p>}</> : <p role="alert">A helyi Git-állapot nem ellenőrizhető.</p>}

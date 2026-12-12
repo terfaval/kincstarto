@@ -29,7 +29,12 @@ export default function KclReleaseFreeze({ candidateSha, modules, disabled }: Pr
       const result = await response.json() as { state?: string; error?: string };
       if (!response.ok || !result.state) throw new Error(result.error ?? "A kiadási előnézet nem menthető.");
       setState(result.state);
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "A kiadási előnézet nem menthető."); }
+    } catch (failure) {
+      const saved = await fetch(`/api/admin/kcl/release?candidateSha=${encodeURIComponent(candidateSha)}`, { cache: "no-store" })
+        .then(async response => response.ok ? response.json() as Promise<{ state: string }> : null).catch(() => null);
+      if (saved?.state) setState(saved.state);
+      else setError(failure instanceof Error ? failure.message : "A kiadási előnézet nem menthető.");
+    }
     finally { setBusy(false); }
   }
   return <div>

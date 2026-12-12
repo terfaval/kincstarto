@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { persistKclReleaseJournal, readKclReleaseJournal } from '../../src/lib/kclReleaseJournal.ts';
+import { persistKclReleaseJournal, readKclReleaseJournal, advanceKclReleaseJournal } from '../../src/lib/kclReleaseJournal.ts';
 import { commitKclRelease, recoverKclRelease, pushKclRelease, reconcileKclPush } from '../../src/lib/kclReleaseTransaction.ts';
 import { prepareKclRollback, readKclRollbackProjections } from '../../src/lib/kclReleaseRollback.ts';
 
@@ -150,5 +150,57 @@ test('restart after commit but before journal CAS identifies the one existing co
     await git(repo, 'config', '--unset-all', 'remote.origin.pushurl');
     const reconciled = await reconcileKclPush(root, repo, frozen.candidate.candidateSha);
     assert.equal(reconciled.state, 'pushed'); assert.equal(reconciled.commit, committed);
+  } finally { await rm(repo, { recursive: true, force: true }); await rm(bare, { recursive: true, force: true }); await rm(root, { recursive: true, force: true }); }
+});
+
+
+test('failed push readback acknowledges only the exact frozen commit, even after a later local code fix', async () => {
+  const repo = await mkdtemp(join(tmpdir(), 'kcl-release-readback-repo-'));
+  const bare = await mkdtemp(join(tmpdir(), 'kcl-release-readback-bare-'));
+  const root = await mkdtemp(join(tmpdir(), 'kcl-release-readback-workspace-'));
+  try {
+    await git(bare, 'init', '--bare'); await git(repo, 'init', '-b', 'main');
+    await git(repo, 'config', 'user.name', 'KCL Fixture'); await git(repo, 'config', 'user.email', 'kcl-fixture@example.invalid');
+    await put(repo, 'data/content/kaori/catalog.json', 'before');
+    await git(repo, 'add', '--', 'data/content/kaori/catalog.json'); await git(repo, 'commit', '-m', 'fixture base');
+    await git(repo, 'remote', 'add', 'origin', bare); await git(repo, 'push', '-u', 'origin', 'main');
+    const base = (await git(repo, 'rev-parse', 'HEAD')).stdout.trim();
+    const bytes = Buffer.from('after');
+    const projected = [{ module: 'kaori', readyForRelease: true, acceptedSha: sha('accepted'),
+      files: [{ path: 'data/content/kaori/catalog.json', bytes, sha256: sha(bytes) }] }];
+    const frozen = await persistKclReleaseJournal(root, repo, projected, { remoteUrl: bare });
+    const id = frozen.candidate.candidateSha;
+    const result = await commitKclRelease(root, repo, id, bare, async () => projected, true);
+    let journal = await readKclReleaseJournal(root, id, repo);
+    journal = await advanceKclReleaseJournal(root, repo, journal, { state: 'push-pending', parent: base, commit: result.commit });
+    journal = await advanceKclReleaseJournal(root, repo, journal, { state: 'push-failed', parent: base, commit: result.commit });
+    const notSent = await reconcileKclPush(root, repo, id);
+    assert.equal(notSent.state, 'push-failed'); assert.equal(notSent.remoteTip, base);
+    assert.equal((await readKclReleaseJournal(root, id, repo)).sha, journal.sha);
+    const tree = (await git(bare, 'rev-parse', `${base}^{tree}`)).stdout.trim();
+    await git(bare, 'config', 'user.name', 'KCL Fixture'); await git(bare, 'config', 'user.email', 'kcl-fixture@example.invalid');
+    const divergent = (await git(bare, 'commit-tree', tree, '-p', base, '-m', 'divergent fixture')).stdout.trim();
+    await git(bare, 'update-ref', 'refs/heads/main', divergent);
+    await assert.rejects(() => reconcileKclPush(root, repo, id), /diverged/i);
+    assert.equal((await readKclReleaseJournal(root, id, repo)).sha, journal.sha);
+    await git(bare, 'update-ref', 'refs/heads/main', base);
+    // Simulate a transfer whose acknowledgement was lost, after the failed state was recorded.
+    await git(repo, 'push', 'origin', 'main');
+    await put(repo, 'fix.ts', 'later code fix'); await git(repo, 'add', '--', 'fix.ts'); await git(repo, 'commit', '-m', 'later code fix');
+    const later = (await git(repo, 'rev-parse', 'HEAD')).stdout.trim();
+    // Actual push still requires exactly the frozen HEAD and clean index/worktree.
+    await assert.rejects(() => pushKclRelease(root, repo, id, true), /branch|commit|parent/i);
+    await git(repo, 'remote', 'set-url', '--push', 'origin', `${bare}-unexpected`);
+    await assert.rejects(() => reconcileKclPush(root, repo, id), /remote/i);
+    await git(repo, 'config', '--unset-all', 'remote.origin.pushurl');
+    // Reconciliation is a local CAS only; even an unrelated uncommitted file is untouched.
+    await put(repo, 'working.txt', 'untouched');
+    const recovered = await reconcileKclPush(root, repo, id);
+    assert.equal(recovered.state, 'pushed'); assert.equal(recovered.commit, result.commit);
+    assert.equal((await readKclReleaseJournal(root, id, repo)).state, 'pushed');
+    assert.equal((await git(repo, 'rev-parse', 'HEAD')).stdout.trim(), later);
+    assert.equal((await git(bare, 'rev-parse', 'refs/heads/main')).stdout.trim(), result.commit);
+    assert.equal(await readFile(join(repo, 'working.txt'), 'utf8'), 'untouched');
+    assert.equal((await reconcileKclPush(root, repo, id)).state, 'pushed');
   } finally { await rm(repo, { recursive: true, force: true }); await rm(bare, { recursive: true, force: true }); await rm(root, { recursive: true, force: true }); }
 });

@@ -111,3 +111,11 @@
   .page .action button { width:100%; }
   .secondary { padding:0 14px; }
 }
+
+/* Release actions: visible progress and one primary next step. */
+.previewAnchor { scroll-margin-top: 20px; }
+.page .journalActions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.page .journalActions .primary:first-child { background:var(--brand-ink); color:#fff; }
+:global(:root[data-time-theme="night"]) .page .journalActions .primary:first-child { color:#101923; }
+@media (prefers-color-scheme: dark) { :global(:root:not([data-time-theme])) .page .journalActions .primary:first-child { color:#101923; } }
+.progress { font-size:.875rem; color:var(--muted); }
