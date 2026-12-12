@@ -46,7 +46,7 @@ $env:KCL_OWNER_ADOPTION_REPORT_SHA = '7fd4fc205bffdc52ab891d31f7e50f403f6cad56d7
 $env:KCL_OWNER_ADOPTION_BACKUP_SHA = 'ed8f3d18dcdd33c055f5207403bc7a260a064fe6e59801a37a8cbbb61d8bf9ea'
 ```
 
-A külön aláírt nyugta `adoption/first-release.json` alatt jön létre a privát munkatárban. A három modul ezt a nyugtát csak pontos, jelenlegi forráshash-egyezésnél fogadja el; az üres Kaori és aktív gyakorlás szabályos első indulás. A valódi kiadási jelölt, a Git push, a deploy és az online repo-olvasás bekapcsolása ezután is külön jóváhagyás és ellenőrzés tárgya.
+A külön aláírt nyugta `adoption/first-release.json` alatt jött létre a privát munkatárban. Az aláírt terv az induló, részleges mentéshez kötött állapotot bizonyítja; a későbbi natív CAS-szerkesztések és kifejezett tulajdonosi elfogadások után a kiadási előnézet az aktuális függőségeket újra ellenőrzi. Az üres Kaori és aktív gyakorlás szabályos első indulás. A valódi kiadási jelölt, a Git push, a deploy és az online repo-olvasás bekapcsolása ezután is külön jóváhagyás és ellenőrzés tárgya.
 
 ## Első online kiadás sorrendje — külön jóváhagyási kapukkal
 
