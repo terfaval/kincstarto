@@ -2,7 +2,6 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import sharp from "sharp";
 import { PoseSchema, type Pose } from "./yogiKnowledgeSchema";
 import { readKclPoseImageAsset } from "./kclYasuragiImages";
 
@@ -25,6 +24,7 @@ async function repoFile(repo: string, parts: string[], limit: number) {
 }
 
 async function localImage(repo: string, ref: string) {
+  const sharp = (await import("sharp")).default;
   if (!localRef.test(ref) || ref.split("/").includes("..")) throw new Error("Unsafe local pose image");
   let path = repo;
   for (const part of ["public", ...ref.slice(1).split("/")]) {
