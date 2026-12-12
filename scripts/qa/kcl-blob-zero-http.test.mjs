@@ -48,7 +48,7 @@ test('repo HTTP reads have instrumented zero Vercel Blob IO with configured dumm
     { cwd, env: controlEnv, timeout: 15000 });
     assert.equal(count(await readFile(log, 'utf8')), 1);
     server = await startNextFixture({ cwd, env, mode: 'start', requestMs: 30000 });
-    for (const path of ['/api/kaori', '/shiori', '/yasuragi', '/yasuragi/missing-fixture']) {
+    for (const path of ['/api/kaori', '/shiori', '/yasuragi', '/yasuragi/missing-fixture', '/yasuragi/asanas']) {
       const response = await server.request(path);
       assert.ok((path === '/yasuragi' ? [200, 500, 503] : [404, 500, 503]).includes(response.status),
         `${path} returned an unexpected status: ${response.status}`);
@@ -89,6 +89,7 @@ test('local HTTP admin and logged-out boundaries avoid Blob with configured dumm
     assert.equal((await request('/api/kaori')).status, 401);
     assert.equal((await request('/shiori')).status, 307);
     assert.equal((await request('/kaori')).status, 307);
+    assert.equal((await request('/yasuragi/asanas')).status, 404);
     const calls = await readFile(log, 'utf8');
     assert.ok((calls.match(/^probe-ready$/gm) ?? []).length >= 2);
     assert.equal(count(calls), 0);

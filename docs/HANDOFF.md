@@ -2,6 +2,8 @@
 
 ## Active KCL-01 closure checkpoint — 2026-12-12
 
+The new public asana route was added to the instrumented C04 HTTP boundary: missing repo catalogue fails visibly, local mode returns 404, and neither path falls back to Blob. The repo/local/gradual test passes 3/3 after this targeted change. Positive online content and browser QA still require a separately approved release.
+
 Verified local checkpoints: `f5a2301` (standalone poses and fixed launcher) and `b002c12` (signed owner adoption preparation, C04/A Windows diagnostic, removal of the activity file from the current Git tree while preserving its local copy). The checkout was clean after `b002c12`. The exact adoption approval question is pending; no receipt or live release operation has occurred.
 
 The first adoption path now has a separate, signed owner receipt and a read-only partial-backup/workspace-backup inspector. It rehashes 283 original objects and 79 workspace files and binds the exact 108-book/88-pose/73-image checkpoint plus owner-declared empty collections. The dry plan SHA is `2c24584ca26b7405c2a33bdcc8e3d2dd65d06aab43db6ed943111375c90fb98e`; the receipt has **not** been written to the persistent workspace. Fixture source labels remain unchanged. The Shiori, Kaori and Yasuragi release gates can use only a separately configured trusted public key, exact report/backup SHA values, valid signature and unchanged native source hashes. Targeted unit/module regressions pass 11/11 and TypeScript passes. The owner has been asked for separate approval of this exact plan before any workspace receipt write. The runbook gives the Windows commands; no live storage, push, deploy or source switch was used.

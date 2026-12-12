@@ -2,6 +2,8 @@
 
 ## Aktuális lezárási pont — első átállás előkészítése (2026-12-12)
 
+- **Ászanatár HTTP-határ:** az új publikus `/yasuragi/asanas` útvonal repo-módban hiányzó katalógusnál látható hibát ad, helyi módban 404. Az instrumentált fetch-probe egyik esetben sem lát Blob-visszaesést; a módonkénti C04 célzott próba 3/3 PASS. Ez még nem pozitív, tényleges tartalommal futó online/böngészős elfogadás.
+
 - **Helyi checkpointok:** `f5a2301` (teljes önálló Ászanatár + fix helyi indító), `b002c12` (részleges mentéshez kötött aláírt tulajdonosi átvételi út, C04/A diagnózis és aktivitásfájl kivétele a jelenlegi Git-fából). A checkout a commit után tiszta. Az átvételi nyugta tényleges létrehozása tulajdonosi válaszra vár; a kérdés a `2c24584c…90fb98e` pontos tervre vonatkozik. A friss teljes TypeScript PASS és a tokenmentes production build PASS, 43/43 statikus oldal; a C04/A Windows életciklus 4/4 és local/repo/gradual instrumentált HTTP 3/3 mindkétszer PASS, kizárólag izolált gyermekfolyamatokkal.
 
 - **Átállási ellenőrzés:** a C04/A Windows fixture-életcikluspróba sandboxban `taskkill` hozzáférésmegtagadás miatt hibázott. A teszt-only segédfuttató most ezt a valódi hibát jelzi a félrevezető launcher-timeout helyett. Kizárólag saját izolált gyermekfolyamatokra, engedélyezett tesztfuttatásban a teljes életciklus 4/4 és az instrumentált repo/local/gradual HTTP-mátrix 3/3 **kétszer egymás után PASS**. A meglévő üres/negatív HTTP-mátrix nem igazol pozitív hárommodulos tartalomképet vagy böngészős vizuális QA-t.
