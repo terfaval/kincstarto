@@ -1,14 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { releaseModuleName, releaseStateLabel } from "@/lib/kclReleaseUx";
+import styles from "./release.module.css";
 
 type JournalView = { candidateSha: string; state: string; modules: string[]; branch: string; head: string;
   commit: string | null; rollbackOf: string | null; gitAvailable: boolean; recoveryReason: string | null };
 type Action = "commit" | "recover" | "push" | "reconcile" | "prepare-rollback";
 const labels: Record<Action, string> = {
-  commit: "Helyi tartalomcommit", recover: "Megszakított helyi művelet helyreállítása",
-  push: "Külön push jóváhagyása", reconcile: "Távoli push állapot ellenőrzése",
-  "prepare-rollback": "Kiválasztott modulok visszaállító jelöltje",
+  commit: "Kiadás rögzítése helyben", recover: "Megszakadt kiadás helyreállítása",
+  push: "Küldés az online Kincstartóba", reconcile: "Küldés állapotának ellenőrzése",
+  "prepare-rollback": "Visszaállítás előkészítése",
 };
 
 export default function KclReleaseJournalControls({ candidateSha }: { candidateSha: string }) {
@@ -30,8 +32,8 @@ export default function KclReleaseJournalControls({ candidateSha }: { candidateS
   async function act(action: Action) {
     if (!journal || busy || !journal.gitAvailable) return;
     if (action === "prepare-rollback" && !chosen.length) { setError("Jelölj ki legalább egy modult."); return; }
-    const target = action === "push" ? journal.commit : journal.head;
-    if (!window.confirm(`${labels[action]}?\nJelölt: ${candidateSha}\nÁg: ${journal.branch}\nGit: ${target ?? "nincs"}\nModulok: ${(action === "prepare-rollback" ? chosen : journal.modules).join(", ")}`)) return;
+    const explanation = action === "push" ? "Ez elküldi a már helyben rögzített kiadást a jóváhagyott távoli repóba. A telepítés külön ellenőrzendő." : action === "commit" ? "Ez helyben rögzíti az ellenőrzött tartalmat. Még nem küld semmit online." : action === "prepare-rollback" ? "Ez csak előkészíti a visszaállítást; a tényleges kiadáshoz külön jóváhagyás szükséges." : "A rendszer ellenőrzi és rendezi a mentett kiadási állapotot.";
+    if (!window.confirm(`${labels[action]}?\n${(action === "prepare-rollback" ? chosen : journal.modules).map(releaseModuleName).join(", ")}\n${explanation}`)) return;
     setBusy(true); setError(null);
     try {
       const body: Record<string, unknown> = { action, candidateSha };
@@ -47,25 +49,30 @@ export default function KclReleaseJournalControls({ candidateSha }: { candidateS
     } catch (failure) { setError(failure instanceof Error ? failure.message : "A művelet nem igazolható."); }
     finally { setBusy(false); }
   }
-  if (!journal) return <p role={error ? "alert" : "status"}>{error ?? "Journal betöltése…"}</p>;
+  if (!journal) return <><p role={error ? "alert" : "status"}>{error ? "A mentett kiadás most nem nyitható meg." : "Mentett kiadás ellenőrzése…"}</p>{error && <details><summary>Technikai részletek</summary><p>{error}</p></details>}</>;
   const available: Action[] = journal.state === "frozen" ? ["commit"] :
     journal.state === "applying" || journal.state === "recovery-required" ? ["recover"] :
     journal.state === "local-committed" || journal.state === "push-failed" ? ["push"] :
     journal.state === "push-pending" ? ["reconcile"] : journal.state === "pushed" ? ["prepare-rollback"] : [];
-  return <section aria-label="Tartós kiadási journal">
-    <h2>Tartós jelölt</h2>
-    <dl><dt>Azonosító</dt><dd><code>{candidateSha}</code></dd><dt>Állapot</dt><dd>{journal.state}</dd>
+  return <section aria-label="Mentett kiadás">
+    <h2>{journal.modules.map(releaseModuleName).join(" · ")}</h2>
+    <p className={styles.metrics}>{releaseStateLabel(journal.state)}</p>
+    {journal.state === "frozen" && <p>A kiadás előnézete elmentve. A következő lépés a helyi rögzítés.</p>}
+    {(journal.state === "local-committed" || journal.state === "push-failed") && <p>A tartalom helyben rögzítve. Csak külön jóváhagyással küldhető online.</p>}
+    {journal.state === "pushed" && <p>A kiadást elküldtük. Az online telepítés állapota még nem igazolt.</p>}
+    {journal.recoveryReason && <p role="alert">A korábbi művelet megszakadt. Ellenőrzés szükséges.</p>}
+    {!journal.gitAvailable && <p role="status">A kiadási műveletek még nincsenek engedélyezve ezen a helyi példányon. A mentett kiadás ettől megmarad.</p>}
+    {available.includes("prepare-rollback") && <fieldset><legend>Visszaállítandó terek</legend>{journal.modules.map(module =>
+      <label key={module}><input type="checkbox" checked={chosen.includes(module)} onChange={event =>
+        setChosen(current => event.target.checked ? [...current, module] : current.filter(value => value !== module))} />{releaseModuleName(module)}</label>)}</fieldset>}
+    {available.map(action => <button className={styles.primary} key={action} type="button" disabled={busy || !journal.gitAvailable} onClick={() => act(action)}>{labels[action]}</button>)}
+    {newCandidate && <p role="status"><a href={`/admin/kiadasok?candidateSha=${newCandidate}`}>Előkészített visszaállítás megnyitása →</a>. Külön helyi rögzítés és küldés szükséges.</p>}
+    {error && <p role="alert">A művelet nem igazolható. Frissítsd a kiadás állapotát újrapróbálás előtt.</p>}
+    <details><summary>Technikai részletek</summary><dl className={styles.facts}><dt>Azonosító</dt><dd><code>{candidateSha}</code></dd><dt>Állapot</dt><dd>{journal.state}</dd>
       <dt>Modulok</dt><dd>{journal.modules.join(", ")}</dd><dt>Git alap</dt><dd><code>{journal.branch} · {journal.head}</code></dd>
       {journal.commit && <><dt>Helyi kiadási commit</dt><dd><code>{journal.commit}</code></dd></>}
       {journal.rollbackOf && <><dt>Visszaállítás forrása</dt><dd><code>{journal.rollbackOf}</code></dd></>}</dl>
-    {journal.recoveryReason && <p role="alert">Megszakítás: {journal.recoveryReason}</p>}
-    {!journal.gitAvailable && <p role="status">A Git-műveletek zárva vannak. Helyi mód, külön tranzakciós opt-in és jóváhagyott remote/ág szükséges.</p>}
-    {available.includes("prepare-rollback") && <fieldset><legend>Visszaállítandó modulok</legend>{journal.modules.map(module =>
-      <label key={module}><input type="checkbox" checked={chosen.includes(module)} onChange={event =>
-        setChosen(current => event.target.checked ? [...current, module] : current.filter(value => value !== module))} />{module}</label>)}</fieldset>}
-    {available.map(action => <button key={action} type="button" disabled={busy || !journal.gitAvailable} onClick={() => act(action)}>{labels[action]}</button>)}
-    {newCandidate && <p role="status">Új visszaállító jelölt: <a href={`/admin/kcl-release?candidateSha=${newCandidate}`}><code>{newCandidate}</code></a>. Külön commit és push szükséges.</p>}
-    {error && <p role="alert">{error} Frissítsd a journal állapotát újrapróbálás előtt.</p>}
-    <p>A push nem igazolja a telepített állapotot. Az éles forrásváltás külön operátori döntés.</p>
+      {journal.recoveryReason && <p>{journal.recoveryReason}</p>}{error && <p>{error}</p>}
+      <p>A push nem igazolja a telepített állapotot. Az éles forrásváltás külön operátori döntés.</p></details>
   </section>;
 }

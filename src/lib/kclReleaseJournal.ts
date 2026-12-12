@@ -93,3 +93,32 @@ export async function advanceKclReleaseJournal(root: string, repo: string, curre
   await fileWorkspace(root, repo).cas(journalKey(current.candidate.candidateSha), sha, Buffer.from(JSON.stringify(updated)));
   return readKclReleaseJournal(root, current.candidate.candidateSha, repo);
 }
+
+/** Read-only navigation index. No frozen asset bytes are opened here; the existing
+ * GET/transaction paths still verify the complete journal when a candidate is opened. */
+export async function listKclReleaseHistory(root: string, repo = process.cwd()) {
+  const workspace = fileWorkspace(root, repo);
+  const names = (await workspace.list("releases/candidates")).filter(name => /^[a-f0-9]{64}\.json$/.test(name));
+  // Avoid unbounded work on the normal overview. The exact-ID diagnostic remains available.
+  if (names.length > 100) return { entries: [], omitted: names.length, limited: true };
+  const entries: Array<{ candidateSha: string; createdAt: string; state: JournalState; modules: string[] }> = [];
+  let omitted = 0;
+  for (const name of names) {
+    try {
+      const candidateSha = name.slice(0, -5);
+      const stored = await workspace.read(journalKey(candidateSha), 5_000_000);
+      if (!stored) throw new Error("Missing release journal");
+      const record = JSON.parse(stored.bytes.toString("utf8")) as Journal;
+      if (!record || record.format !== "kcl.release-journal.v1" || !Number.isFinite(Date.parse(record.createdAt)) ||
+          !["frozen", "applying", "local-committed", "recovery-required", "recovered", "push-pending", "push-failed", "pushed"].includes(record.state) ||
+          !record.candidate || record.candidate.candidateSha !== candidateSha || !Array.isArray(record.candidate.modules) ||
+          !record.candidate.modules.length || record.candidate.modules.some(module => !["shiori", "yasuragi", "kaori"].includes(module)) ||
+          new Set(record.candidate.modules).size !== record.candidate.modules.length) throw new Error("Invalid release summary");
+      const { candidateSha: hash, ...identity } = record.candidate;
+      if (digest(JSON.stringify(identity)) !== hash) throw new Error("Invalid release identity");
+      entries.push({ candidateSha, createdAt: record.createdAt, state: record.state, modules: record.candidate.modules });
+    } catch { omitted++; }
+  }
+  entries.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || a.candidateSha.localeCompare(b.candidateSha));
+  return { entries: entries.slice(0, 20), omitted: omitted + Math.max(0, entries.length - 20), limited: false };
+}

@@ -130,15 +130,18 @@ export default function KincstartoMenu({ adminMode = false }: { adminMode?: bool
           <div className={styles.orbit} aria-hidden="true" />
           <div className={styles.orbitInner} aria-hidden="true" />
 
-          <div className={styles.center}>
-            <Image
+          <div className={`${styles.center} ${adminMode ? styles.adminCenter : ""}`}>
+            {adminMode ? (!selected && <Link href="/admin/kiadasok" prefetch={false} className={styles.adminLogoLink} aria-label="Kiadáskezelő megnyitása">
+              <Image src="/logo.svg" alt="" width={112} height={112} className={styles.emblem} priority />
+              <span>Kiadáskezelő</span>
+            </Link>) : <Image
               src="/logo.svg"
               alt=""
               width={112}
               height={112}
               className={`${styles.emblem} ${selected ? styles.emblemInactive : ""}`}
               priority
-            />
+            />}
             {selected && (
               <div className={styles.desktopPreview} key={selected.key}>
                 <RoomPreview room={selected} />
@@ -236,9 +239,10 @@ export default function KincstartoMenu({ adminMode = false }: { adminMode?: bool
         {selected ? (
           <RoomPreview room={selected} />
         ) : adminMode ? (
-          <span className={styles.mobileLogoButton} aria-hidden="true">
+          <Link href="/admin/kiadasok" prefetch={false} className={`${styles.mobileLogoButton} ${styles.adminMobileLogoLink}`} aria-label="Kiadáskezelő megnyitása">
             <Image src="/logo.svg" alt="" width={112} height={112} className={styles.mobileEmblem} priority draggable={false} />
-          </span>
+            <span>Kiadáskezelő</span>
+          </Link>
         ) : (
           <HiddenAdminEntry />
         )}

@@ -548,3 +548,17 @@
 
 @keyframes adminRingAppear { to { opacity: .65; } }
 @keyframes adminRingProgress { to { stroke-dashoffset: 0; } }
+
+/* Only the admin logo opens release management. Leave the public entry unchanged. */
+.adminCenter { z-index: 4; }
+.adminLogoLink {
+  display: inline-flex; flex-direction: column; align-items: center; gap: 5px;
+  pointer-events: auto; color: inherit; text-decoration: none; border-radius: 12px;
+  padding: 8px; font-size: .82rem; font-weight: 500;
+}
+.adminLogoLink:hover span, .adminMobileLogoLink:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.adminLogoLink:focus-visible, .adminMobileLogoLink:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 5px; }
+@media (max-width: 600px) {
+  .adminMobileLogoLink { flex-direction: column; gap: 3px; width: auto; min-height: 44px; aspect-ratio: auto; cursor: pointer; touch-action: manipulation; text-decoration: none; font-size: .78rem; }
+  .adminMobileLogoLink .mobileEmblem { width: clamp(52px, 17vw, 88px); }
+}

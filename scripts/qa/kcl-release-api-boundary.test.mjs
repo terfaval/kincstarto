@@ -12,7 +12,7 @@ test('release API requires admin, same-origin mutation, local mode, and exact ca
 });
 
 test('release preview exposes a separate explicit durable freeze action', async () => {
-  const page = await readFile(new URL('../../src/app/admin/kcl-release/page.tsx', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../../src/app/admin/kiadasok/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /KclReleaseFreeze/);
   assert.match(page, /candidateSha=\{frozen\.candidateSha\}/);
 });
@@ -30,7 +30,7 @@ test('Git transaction API has explicit local opt-in and separate action confirma
 });
 
 test('release manager can reopen the journal after restart with separate action buttons', async () => {
-  const page = await readFile(new URL('../../src/app/admin/kcl-release/page.tsx', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../../src/app/admin/kiadasok/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /KclReleaseJournalControls/);
   assert.match(page, /query\.candidateSha/);
   const controls = await readFile(new URL('../../src/app/admin/kcl-release/KclReleaseJournalControls.tsx', import.meta.url), 'utf8');

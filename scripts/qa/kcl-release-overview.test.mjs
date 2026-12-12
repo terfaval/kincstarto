@@ -23,7 +23,7 @@ test('module selection never includes a blocked, duplicate or unrecognized modul
   assert.deepEqual(Object.keys(releaseModuleLinks),['shiori','yasuragi','kaori']);
 });
 test('read-only page uses native readiness, distinguishes missing baselines, drafts and local versus deployed state', async () => {
-  const page=await readFile('src/app/admin/kcl-release/page.tsx','utf8');
+  const page=await readFile('src/app/admin/kiadasok/page.tsx','utf8');
   const shiori=await readFile('src/lib/kclShioriProjection.ts','utf8');
   const kaori=await readFile('src/lib/kclKaoriProjection.ts','utf8');
   const yasuragi=await readFile('src/lib/kclYasuragiProjection.ts','utf8');
@@ -40,7 +40,10 @@ test('read-only page uses native readiness, distinguishes missing baselines, dra
   assert.doesNotMatch(page,/verifyKclGitReleaseBoundary\(|\bfetch\(|method="post"|writeFile\(/);
   assert.match(shiori,/removedActive\.length > 0/);
   assert.match(shiori,/item\.status === "staged" \|\| item\.status === "approved"/);
-  assert.match(kaori,/readyForRelease: false/);
-  assert.match(yasuragi,/readyForRelease: false/);
-  assert.match(yasuragi,/legacy\.source !== "verified-live"/);
+  // Historical unconditional false checks predate C02. Assert the current, stricter native gates instead.
+  assert.match(kaori,/const readyForRelease = !!approval && sourceMatched && hasAcceptedGraph/);
+  assert.match(yasuragi,/readyForRelease: releaseBlockers.length === 0/);
+  assert.match(yasuragi,/!kclFixtureSourceIdentity\(full.body.sourceIdentity\)/);
+  assert.match(yasuragi,/!fullV1Matches/);
+  assert.match(yasuragi,/unverifiedAcceptedIds.length/);
 });

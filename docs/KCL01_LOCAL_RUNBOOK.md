@@ -2,6 +2,15 @@
 
 Állapot: fejlesztés alatt. Az éles leltárból történő átvétel, hárommodulos kiadás és forrásváltás nincs végrehajtva. A mérföldkövek pontos állapota a [KCL01_IMPLEMENTATION_LOG.md](./KCL01_IMPLEMENTATION_LOG.md) fájlban van.
 
+**C04/A – szerver életciklus-regresszió (helyi ellenőrzés szükséges).** A teszt-only futtató külön loopback portot használ, határidővel olvassa a választestet, Windows alatt a launcher PID teljes fáját állítja le, POSIX alatt a külön process groupot. Megvárja a launcher bezárását és ellenőrzi a port felszabadulását. A port ellenőrzés nem általános, minden leszármazottra kiterjedő OS-processzleltár; a Windows-ágat helyben kell igazolni. Leállítási hiba esetén ne töröld kézzel a tesztmunkatárat futó szerver alól, és ne állíts le más folyamatot név vagy port alapján. A repo/local/gradual próbák csak a tesztgyermek környezetében adnak dummy tokeneket; a preload az instrumentált fetch/undici utat ellenőrzi. Az eredeti checkoutban futó üres állapotú próbákhoz a korábban ellenőrzött build kell, a local próba a checkout `.next/dev` gyorsítótárát használja. Állítsd le előtte az emberi/Codex dev szervert. Pozitív repo tartalomhoz a következő szelet külön ideiglenes projektkönyvtárat használ; ide most még nem kerül valódi tartalom.
+
+```powershell
+node --test scripts/qa/kcl-http-fixture.test.mjs
+node --experimental-strip-types --test --test-concurrency=1 scripts/qa/kcl-blob-zero-http.test.mjs
+```
+
+A két parancsot két egymást követő körben futtasd, minden hiba után állj meg. A patch nem igényel új TypeScript/build futtatást, mert csak MJS tesztet és dokumentációt változtat; ha nincs az alkalmazáskóddal egyező korábbi sikeres build, előbb ellenőrzött, tokenmentes build szükséges. A C04 pozitív tartalom-mátrix továbbra is OPEN_CODE.
+
 C04 izolált zero-Blob részpróba: `node --experimental-strip-types --test scripts/qa/kcl-blob-zero-http.test.mjs`. A test-only preload az `@vercel/blob` `undici.fetch` útját pozitív kontrollal ellenőrzi, és a repo/local HTTP-kérések alatt számlál. Dummy tokeneket használ; éles Blob-hívást a preload blokkol. A teljes gradual és pozitív repo tartalompróba még nyitott.
 
 A gradual mód üres v1 fixture-listáját a próba egy külön loopback API-val ellenőrzi (`VERCEL_BLOB_API_URL` csak a tesztfolyamatban). A `list` út ténylegesen meghívódik, külső hálózat nem. A pozitív v1/v2 tartalom- és lejátszási fixture továbbra is nyitott.
