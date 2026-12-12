@@ -5,6 +5,14 @@ const nextConfig: NextConfig = {
   // fontkit loads its Unicode trie from a package-relative URL in Node.
   // Keep the server renderer external so Turbopack does not rewrite that URL.
   serverExternalPackages: ["fontkit", "unicode-properties"],
+  // The standalone Asana reader validates the frozen catalogue and image hashes
+  // from disk. These files are not visible to automatic tracing through lstat.
+  outputFileTracingIncludes: {
+    "/yasuragi/asanas": [
+      "./data/content/yasuragi/poses.json",
+      "./public/content/yasuragi/poses/*",
+    ],
+  },
   async headers() {
     return [
       {
