@@ -1,5 +1,17 @@
 # KCL-01 helyi munkamód – részleges üzemeltetési jegyzet
 
+## Állandó helyi indítás, első kiadás előtt
+
+Az ellenőrzött helyi munkatár `%USERPROFILE%\Kincstarto-muhely`, a fix port 3000. A repóból indítsd, nincs újabb import vagy letöltött segédszkript:
+
+```powershell
+Set-Location C:\kincstarto
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-kcl-local.ps1 -Check
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-kcl-local.ps1
+```
+
+A kiadási Git-művelet alapból zárt. A `-EnableRelease` csak külön tulajdonosi jóváhagyás után, pontos `KCL_RELEASE_APPROVED_REMOTE` és `KCL_RELEASE_APPROVED_BRANCH` konfigurációval használható; ez sem hajt végre automatikus commitot vagy push-t. A 2026-12-12-i, 79 fájlos hash-ellenőrzött munkatármentés `%USERPROFILE%\Kincstarto-adatmentes\kcl-preclose-2026-12-12` alatt van. Az eredeti Blob-mentés `PARTIAL` besorolású, nem teljes migrációs bizonyíték. A tartalmi átvételi jóváhagyás és a publikus forrásváltás még külön kapu.
+
 Állapot: fejlesztés alatt. Az éles leltárból történő átvétel, hárommodulos kiadás és forrásváltás nincs végrehajtva. A mérföldkövek pontos állapota a [KCL01_IMPLEMENTATION_LOG.md](./KCL01_IMPLEMENTATION_LOG.md) fájlban van.
 
 **C04/A – szerver életciklus-regresszió (helyi ellenőrzés szükséges).** A teszt-only futtató külön loopback portot használ, határidővel olvassa a választestet, Windows alatt a launcher PID teljes fáját állítja le, POSIX alatt a külön process groupot. Megvárja a launcher bezárását és ellenőrzi a port felszabadulását. A port ellenőrzés nem általános, minden leszármazottra kiterjedő OS-processzleltár; a Windows-ágat helyben kell igazolni. Leállítási hiba esetén ne töröld kézzel a tesztmunkatárat futó szerver alól, és ne állíts le más folyamatot név vagy port alapján. A repo/local/gradual próbák csak a tesztgyermek környezetében adnak dummy tokeneket; a preload az instrumentált fetch/undici utat ellenőrzi. Az eredeti checkoutban futó üres állapotú próbákhoz a korábban ellenőrzött build kell, a local próba a checkout `.next/dev` gyorsítótárát használja. Állítsd le előtte az emberi/Codex dev szervert. Pozitív repo tartalomhoz a következő szelet külön ideiglenes projektkönyvtárat használ; ide most még nem kerül valódi tartalom.

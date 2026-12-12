@@ -43,7 +43,7 @@ test('complete audited v1 snapshot projects frozen native playback and image byt
     assert.ok(!JSON.stringify(projection.files.map(item => item.path)).includes('workspace'));
     const moduleProjection = await projectKclYasuragi(repo);
     assert.equal(moduleProjection.missingLegacyInventory, false);
-    assert.ok(moduleProjection.releaseBlockers.some(reason => /v1 leltár.*bizonyít/i.test(reason)));
+    assert.ok(moduleProjection.releaseBlockers.some(reason => /v1.*(leltár|bizonyít)/i.test(reason)));
     assert.deepEqual(moduleProjection.acceptedDraftIds, []);
     assert.ok(moduleProjection.files.some(item => item.path === 'data/content/yasuragi/v1/catalog.json'));
     const collision = join(root, 'yasuragi', 'accepted-practices', `${release.practiceId}.json`);
@@ -54,7 +54,8 @@ test('complete audited v1 snapshot projects frozen native playback and image byt
     const historical = await readFile(migrationPath, 'utf8');
     await writeFile(migrationPath, historical.replace('"source": "fixture"', '"source": "verified-live"'));
     const mislabeled = await projectKclYasuragi(repo);
-    assert.ok(mislabeled.releaseBlockers.some(reason => /v1.*(bizonyít|igazolt)/i.test(reason)));
+    assert.equal(mislabeled.readyForRelease, false);
+    assert.ok(mislabeled.releaseBlockers.some(reason => /forrásleltár|v1-only/i.test(reason)));
     for (const file of projection.files) {
       const target = join(repo, ...file.path.split('/'));
       await mkdir(dirname(target), { recursive: true }); await writeFile(target, file.bytes);

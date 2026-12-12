@@ -18,6 +18,7 @@ import { resolveKclEquipmentDependencies } from "./kclYasuragiEquipment";
 import { approvedKclMigrationImport } from "./kclMigrationApproval";
 import { readKclFullYasuragiMigration } from "./kclYasuragiFullMigration";
 import { kclFixtureSourceIdentity } from "./kclMigrationEvidence";
+import { projectKclPoseCatalogue } from "./kclYasuragiPoseRepo";
 
 const digest = (data: Uint8Array | string) => createHash("sha256").update(data).digest("hex");
 const json = (value: unknown) => Buffer.from(`${JSON.stringify(value, null, 2)}\n`, "utf8");
@@ -47,6 +48,11 @@ export async function projectKclYasuragi(repo = process.cwd()) {
   const files: Projected[] = [];
   const add = (path: string, bytes: Buffer) => files.push({ path, bytes, sha256: digest(bytes) });
   const assets = new Set<string>();
+  const poseProjection = await projectKclPoseCatalogue(repo, catalogue.poses, catalogue.sha);
+  for (const file of poseProjection.files) {
+    files.push(file);
+    if (file.path.startsWith("public/content/yasuragi/poses/")) assets.add(file.path);
+  }
   const equipmentAssets = new Set<string>();
   const covers = new Set<string>();
   const summaries: Array<{ practiceId: string; title: string; summaryShort: string; version: string; durationSec: number; publishedAt: string; releaseId: string; coverUrl: string | null }> = [];
@@ -144,7 +150,8 @@ export async function projectKclYasuragi(repo = process.cwd()) {
   return { module: "yasuragi" as const, readyForRelease: releaseBlockers.length === 0,
     acceptedSha: digest(json({ catalogueSha: catalogue.sha, sources, legacySha: legacy?.sha ?? null,
       fullExportSha: full?.sourceExportSha ?? null, fullReceiptSha: full?.receiptSha ?? null })),
-    files, counts: { practices: summaries.length, poses: assets.size, equipmentImages: equipmentAssets.size, covers: covers.size, legacyPractices: legacyPracticeCount },
+    files, counts: { practices: summaries.length, poses: assets.size, cataloguePoses: poseProjection.poseCount,
+      equipmentImages: equipmentAssets.size, covers: covers.size, legacyPractices: legacyPracticeCount },
     missingLegacyInventory: !legacy, provenance: releaseBlockers.length === 0 ? "verified-live" as const : "fixture" as const,
     releaseBlockers: [...releaseBlockers, ...(!full && legacy && !legacyApproved ?
       ["A v1-only leltár nyugtája nem igazolja a teljes v1/v2 modult."] : [])],

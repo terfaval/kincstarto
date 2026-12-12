@@ -8,6 +8,7 @@ import { listRepoKclV1Practices } from "@/lib/kclYasuragiV1Repo";
 import { loadKclGradualYasuragiCatalogue } from "@/features/yasuragi/lib/kcl-catalogue-source";
 import { listLocalKclAcceptedV2 } from "@/lib/kclYasuragiLocalRead";
 import { kclSourceMode } from "@/lib/kclWorkspace";
+import Link from "next/link";
 
 export const metadata: Metadata = { title: "Yasuragi – Gyakorlások | Kincstartó" };
 export const dynamic = "force-dynamic";
@@ -33,5 +34,8 @@ export default async function YasuragiCataloguePage() {
     try { practices = orderPublicPractices(await listCurrentPublicPractices(), phase); }
     catch { unavailable = true; }
   }
-  return <YasuragiCatalogue practices={practices} phase={phase} isAdmin={isAdmin} showGuide unavailable={unavailable} partialUnavailable={partialUnavailable}/>;
+  return <>
+    {mode === "repo" && <p style={{ textAlign: "center", margin: "1rem" }}><Link href="/yasuragi/asanas">Ászanatár megnyitása</Link></p>}
+    <YasuragiCatalogue practices={practices} phase={phase} isAdmin={isAdmin} showGuide unavailable={unavailable} partialUnavailable={partialUnavailable}/>
+  </>;
 }

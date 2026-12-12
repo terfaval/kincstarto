@@ -84,6 +84,7 @@ test('selected fixture draft reads one local canonical pose and verified image w
     const secondPose = structuredClone(JSON.parse(await readFile(join(process.cwd(), 'data/yogi/poses.json'), 'utf8'))[2]);
     secondPose.status = 'active'; secondPose.content_status = 'verified';
     secondPose.mannequin_angled = { ...secondPose.mannequin_angled, status: 'verified', asset_ref: '/yogi-images/fixture.png' };
+    if (secondPose.mannequin_front) secondPose.mannequin_front = { ...secondPose.mannequin_front, status: 'missing', asset_ref: null };
     await saveKclPoseCatalogue((await readKclPoseCatalogue()).sha, [pose, altPose, secondPose]);
     assert.equal((await readKclV2Acceptance(script.practiceId, repo)).current, true, 'an unrelated pose cannot revoke an accepted practice');
     const fourthPose = structuredClone(JSON.parse(await readFile(join(process.cwd(), 'data/yogi/poses.json'), 'utf8'))[3]);
