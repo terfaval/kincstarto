@@ -2,7 +2,6 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import sharp from "sharp";
 import { readEquipmentCatalogue } from "./kclEquipmentStore.ts";
 import { equipmentEditorial, equipmentRecord } from "./kclEquipmentCore.ts";
 import { readKclPoseImageAsset } from "./kclYasuragiImages.ts";
@@ -53,6 +52,7 @@ export async function resolveKclEquipmentDependencies(keys: readonly string[], r
       } else {
         const bytes = await readFile(/*turbopackIgnore: true*/ path);
         if (!bytes.length || bytes.length > 20_000_000) throw new Error(`Invalid static equipment image: ${key}`);
+        const sharp = (await import("sharp")).default;
         const image = sharp(bytes, { failOn: "error", limitInputPixels: 24_000_000 });
         const metadata = await image.metadata();
         if (metadata.format !== "png" || !metadata.width || !metadata.height) throw new Error(`Invalid static equipment image: ${key}`);

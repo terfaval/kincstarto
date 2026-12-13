@@ -1,6 +1,5 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import sharp from "sharp";
 import { inspectPracticeV2 } from "@/features/yasuragi/lib/practice-v2-validator";
 import { inspectKclV2Inventory } from "@/features/yasuragi/lib/kcl-v2-inventory";
 import { inspectCoverBytes, parseCoverAssetId } from "@/features/yasuragi/lib/practice-cover-core";
@@ -20,6 +19,7 @@ type Row = { id: string; sha: string };
 /** Native, read-only v1/v2 source inventory. The source bundle is never a release authorization. */
 export async function deriveKclYasuragiFullInventory(source: unknown, objects: Record<string, Buffer>,
   sourceKind: KclEvidenceBody["sourceKind"], sourceIdentity: string, sourceRevision: string) {
+  const sharp = (await import("sharp")).default;
   if (!object(source) || !exact(source, "format|objectFiles|v1|v2") || source.format !== "kcl.yasuragi.full-source.v1" ||
       !object(source.v1) || !exact(source.v1, "expectedActiveIds|releases") ||
       !object(source.v2) || !exact(source.v2, "accepted|drafts|equipment|expectedActiveIds|poses") ||

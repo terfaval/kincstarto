@@ -1,6 +1,5 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import sharp from "sharp";
 import { fileWorkspace, kclLocalRoot } from "./kclWorkspace";
 import { readKclPoseImageAsset, saveKclPoseImageAsset } from "./kclYasuragiImages";
 import { digestRelease, publicSummary, validRelease, type PublicRelease } from "@/features/yasuragi/lib/practice-release-core";
@@ -42,6 +41,7 @@ function imageRefs(releases: PublicRelease[]) {
 /** Read-only offline inventory export; no workspace or legacy Blob access. */
 export async function deriveKclV1EvidenceBody(releases: PublicRelease[], expectedActiveIds: string[], imageBytes: Record<string, Buffer>,
   sourceKind: KclEvidenceBody["sourceKind"], sourceIdentity: string, sourceRevision: string): Promise<KclEvidenceBody> {
+  const sharp = (await import("sharp")).default;
   const inventorySha = validateReleases(releases, expectedActiveIds);
   const refs = imageRefs(releases);
   if (refs.length > 2000 || Object.keys(imageBytes).sort().join("|") !== refs.join("|")) throw new Error("V1 image inventory incomplete");
@@ -71,6 +71,7 @@ function checkEvidence(source: "fixture" | "verified-live", releases: PublicRele
 
 /** Explicit, auditable v1 import snapshot. This function never fetches a live store or remote image URL. */
 export async function initializeKclV1Migration(releases: PublicRelease[], expectedActiveIds: string[], imageBytes: Record<string, Buffer>, source: "fixture" | "verified-live", evidence?: KclSignedEvidence) {
+  const sharp = (await import("sharp")).default;
   if (source !== "fixture" && source !== "verified-live") throw new Error("Invalid v1 migration source");
   const sourceInventorySha = validateReleases(releases, expectedActiveIds);
   const refs = imageRefs(releases);

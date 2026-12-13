@@ -5,7 +5,6 @@ import { validateSpiritLibrary, type SpiritLibrary } from "./spiritSchema.ts";
 import { publicShioriHasPersonalFields, publicShioriJson } from "./shioriPrivateState.ts";
 import { verifyKclMigrationEvidence, type KclEvidenceBody, type KclSignedEvidence } from "./kclMigrationEvidence";
 import { REGISTRY_PATH } from "@/features/shiori/covers/core";
-import { shioriCoverRecordInventory, shioriFullMigrationInventory } from "./kclShioriCoverInventory";
 
 const KEY = "shiori/library.json";
 const MIGRATION_BASE = "shiori/migration-base.json";
@@ -79,6 +78,7 @@ export async function readKclShiori(root: string) {
   let expected: KclEvidenceBody;
   let fullInventoryVerified = false;
   if (record.format === "kcl.shiori.migration-base.v2") {
+    const { shioriCoverRecordInventory, shioriFullMigrationInventory } = await import("./kclShioriCoverInventory");
     const full = record as typeof record & { coverRegistry: unknown; objectPaths: string[] };
     if (Object.keys(full).sort().join("|") !== "coverRegistry|evidence|format|library|objectPaths" ||
         !Array.isArray(full.objectPaths) || full.objectPaths.length > 20_000 ||
@@ -108,6 +108,7 @@ export async function readKclShiori(root: string) {
 /** Complete separately signed catalogue + cover source. The original objects remain immutable in the private workspace. */
 export async function initializeVerifiedKclShioriFull(root: string, libraryValue: unknown, registryValue: unknown,
   objects: Record<string, Buffer>, evidence: KclSignedEvidence) {
+  const { shioriCoverRecordInventory, shioriFullMigrationInventory } = await import("./kclShioriCoverInventory");
   const library = parseKclPublicShiori(libraryValue);
   const publicLibrary = JSON.parse(publicShioriJson(library));
   if (!evidence?.body || !process.env.KCL_MIGRATION_AUDIT_PUBLIC_KEY) throw new Error("Shiori full source evidence required");

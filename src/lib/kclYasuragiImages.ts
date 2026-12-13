@@ -2,7 +2,6 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import sharp from "sharp";
 import { fileWorkspace, kclLocalRoot } from "./kclWorkspace";
 
 const LOCAL = /^\/yogi-images\/[A-Za-z0-9_./-]+\.(?:png|webp)$/;
@@ -13,6 +12,7 @@ const MAX_IMAGE = 20_000_000;
 async function decodes(bytes: Buffer, format: "png" | "webp") {
   if (!bytes.length || bytes.length > MAX_IMAGE) return false;
   try {
+    const sharp = (await import("sharp")).default;
     const image = sharp(bytes, { failOn: "error", limitInputPixels: 24_000_000 });
     const metadata = await image.metadata();
     if (metadata.format !== format || !metadata.width || !metadata.height) return false;

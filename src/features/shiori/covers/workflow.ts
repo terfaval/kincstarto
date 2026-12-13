@@ -12,9 +12,6 @@ import { parseStrictJson, validateStartup, validateResult, verifyDescriptor, ins
 import { LIVING_STYLE, ILLUSTRATION_STYLE, FINISHED_STYLE, validFinishedDesign, type FinishedDesign, isLivingStyle, validIllustrationDesign, type IllustrationDesign, livingPalettes, livingSpinePalette, validFamilyPalette, type ActiveCoverView } from "./styles.ts";
 import { openDirectPayload } from "./direct-reader.ts";
 import { defaultLivingTypography, encodeLivingContrastReport, decodeLivingContrastReport, type LivingTypography, type LivingContrastReport, type StoredLivingContrastReport } from "./styles.ts";
-import { inspectImportedPreview, inspectMaster, renderCover, RENDERER_VERSION, LIVING_RENDERER_VERSION } from "./renderer.ts";
-import { inspectIllustration, renderIllustrationCover, illustrationRendererVersion } from "./illustration-renderer.ts";
-import { inspectFinishedCover, renderFinishedCover, FINISHED_RENDERER_VERSION } from "./finished-renderer.ts";
 import { saveImmutable, type CoverStore } from "./store.ts";
 
 const resources = join(process.cwd(), "src/features/shiori/covers/resources");
@@ -63,6 +60,9 @@ export async function readLedger(store: CoverStore, id: string): Promise<Ledger>
   return ledger;
 }
 export async function createStartup(store: CoverStore, live: LiveCatalog, selection: Selection[], styleVersion = STYLE_VERSION, jsonOnly = false) {
+  const [{ inspectMaster }, { inspectIllustration }, { inspectFinishedCover }] = await Promise.all([
+    import("./renderer.ts"), import("./illustration-renderer.ts"), import("./finished-renderer.ts"),
+  ]);
   if (!live.schemaCompatible || !SHA.test(live.sha256)) throw new Error("A hiteles katalógus nem kompatibilis.");
   if (!Array.isArray(selection) || selection.length < 1 || selection.length > 12 || new Set(selection.map(s => s.bookId)).size !== selection.length) throw new Error("1–12 egyedi könyv választható.");
   const { registry } = await readRegistry(store), byId = new Map(live.library.books.map(b => [b.id, b]));
@@ -175,6 +175,11 @@ function assertFresh(live: LiveCatalog, registry: CoverRegistry, ledger: Ledger)
   }
 }
 export async function preflightResult(store: CoverStore, live: LiveCatalog, zipPath: string, resultSha: string, id = randomUUID().replaceAll("-", "")): Promise<Preflight> {
+  const [{ inspectImportedPreview, inspectMaster, renderCover, RENDERER_VERSION, LIVING_RENDERER_VERSION },
+    { inspectIllustration, renderIllustrationCover, illustrationRendererVersion },
+    { inspectFinishedCover, renderFinishedCover, FINISHED_RENDERER_VERSION }] = await Promise.all([
+    import("./renderer.ts"), import("./illustration-renderer.ts"), import("./finished-renderer.ts"),
+  ]);
   const existing = await findPreflight(store, id);
   if (existing) { if (existing.resultSha !== resultSha) throw new Error("Preflight hash conflict"); return existing; }
   const directPayload = await openDirectPayload(zipPath);
