@@ -23,6 +23,9 @@ $selected = @{}
 $omitted = @{}
 $metadataName = "KINCSTARTO_EXPORT_MANIFEST.json"
 $tracked = @{}
+$statuses = @{}
+$deleted = [System.Collections.Generic.List[object]]::new()
+$securityOmittedCount = 0
 
 # Treat ZIP contents as source files, not a dump of the local machine.
 $excludedDirectories = @(
@@ -48,7 +51,8 @@ function Test-Excluded([string]$relativePath) {
   if ($filename -like ".env*" -or $filename -like "*.local" -or $filename -like "*.local.*") { return $true }
   if ($filename -like "*.bak" -or $filename -like "*.tmp" -or $filename -like "*~") { return $true }
   if ($filename -like "*.secret.*" -or $filename -like "*.credentials.*" -or $filename -like "*secret.json" -or $filename -like "*credentials.json") { return $true }
-  if ($excludedExtensions -contains [System.IO.Path]::GetExtension($filename)) { return $true }
+  if ($excludedExtensions -contains [System.IO.Path]::GetExtension($filename) -and
+      $relative -cne 'scripts/dev/fixtures/DEV02_SAMPLE_PATCH.zip') { return $true }
   if ($excludedFiles -contains $relative -or $excludedFiles -contains $filename -or $relative -ieq $metadataName) { return $true }
 
   return $false
@@ -93,14 +97,16 @@ function Add-ItemRecursively([System.IO.FileSystemInfo]$item) {
   if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { return }
 
   $relative = $item.FullName.Substring($repoRoot.Length).TrimStart([char[]]@('\', '/')).Replace('\', '/')
-  if (Test-Excluded $relative) { return }
+  if (Test-Excluded $relative) { $script:securityOmittedCount++; return }
 
   if ($item -is [System.IO.DirectoryInfo]) {
     foreach ($child in (Get-ChildItem -LiteralPath $item.FullName -Force -ErrorAction Stop)) {
       Add-ItemRecursively $child
     }
   } elseif ($item -is [System.IO.FileInfo]) {
-    $selected[$relative] = $item.FullName
+    if ($script:tracked.ContainsKey($relative) -or $script:untracked.ContainsKey($relative)) {
+      $selected[$relative] = $item.FullName
+    }
   }
 }
 
@@ -135,6 +141,9 @@ function Add-RelativePath([string]$path) {
   $item = Get-Item -LiteralPath $fullPath -Force -ErrorAction Stop
   if (Test-Excluded $path) { throw "Selected path is excluded for safety or by the current mode: $path" }
   Add-ItemRecursively $item
+  if ($item -is [System.IO.FileInfo] -and -not $selected.ContainsKey($path)) {
+    throw "Selected file is ignored and untracked: $path"
+  }
 }
 
 try {
@@ -142,10 +151,20 @@ try {
   if ($gitRoot -ine $repoRoot) { throw "Script must belong to the Git checkout root." }
   $head = (Get-GitText "rev-parse HEAD").Trim()
   $branch = (Get-GitText "rev-parse --abbrev-ref HEAD").Trim()
-  $initialStatus = Get-GitText "status --porcelain=v1 -z --untracked-files=no"
+  $initialStatus = Get-GitText "-c core.quotepath=false status --porcelain=v1 -z --untracked-files=no"
   $dirty = -not [string]::IsNullOrEmpty($initialStatus)
-  if ($dirty -and -not $AllowDirty) { throw "Tracked working tree or index is dirty. Commit first, or explicitly use -AllowDirty for a diagnostic snapshot." }
-  if ($dirty) { Write-Warning "Diagnostic snapshot: working-tree bytes are not guaranteed to equal HEAD." }
+  $statusParts = $initialStatus.Split([char]0)
+  for ($i = 0; $i -lt $statusParts.Length; $i++) {
+    $part = $statusParts[$i]
+    if (-not $part) { continue }
+    $x = [string]$part[0]; $y = [string]$part[1]; $path = $part.Substring(3)
+    $statuses[$path] = [ordered]@{ index = $x; worktree = $y }
+    if ($x -in @('R','C') -or $y -in @('R','C')) { $i++; $old = $statusParts[$i] }
+    else { $old = $null }
+    if ($x -eq 'D' -or $y -eq 'D' -or $x -eq 'R' -or $y -eq 'R') {
+      $deleted.Add([ordered]@{ path = $path; previousPath = $old; index = $x; worktree = $y })
+    }
+  }
   foreach ($path in (Get-GitText "ls-files --cached -z").Split([char]0)) {
     if ($path) {
       if ($path -match '[\x00-\x1f]' -or $path.Contains('\') -or $path.Contains(':')) { throw "Unsupported tracked path syntax." }
@@ -154,8 +173,9 @@ try {
     }
   }
   $untrackedText = [string](Get-GitText "ls-files --others --exclude-standard -z")
-  $untrackedCount = @($untrackedText.Split([char]0) | Where-Object { $_ -ne "" }).Count
-  if ($untrackedCount -gt 0 -and $Mode -ne "Custom") { Write-Warning "Nonignored untracked files are not included: $untrackedCount" }
+  $untracked = @{}
+  foreach ($path in $untrackedText.Split([char]0)) { if ($path) { $untracked[$path] = $true } }
+  $untrackedCount = $untracked.Count
   $required = @(
     "src", "data", "public", "scripts", "docs", "AGENTS.md",
     "docs/HANDOFF.md", "docs/DEVELOPMENT_WORKFLOW.md",
@@ -202,9 +222,9 @@ try {
     if (-not [string]::IsNullOrWhiteSpace($Paths)) {
       throw "-Paths may only be specified together with -Mode Custom."
     }
-    # Base and Full export tracked files only, not arbitrary local working data.
-    foreach ($path in ($tracked.Keys | Sort-Object)) {
-      if (Test-Excluded $path) { continue }
+    # Export current working bytes of tracked and nonignored untracked files.
+    foreach ($path in (@($tracked.Keys) + @($untracked.Keys) | Sort-Object -Unique)) {
+      if (Test-Excluded $path) { $securityOmittedCount++; continue }
       $reason = if ($Mode -eq "Base") { Test-BaseOmission $path } else { "" }
       if ($reason) {
         $itemPath = Join-Path $repoRoot $path
@@ -216,10 +236,11 @@ try {
         continue
       }
       if (-not (Test-Path -LiteralPath (Join-Path $repoRoot $path) -PathType Leaf)) {
-        throw "Tracked file missing or not a regular file: $path"
+        if ($tracked.ContainsKey($path)) { continue } # recorded deletion
+        throw "File missing during export: $path"
       }
       Add-RelativePath $path
-      if (-not $selected.ContainsKey($path)) { throw "Tracked path was not included: $path" }
+      if (-not $selected.ContainsKey($path)) { throw "Path was not included: $path" }
     }
   }
 
@@ -250,24 +271,36 @@ try {
           $entry = $archive.CreateEntry($relative, [System.IO.Compression.CompressionLevel]::Optimal)
           $stream = $entry.Open()
           try { $sourceStream.CopyTo($stream) } finally { $stream.Dispose() }
-          $entries.Add([ordered]@{ path = $relative; bytes = $length; sha256 = $hash; tracked = $tracked.ContainsKey($relative) })
+          $state = if ($statuses.ContainsKey($relative)) { $statuses[$relative] } elseif ($tracked.ContainsKey($relative)) { [ordered]@{ index = ' '; worktree = ' ' } } else { [ordered]@{ index = '?'; worktree = '?' } }
+          $entries.Add([ordered]@{ path = $relative; bytes = $length; sha256 = $hash; tracked = $tracked.ContainsKey($relative); git = $state })
         } finally { $sha.Dispose(); $sourceStream.Dispose() }
       }
+      $currentUntracked = @((Get-GitText "ls-files --others --exclude-standard -z").Split([char]0) | Where-Object { $_ -and (Join-Path $repoRoot $_) -ine $temporaryPath })
+      $initialUntracked = @($untrackedText.Split([char]0) | Where-Object { $_ })
       if ((Get-GitText "rev-parse HEAD").Trim() -ne $head -or
           (Get-GitText "rev-parse --abbrev-ref HEAD").Trim() -ne $branch -or
-          (Get-GitText "status --porcelain=v1 -z --untracked-files=no") -cne $initialStatus) {
+          (Get-GitText "-c core.quotepath=false status --porcelain=v1 -z --untracked-files=no") -cne $initialStatus -or
+          (@($currentUntracked | Sort-Object) -join [char]0) -cne (@($initialUntracked | Sort-Object) -join [char]0)) {
         throw "Git state changed during export. Retry from a stable checkout."
       }
+      foreach ($record in $entries) {
+        $actual = (Get-FileHash -LiteralPath $selected[$record.path] -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($actual -cne $record.sha256) { throw "Source changed during export: $($record.path)" }
+      }
       $manifest = [ordered]@{
-        schema = "kincstarto.development-export.v1"
+        schema = "kincstarto.development-export.v2"
+        exportId = [Guid]::NewGuid().ToString('N')
         repository = "kincstarto"
         mode = $Mode
         createdUtc = [DateTime]::UtcNow.ToString("o")
-        git = [ordered]@{ head = $head; branch = $branch; trackedDirty = $dirty; nonignoredUntrackedCount = $untrackedCount; workingTreeBytes = $true }
+        snapshot = 'workspace'
+        git = [ordered]@{ head = $head; branch = $branch; trackedDirty = $dirty; indexDirty = @($statuses.Values | Where-Object { $_.index -ne ' ' }).Count -gt 0; worktreeDirty = @($statuses.Values | Where-Object { $_.worktree -ne ' ' }).Count -gt 0; nonignoredUntrackedCount = $untrackedCount; workingTreeBytes = $true }
         fileCount = $entries.Count
         files = @($entries.ToArray())
         omittedByProfile = @($omitted.Keys | Sort-Object | ForEach-Object { $omitted[$_] })
-        note = "Not a deployment bundle. Safety-excluded paths are not listed. Base and Full contain tracked files only; Custom can include explicitly selected untracked files."
+        deletedOrRenamed = @($deleted.ToArray())
+        safetyOmittedCount = $securityOmittedCount
+        note = "Workspace snapshot, not a deployment bundle. Sensitive excluded paths are withheld from the manifest; ignored files are excluded unless tracked."
       }
       $entry = $archive.CreateEntry($metadataName, [System.IO.Compression.CompressionLevel]::Optimal)
       $stream = $entry.Open()
