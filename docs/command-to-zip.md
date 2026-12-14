@@ -1,76 +1,44 @@
-# Kincstarto - fresh source ZIP készítése (Windows PowerShell)
+# Kincstartó – friss fejlesztési ZIP (Windows PowerShell)
 
-A parancsokat a repository **gyökérmappájából** futtasd. A ZIP a forráskódot adja át egy fejlesztési körhöz, nem egy telepített alkalmazást.
+A repository gyökérmappájából futtasd. A csomag fejlesztési kontextus, nem telepíthető alkalmazás, tartalmi Startup vagy biztonsági mentés.
 
-## 1. Alap ZIP - ezt használd a legtöbbször
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\create-main-zip.ps1
-```
-
-Eredmény: `kincstarto-main.zip` a repo gyökerében.
-
-Tartalmazza a `src/`, `data/`, `docs/`, `scripts/` és a könnyű `public/` állományait, valamint a szükséges gyökérkonfigurációkat. Nincs benne a nagy `public/audio/`, `public/backgrounds/`, `public/yogi/` és a korábbi `TICKETS/` mappa.
-
-## 2. Teljes ZIP - médiát érintő munkához
+## Base – alapértelmezett
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\create-main-zip.ps1 -Mode Full
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\create-main-zip.ps1
 ```
 
-Eredmény: `kincstarto-full.zip`. Bevonja a médiaállományokat és a történeti ticketeket is, de **nem** vonja be a személyes aktivitásnaplót, a titkokat vagy az egyéb kizárt helyi fájlokat.
+Eredmény: `kincstarto-main.zip`. A lokális Git HEAD-hez kötött, követett munkafájlokat tartalmazza (nem a távoli main ZIP-jét). A követett kód, JSON-katalógusok, sémák, tesztek, konfigurációk, dokumentáció, runtime-erőforrások maradnak. Kihagyja a régi nagy médiamappákat (`public/audio`, `public/backgrounds`, `public/yogi`), a `public/content/` alatti kép/hang/videó binárisokat, a történeti `TICKETS/` állományokat, a Kincstartó Illustrator-logóforrását és a kijelölt Shiori háttérmestereket/próbaképet. A normál Shiori-hátterek, Apple-ikonok és a közvetlenül beolvasott Shiori polcreferencia megmaradnak.
 
-## 3. Egyedi ZIP - szűk fejlesztési területhez
+## Full – követett médiával
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\create-main-zip.ps1 -Mode Custom -Paths "src/features/meditations;src/features/audio;src/app/meditations/page.tsx;data/meditations;data/audio"
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\create-main-zip.ps1 -Mode Full
 ```
 
-Eredmény: `kincstarto-custom.zip`. A `-Paths` paraméterben pontosvesszővel (`;`) elválasztott repo-relatív fájlokat és mappákat adj meg. Egyedi módban médiát is kijelölhetsz, például `public/audio/accent` mappát. Az asszisztens három belépési dokumentuma mindig hozzáadódik.
+Eredmény: `kincstarto-full.zip`. Nem alkalmaz Base profilkizárásokat, de csak a Git által követett, biztonsági szűrőn átmenő állományokat exportálja. Nem tartalmaz Git-történetet, függőségeket, titkokat, személyes aktivitásnaplót vagy privát munkaterületet. Nem valódi biztonsági mentés.
 
-Ha más helyre vagy névre kéred az eredményt, mindhárom módnál megadhatsz `-Destination` értéket:
+## Custom – célzott kiegészítés
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\create-main-zip.ps1 -Mode Base -Destination "kincstarto-review.zip"
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\create-main-zip.ps1 -Mode Custom -Paths 'public/content/yasuragi/poses;data/content/yasuragi/poses.json'
 ```
 
-## Biztonsági kizárások (mindhárom módban)
+Eredmény: `kincstarto-custom.zip`. Pontosvesszővel elválasztott repórelatív fájlok/mappák plusz közös instrukciók. Kifejezetten kijelölt, nem követett fájlokat is tartalmazhat; a manifest ezt jelöli. A biztonsági szűrések továbbra is érvényesek. Nem garantál teljes függőségi zártságot, ezért célzott kontextus, nem automatikusan önálló fejlesztési alap.
 
-- `.git/`, `node_modules/`, `.next/`, `.vercel/`, build/cache/output/temp mappák;
-- `.env*`, lokális konfigurációk, privát kulcsok, adatbázisfájlok és archívumok;
-- `data/body/activity-logs.json` (személyes aktivitásadatok);
-- generált `next-env.d.ts`, napló- és ideiglenes fájlok.
+## Ellenőrzések és manifest
 
-A kizárási szabályok nem képesek bármilyen más nevű személyes fájlt vagy véletlenül bemásolt tokent felismerni. **Feltöltés előtt érdemes átnézni a ZIP tartalmát**, különösen Full/Custom módban. A ZIP-eket a `.gitignore` kizárja a verziókövetésből.
+- Minden mód alapértelmezésben megáll, ha a követett munkafa vagy index nem tiszta. Commit után készíts új Base exportot; push nem szükséges.
+- `-AllowDirty` csak diagnosztikai célra: az eltérést jelöli, nem lesz belőle tiszta HEAD-alapú patchforrás. A Base és Full nem csomagol nem követett fájlokat. A Custom ilyen fájljai külön jelöltek.
+- `KINCSTARTO_EXPORT_MANIFEST.json`: schema, profil, UTC idő, lokális branch és teljes HEAD, dirty jelző, nem ignorált untracked fájlok száma, exportált fájlok mérete, SHA-256 és tracked jelző, valamint Base profilból kihagyott állományok útvonala, oka és mérete. Nem listázza a biztonsági okból kizárt fájlokat. A hash a ZIP tényleges tartalmára vonatkozik. A manifest nem overlay-fájl, nem kell a repóba kibontani.
+- A script újranyitja a ZIP-et, és ellenőrzi a csomagolt fájlok számát, méretét és SHA-256-ját. Stabil checkoutból futtasd, párhuzamos szerkesztés nélkül. A hash-lista nem digitális aláírás, és nem bizonyít teljes Git-faazonosságot (pl. line ending, Custom vagy diagnosztikai export esetén).
+- A `-Destination` opcionális; abszolút vagy repórelatív `.zip` útvonal, létező szülőmappával.
+- Megosztás előtt nézd át a csomagot; a fájlnév-alapú kizárás nem helyettesíti az adatvédelmi ellenőrzést.
 
-## Gyors ZIP-ellenőrzés
+## Exporter regresszió (izolált tesztrepó)
 
 ```powershell
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip = [System.IO.Compression.ZipFile]::OpenRead("$PWD\kincstarto-main.zip")
-try {
-  $entries = @($zip.Entries | ForEach-Object { $_.FullName })
-  "Files: $($entries.Count)"
-  "AGENTS: $($entries -contains 'AGENTS.md')"
-  "HANDOFF: $($entries -contains 'docs/HANDOFF.md')"
-  "Meditation code: $([bool]($entries | Where-Object { $_ -like 'src/features/meditations/*' }))"
-  "Audio files in Base: $([bool]($entries | Where-Object { $_ -like 'public/audio/*' }))"
-  "Private log included: $($entries -contains 'data/body/activity-logs.json')"
-} finally {
-  $zip.Dispose()
-}
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-create-main-zip.ps1
 ```
 
-Várt: az első három jelző `True`; az utolsó kettő `False`.
-
-## Patch alkalmazása
-
-A következő lépések a ZIP-es körre vonatkoznak. Ha a Codex közvetlenül dolgozik a helyi repóban, ő futtatja az ellenőrzéseket, és siker esetén a commit- és push-parancsot adja meg.
-
-A visszakapott `kincstarto-patch-*.zip` **csak a változott vagy új fájlokat** tartalmazza. A repository gyökerébe csomagold ki a relatív útvonalak megtartásával.
-
-1. Futtasd az asszisztens ellenőrző PowerShell-blokkját, és küldd vissza a releváns kimenetet. Az esetleg megjelenő titkokat és személyes adatokat takard ki. Hiba esetén az asszisztens javító patch-et és új ellenőrzést készít.
-2. Sikeres ellenőrzés után az asszisztens elkészíti a feladathoz tartozó védett Git-blokkot. Futtasd, nézd át a commitra kijelölt fájlok összesítését, és `yes` beírásával hagyd jóvá a commitot és a push-t. Küldd vissza az eredményt, hiba esetén a Git hibaüzenetét is.
-3. A következő érdemi fejlesztéshez készíts friss forrás ZIP-et.
-
-A két PowerShell-blokk követelményeit a [fejlesztési útmutató](DEVELOPMENT_WORKFLOW.md) rögzíti.
+A teszt ideiglenes Git-repóban ellenőrzi a Base/Full/Custom profilokat, a fájlhash-eket, az érzékeny útvonalak kizárását, a ZIP cseréjét és a dirty-state kaput. Nem ír a valós munkaterületre, nem pushol, nem használ npm-et.
