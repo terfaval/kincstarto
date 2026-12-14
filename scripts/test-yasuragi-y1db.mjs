@@ -87,14 +87,23 @@ test('Y1d-b UI uses real clock, live background callbacks, suspension guard, no 
   assert.doesNotMatch(c,/localStorage|sessionStorage|indexedDB|fetch\(|navigator\.sendBeacon/);
 });
 
-test('Y1d-b only the admin gets a new navigation link; no v2 public route created',async()=>{
+test('Y1d-b private rehearsal stays admin-only while listed KCL v2 and v1 public routes coexist',async()=>{
   const admin=await read('src/features/yasuragi/components/YasuragiV2DraftAdmin.tsx');
   assert.match(admin,/\/admin\/yasuragi\/practices\/v2\/preview\//);
   assert.match(admin,/report\.previewImagesAvailable/);
+  const privateRoute=await read('src/app/admin/yasuragi/practices/v2/preview/[draftId]/page.tsx');
+  assert.match(privateRoute,/if \(!\(await isAdminRequest\(\)\)\) redirect\("\/login"\)/);
+  assert.match(privateRoute,/mode="private-preview"/);
   const existing=await read('src/app/yasuragi/[practiceId]/play/page.tsx');
+  assert.match(existing,/if \(mode === "local"\) \{\s*if \(!\(await isAdminRequest\(\)\)\) notFound\(\)/);
+  assert.match(existing,/readLocalKclAcceptedV2\(practiceId\)/);
+  assert.match(existing,/const listed = await listRepoKclV2Practices\(\)/);
+  assert.match(existing,/if \(listed\.some\(item => item\.practiceId === practiceId\)\) \{\s*const publicV2 = await readRepoKclV2Practice/);
+  assert.match(existing,/equipmentRecords=\{publicV2\.equipment\} mode="public"/);
+  assert.match(existing,/listRepoKclV1Practices\(\)/);
+  assert.match(existing,/readRepoKclV1Practice\(process\.cwd\(\), practiceId\)/);
   assert.match(existing,/readCurrentPublicPractice/);
   assert.match(existing,/YasuragiPrototype/);
-  assert.doesNotMatch(existing,/YasuragiV2Player|practice-v2-runtime/);
   const docs=await read('docs/YASURAGI_Y1DB_PRIVATE_BROWSER_PLAYER_20261123.md');
   assert.match(docs,/NEM publikus|nem publikus/i);
   assert.match(docs,/nincs mentett gyakorlási munkamenet/i);

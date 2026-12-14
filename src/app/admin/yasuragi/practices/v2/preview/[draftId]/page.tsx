@@ -13,6 +13,7 @@ import YasuragiV2Player from "@/features/yasuragi/components/YasuragiV2Player";
 import { kclLocalRoot } from "@/lib/kclWorkspace";
 import { readKclV2Inventory } from "@/lib/kclYasuragiInventory";
 import { buildKclV2HoldSwitchGuides } from "@/features/yasuragi/lib/kcl-v2-inventory";
+import { resolveKclEquipmentDependencies } from "@/lib/kclYasuragiEquipment";
 
 export const metadata: Metadata = { title: "Privát v2 lejátszópróba | Yasuragi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -28,14 +29,27 @@ export default async function YasuragiV2BrowserRehearsal({ params, searchParams 
   if (!DRAFT_ID.test(draftId)) notFound();
   const draft = await readPracticeV2Draft(draftId);
   if (!draft) notFound();
-  const localSnapshot = kclLocalRoot() ? await readKclV2Inventory(draft.script.practiceId).catch(() => null) : null;
-  if (kclLocalRoot()) {
+  const localRoot = kclLocalRoot();
+  const localSnapshot = localRoot ? await readKclV2Inventory(draft.script.practiceId).catch(() => null) : null;
+  let equipmentRecords: Awaited<ReturnType<typeof resolveKclEquipmentDependencies>>["localRecords"] | undefined;
+  if (localRoot && localSnapshot && localSnapshot.draftId === draftId && localSnapshot.draftSha === draft.sha256) {
+    try {
+      const equipment = await resolveKclEquipmentDependencies(localSnapshot.inventory.equipmentKeys);
+      const again = await readKclV2Inventory(draft.script.practiceId);
+      if (JSON.stringify(again) !== JSON.stringify(localSnapshot) ||
+          JSON.stringify(equipment.semanticHashes) !== JSON.stringify(localSnapshot.equipmentSemanticHashes) ||
+          JSON.stringify(equipment.imageHashes) !== JSON.stringify(localSnapshot.equipmentImageHashes))
+        throw new Error("A helyi eszközök vagy a leltár megváltozott");
+      equipmentRecords = equipment.localRecords;
+    } catch { /* The existing blocked view below handles stale local dependencies. */ }
+  }
+  if (localRoot) {
     const snapshot = localSnapshot;
     const expected = (await searchParams).snapshotSha;
-    if (!snapshot || snapshot.draftId !== draftId || !snapshot.inventory.readyForOwnerReview || (expected && expected !== snapshot.inventorySha)) {
+    if (!snapshot || snapshot.draftId !== draftId || snapshot.draftSha !== draft.sha256 || !equipmentRecords || !snapshot.inventory.readyForOwnerReview || (expected && expected !== snapshot.inventorySha)) {
       return <main style={{ padding: "30px", maxWidth: 800, margin: "auto" }}>
         <h1>A helyi v2 lejátszópróba nem indítható</h1>
-        <p>A kijelölt tervezet, a képbájtok vagy az ászanafüggőségek megváltoztak. Frissítsd a függőségi leltárt.</p>
+        <p>A kijelölt tervezet, az ászanák, az eszközök vagy a képbájtok megváltoztak. Frissítsd a függőségi leltárt.</p>
         <Link href="/admin/yasuragi/practices/v2">Vissza a v2 tervezetekhez</Link>
       </main>;
     }
@@ -55,5 +69,5 @@ export default async function YasuragiV2BrowserRehearsal({ params, searchParams 
   const switchGuides = localSnapshot ? buildKclV2HoldSwitchGuides(script, canonical, poses, new Set(Object.keys(localSnapshot.imageHashes))) :
     buildV2HoldSwitchGuides(script, canonical, poses);
   return <YasuragiV2Player key={draft.sha256} script={script} poses={poses} switchGuides={switchGuides}
-    mode="private-preview" returnHref={`/admin/yasuragi/practices/v2/detail/${encodeURIComponent(draftId)}`} />;
+    equipmentRecords={equipmentRecords} mode="private-preview" returnHref={`/admin/yasuragi/practices/v2/detail/${encodeURIComponent(draftId)}`} />;
 }

@@ -18,6 +18,7 @@ import { advanceBrowserClock } from "../lib/practice-v2-browser-clock";
 import { mountMiniWindow, requestMiniWindow, supportsMiniWindow, type MiniWindowHost } from "../lib/practice-v2-mini-window";
 import { CustomMeditationCues } from "../../meditations/lib/custom-meditation-cues";
 import { V2AttentionAudio } from "../lib/practice-v2-attention-audio";
+import { v2PlayerHeaderLabel } from "../lib/practice-v2-player-label";
 import styles from "../styles/YasuragiV2Player.module.css";
 
 const ADMIN_RETURN = "/admin/yasuragi/practices/v2";
@@ -397,7 +398,7 @@ export default function YasuragiV2Player({ script, poses, switchGuides, equipmen
     <header className={styles.topBar} inert={exitDialog}>
       {!isEnd && <button type="button" ref={exitTriggerRef} className={styles.exitButton} onClick={requestExit} disabled={exitDialog}>{!miniWindow && <X size={18} aria-hidden="true"/>} <span>{miniWindow ? "Megszakítás" : "Kilépés"}</span></button>}
       {miniWindow && <button type="button" className={styles.miniToggle} onClick={returnFromMini} disabled={exitDialog}><Maximize2 size={16} aria-hidden="true"/> Teljes nézet</button>}
-      <span className={styles.rehearsal}>{miniWindow ? "PRIVÁT PRÓBA" : "PRIVÁT LEJÁTSZÓPRÓBA · NEM PUBLIKÁLT"}</span>
+      <span className={styles.rehearsal}>{v2PlayerHeaderLabel(mode, Boolean(miniWindow))}</span>
       <button type="button" className={styles.soundToggle} aria-label="Hangjelzések" aria-pressed={soundEnabled} title={soundEnabled ? "Hangjelzések kikapcsolása" : "Hangjelzések bekapcsolása"} disabled={exitDialog || (isEnd && !soundEnabled)} onClick={toggleAttention}>
         {soundEnabled && !soundError ? <Volume2 size={20} aria-hidden="true"/> : <VolumeX size={20} aria-hidden="true"/>}
         <span className={styles.soundLabel}>{soundError ? "Hanghiba" : soundEnabled ? "Hang" : "Néma"}</span>
