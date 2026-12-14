@@ -1,44 +1,48 @@
-# Kincstartó – friss fejlesztési ZIP (Windows PowerShell)
+# Kincstartó fejlesztési ZIP és patch futtatás (Windows PowerShell)
 
-A repository gyökérmappájából futtasd. A csomag fejlesztési kontextus, nem telepíthető alkalmazás, tartalmi Startup vagy biztonsági mentés.
+A parancsokat a repository gyökeréből futtasd. A forrás ZIP fejlesztési pillanatkép; nem telepítő, tartalmi Startup vagy biztonsági mentés.
 
-## Base – alapértelmezett
+## Friss Base export
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\create-main-zip.ps1
 ```
 
-Eredmény: `kincstarto-main.zip`. A lokális Git HEAD-hez kötött, követett munkafájlokat tartalmazza (nem a távoli main ZIP-jét). A követett kód, JSON-katalógusok, sémák, tesztek, konfigurációk, dokumentáció, runtime-erőforrások maradnak. Kihagyja a régi nagy médiamappákat (`public/audio`, `public/backgrounds`, `public/yogi`), a `public/content/` alatti kép/hang/videó binárisokat, a történeti `TICKETS/` állományokat, a Kincstartó Illustrator-logóforrását és a kijelölt Shiori háttérmestereket/próbaképet. A normál Shiori-hátterek, Apple-ikonok és a közvetlenül beolvasott Shiori polcreferencia megmaradnak.
+Az eredmény `kincstarto-main.zip`. A Base az aktuális munkaterület követett és nem ignorált új forrását, tesztjeit, dokumentumait és katalógusait tartalmazza. A stage-elt és tovább módosított állományok aktuális munkafa-bájtjai kerülnek a ZIP-be. A DEV-01 médiakizárásai megmaradtak: `public/audio`, `public/backgrounds`, `public/yogi`, a `public/content` alatti publikált bináris média, történeti `TICKETS`, valamint kijelölt design mesterek kimaradnak.
 
-## Full – követett médiával
+## Full és Custom
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\create-main-zip.ps1 -Mode Full
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\create-main-zip.ps1 -Mode Custom -Paths 'src/features/tamayura;docs/TAMAYURA_PLAYER_RUNTIME.md'
 ```
 
-Eredmény: `kincstarto-full.zip`. Nem alkalmaz Base profilkizárásokat, de csak a Git által követett, biztonsági szűrőn átmenő állományokat exportálja. Nem tartalmaz Git-történetet, függőségeket, titkokat, személyes aktivitásnaplót vagy privát munkaterületet. Nem valódi biztonsági mentés.
+A Full a Base médiakorlátozásai nélkül készül. A Custom pontosvesszővel elválasztott útvonalakat és a közös működési dokumentumokat tartalmazza. Mindhárom profil kizárja a titkokat, személyes naplót, `.git` könyvtárat, függőségeket, build cache-t és ZIP-eket. Az egyetlen pontos útvonalú ZIP-kivétel a verziózott `scripts/dev/fixtures/DEV02_SAMPLE_PATCH.zip` mintacsomag. Az ignorált új fájlok kimaradnak; a Git-ignore nem szűri ki a már követett forrásokat. A `-Destination` opcionális `.zip` célútvonal. A régi `-AllowDirty` kapcsoló kompatibilitási no-op; a normál export eleve workspace snapshot.
 
-## Custom – célzott kiegészítés
+## Exportmanifest v2
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\create-main-zip.ps1 -Mode Custom -Paths 'public/content/yasuragi/poses;data/content/yasuragi/poses.json'
-```
+`KINCSTARTO_EXPORT_MANIFEST.json` tartalmazza az export ID-t, időpontot, repository-t, profilt, snapshot típust, branch-et és teljes HEAD-et. A `git.indexDirty`, `git.worktreeDirty`, `git.trackedDirty` és `git.nonignoredUntrackedCount` külön jelzik az állapotot. Minden `files[]` rekordban útvonal, méret, SHA-256, `tracked` és `git.index` / `git.worktree` kód van (`?/?` az új fájlnál). Az `omittedByProfile[]` profil miatti kihagyások útvonalát és okát, a `deletedOrRenamed[]` a követett törlést/átnevezést jelzi. Biztonsági okból kizárt fájlok neve nem kerül a manifestbe; `safetyOmittedCount` összesít. A hash a ZIP tényleges bájtjaira vonatkozik. A manifest nem másolandó a repóba, és a HEAD nem bizonyítja, hogy a workspace-bájtok azonosak vele.
 
-Eredmény: `kincstarto-custom.zip`. Pontosvesszővel elválasztott repórelatív fájlok/mappák plusz közös instrukciók. Kifejezetten kijelölt, nem követett fájlokat is tartalmazhat; a manifest ezt jelöli. A biztonsági szűrések továbbra is érvényesek. Nem garantál teljes függőségi zártságot, ezért célzott kontextus, nem automatikusan önálló fejlesztési alap.
-
-## Ellenőrzések és manifest
-
-- Minden mód alapértelmezésben megáll, ha a követett munkafa vagy index nem tiszta. Commit után készíts új Base exportot; push nem szükséges.
-- `-AllowDirty` csak diagnosztikai célra: az eltérést jelöli, nem lesz belőle tiszta HEAD-alapú patchforrás. A Base és Full nem csomagol nem követett fájlokat. A Custom ilyen fájljai külön jelöltek.
-- `KINCSTARTO_EXPORT_MANIFEST.json`: schema, profil, UTC idő, lokális branch és teljes HEAD, dirty jelző, nem ignorált untracked fájlok száma, exportált fájlok mérete, SHA-256 és tracked jelző, valamint Base profilból kihagyott állományok útvonala, oka és mérete. Nem listázza a biztonsági okból kizárt fájlokat. A hash a ZIP tényleges tartalmára vonatkozik. A manifest nem overlay-fájl, nem kell a repóba kibontani.
-- A script újranyitja a ZIP-et, és ellenőrzi a csomagolt fájlok számát, méretét és SHA-256-ját. Stabil checkoutból futtasd, párhuzamos szerkesztés nélkül. A hash-lista nem digitális aláírás, és nem bizonyít teljes Git-faazonosságot (pl. line ending, Custom vagy diagnosztikai export esetén).
-- A `-Destination` opcionális; abszolút vagy repórelatív `.zip` útvonal, létező szülőmappával.
-- Megosztás előtt nézd át a csomagot; a fájlnév-alapú kizárás nem helyettesíti az adatvédelmi ellenőrzést.
-
-## Exporter regresszió (izolált tesztrepó)
+## Regressziók
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-create-main-zip.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\dev\test-apply-kincstarto-patch.ps1
 ```
 
-A teszt ideiglenes Git-repóban ellenőrzi a Base/Full/Custom profilokat, a fájlhash-eket, az érzékeny útvonalak kizárását, a ZIP cseréjét és a dirty-state kaput. Nem ír a valós munkaterületre, nem pushol, nem használ npm-et.
+Mindkét teszt izolált ideiglenes Git-repóban dolgozik, a valós munkafájlokat nem módosítja.
+
+## Egy ZIP, egy PowerShell blokk
+
+A normál PATCH átadás a `docs/DEV02_PATCH_SCHEMA.md` szerinti ZIP és az alábbi, konkrét ZIP-névvel és SHA-256-tal kitöltött blokk. A blokk az egyetlen letöltött ZIP-et keresi a Letöltések mappában, majd a repository saját runnerét hívja. A runner automatikusan előellenőriz, alkalmaz, QA-t futtat és siker esetén lokálisan commitol. Push nem történik.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+Set-Location -LiteralPath 'C:\kincstarto'
+$zip = Join-Path $env:USERPROFILE 'Downloads\PATCH-FILENAME.zip'
+if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) { throw "Hiányzó patch ZIP: $zip" }
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\dev\Apply-KincstartoPatch.ps1 -PatchZip $zip -ZipSha256 'EXACT-64-HEX-SHA256'
+if ($LASTEXITCODE -ne 0) { throw 'A patch runner megállt; másold vissza az eredményjelentést.' }
+```
+
+Manuális QA-ra váró eredménynél a vizuális/emberi ellenőrzés után ugyanez a parancs `-AcceptManualQa` kapcsolóval folytatja. Megszakított alkalmazásnál `-Recover` csak a runner saját, hash-ellenőrzött változtatásait állítja vissza. `-ExportAfter` sikeres commit után új Base ZIP-et készít; exporthiba nem vonja vissza a commitot.

@@ -144,3 +144,12 @@ Indok: a regressziók tipikusan layout/touch problémákból jönnek.
 ### Indok
 - A proxy és a middleware együtt **kiszerelhetetlen, rejtett hibákat** okoz (cache/edge eltérés, kérés-útvonal elcsúszás).
 - A csapat többször beleszaladt ebbe; mostantól explicit szabály.
+
+---
+
+## D63 – Fejlesztési workspace export és helyi patch runner
+
+**Status:** Accepted
+**Date:** 2026-12-14
+
+Az alapértelmezett Base ZIP az aktuális munkaterület biztonságosan szűrt pillanatképe: követett, módosított, stage-elt és nem ignorált új fejlesztési fájlokkal. A manifest külön jelzi a HEAD-et, indexet és munkafát. A normál PATCH egy verziózott manifestet és változtatás-payloadot tartalmazó ZIP; a repository saját Windows PowerShell runnerje ellenőrzi, alkalmazza, QA után ticket-hatókörben lokálisan commitolja. Dirty tracked munka, foglalt index, untracked preimage, törlés és átnevezés a v1 runnerben elutasított; ezek CODEX módba kerülnek. Push, deploy és publikálás továbbra is külön tulajdonosi döntés.

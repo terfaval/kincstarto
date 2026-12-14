@@ -32,13 +32,14 @@ A newer supplied ZIP supersedes older extracted code; do not develop on a stale 
 
 - The ZIP is **not** a complete installed project. It omits `.git`, `node_modules`, `.next`, `.env*`, credentials, generated builds and local/secret state.
 - `data/body/activity-logs.json` is treated as personal local data and never included.
-- `Base` includes tracked code, JSON catalogues, documentation, scripts, configs, fixtures and runtime resources; it omits legacy heavy media, binary media under `public/content/`, historical `TICKETS/`, the Illustrator master and selected Shiori design masters/trial. See the manifest for exact profile omissions.
-- `Full` includes tracked files in those asset/ticket folders **but still excludes secrets and local activity logs**.
-- `Custom` includes user-selected files/folders plus `AGENTS.md`, `docs/HANDOFF.md` and this document. All modes use the same safety exclusions. Base and Full use the Git tracked list; Custom may include explicitly chosen untracked files.
+- `Base` includes current working bytes of tracked and nonignored untracked code, JSON catalogues, documentation, scripts, configs, fixtures and runtime resources. It omits legacy heavy media, binary media under `public/content/`, historical `TICKETS/`, the Illustrator master and selected Shiori design masters/trial.
+- `Full` includes those current workspace files in asset/ticket folders **but still excludes secrets and local activity logs**.
+- `Custom` includes user-selected files/folders plus common operating documents. All modes use the same safety exclusions. Ignored untracked files remain out; tracked files are retained regardless of ignore rules, subject to safety exclusions.
+- ZIP files remain excluded except the exact versioned development fixture `scripts/dev/fixtures/DEV02_SAMPLE_PATCH.zip`, which is included for patch producers.
 - Omitted media is not evidence of its absence in the repository. Never remove/replace unseen assets in a returned patch.
 - Review the contents of a ZIP for personal information before uploading; the script cannot recognize every sensitive filename or data field.
 
-- Default exports require a clean tracked working tree and index. `-AllowDirty` is diagnostic only. All exports carry `KINCSTARTO_EXPORT_MANIFEST.json` with local HEAD, branch, dirty flag, entry SHA-256, tracked flags and profile omissions. The manifest is archive metadata, not a file to overlay into the repo. Use exact working-tree byte hashes; clean Git status alone does not prove byte identity (e.g. line endings).
+- Normal exports are workspace snapshots, even with staged or modified files. `-AllowDirty` is retained as a compatibility no-op. `KINCSTARTO_EXPORT_MANIFEST.json` v2 records export ID, local HEAD, branch, separate index/worktree states, untracked count, per-file status and exact ZIP-byte SHA-256, plus profile omissions and deleted/renamed tracked paths. Sensitive excluded paths are withheld from the manifest; their count is reported. The manifest is archive metadata, not a file to overlay into the repo. It does not claim that all bytes match HEAD.
 - A legacy archive without manifest is not an authenticated commit baseline; an exact-preimage guarded bootstrap may be used for bounded tooling changes.
 
 ZIP commands and examples: `docs/command-to-zip.md`.
@@ -50,14 +51,14 @@ ZIP commands and examples: `docs/command-to-zip.md`.
 - CODEX: iterative, uncertain, cross-system, migration, cleanup or runtime-dependent work; same verification and commit boundaries.
 - AUTHORING: current Startup/Result and relevant skill, separate review and import; never use a code patch as a content release.
 
-Open a segment with goal and acceptance checks; accumulate verified local commits. Close only when all required checks/manual acceptance and release prerequisites are accounted for. Explicit owner approval is required for push; the existing KCL release transaction remains separate. Update HANDOFF only at meaningful checkpoints. A reusable patch runner is planned, not installed by the exporter change. Until that runner is verified use changed-files ZIPs with guarded preflight, exact preimage hashes and ticket-scoped verification/commit blocks.
+Open a segment with goal and acceptance checks; accumulate verified local commits. Close only when all required checks/manual acceptance and release prerequisites are accounted for. Explicit owner approval is required for push; the existing KCL release transaction remains separate. Update HANDOFF only at meaningful checkpoints. Routine PATCH rounds use the repository runner and `docs/DEV02_PATCH_SCHEMA.md`. CODEX handles iterative, cross-module or runner-rejected work.
 
 ## Patch contract
 
-- Return exactly **one downloadable patch ZIP**; repository payload contains new or actually modified files only, with repository-relative paths (e.g. `src/features/...`). No separate `.ps1` download or manual extraction. A one-time bootstrap exception may carry a temporary installer and nested payload in the same ZIP; the copyable block must pin the wrapper SHA-256 before extraction or execution, and the installer must not be copied to the repository. Routine patches use the trusted repository runner once available.
+- Return exactly **one downloadable patch ZIP** with `KINCSTARTO_PATCH_MANIFEST.json` and `payload/<repository-relative-path>` entries for new or modified files only. No installer or arbitrary command is executed from the ZIP. Give one copyable PowerShell block using the trusted runner and pinned outer ZIP SHA-256.
 - Do not return the entire repo, dependency directories, installed packages, generated assets or private data.
 - Do not include old copies of files just to keep folder structure; an extracted patch must safely overlay the user's existing repo.
-- If moving/deleting a file is essential, give explicit instructions; a changed-files ZIP alone cannot perform deletions.
+- The v1 runner rejects deletions, renames and untracked preimages; use CODEX for those changes.
 - Avoid unauthorized schema/persistence/auth changes, unrelated code cleanups and speculative dependencies.
 - Preserve established Next.js `proxy.ts` boundary; do not introduce `middleware.ts` (D62).
 
@@ -73,14 +74,14 @@ The current `package.json` offers `dev`, `build`, `start`, `lint`; it does **not
 
 ## Verification block and feedback
 
-- Supply one copyable Windows PowerShell block with the actual commands to locate, verify, apply and test the patch, then commit locally if all gates pass. Start with `$ErrorActionPreference = 'Stop'` and `Set-Location -LiteralPath 'C:\kincstarto'` for the current checkout. Check `$LASTEXITCODE` immediately after each native command and stop with an error naming the failed step.
+- Supply one copyable Windows PowerShell block that locates the ZIP and calls `scripts/dev/Apply-KincstartoPatch.ps1 -PatchZip <path> -ZipSha256 <64 hex>`. The runner owns verification, exact ticket staging and local commit. The block starts with `$ErrorActionPreference = 'Stop'` and `Set-Location -LiteralPath 'C:\kincstarto'`.
 - Include `git diff --check` and `git status --short` scoped to the patch paths. Add the focused checks justified above, including a manual acceptance check when the result depends on a browser, device or media asset.
 - Ask for all output relevant to those checks, including errors and manual results. Ask the user to redact sensitive values and keep private inputs, reports and personal logs local.
 - On failure, send the smallest correction and the checks to rerun. Use a fresh source ZIP if the local files have diverged from the last snapshot and patch.
 
 ## Guarded commit at the end of the verification block
 
-Include these steps in the same copyable PowerShell block, after all required automated checks pass. Include exact ticket paths, expected branch and commit message. Do not invent a branch; if it is not established, ask the operator to confirm the displayed current branch. A push is a separate authorized operation.
+The runner implements these guards from the manifest. For direct CODEX changes, use the same rules manually. A push is a separate authorized operation.
 
 1. Enter the checkout, check the expected branch and require an empty staging area. Stop on a failed command or unexpected state and preserve unrelated changes.
 2. Verify every listed file exists. Handle intentional deletions or renames explicitly when the ticket requires them. Stage only the listed paths with `git --literal-pathspecs add -- $files`.
