@@ -1,5 +1,9 @@
 # Kincstarto - development handoff
 
+## KCL02-T03 – célzott archiválás, felhőleltár és feltételes ürítés, helyi checkpoint (2026-12-15)
+
+A `6defbf157408776e6d2b75894b5872e1ae8a1c52` main checkoutban a T03 CODEX szegmens a meglévő Kiadáskezelő és v2 API útvonalakra épül. A T02 receipt és natív helyi readback alapján külön külső, immutable célzott archívum és letölthető, unsigned törlési bizonylat készül. Az online leltár csak az új KCL-02 prefixet méri; az előnézet friss privát bájtolvasást és ETag/HEAD-egyezést követel, a törlés pontos pathname-re, `ifMatch` mellett történik, majd readback követi. A pilotkvóta 64 tervezet és 32 MiB, a list-before-put versenye dokumentált. Izolált tesztek, TypeScript, build és desktop/420 px böngészős QA a ticket végén; valódi Blob- és online próba külön engedélyezett. Nincs push, deploy vagy éles adatváltozás. A párhuzamos Tamayura állományok és a külön szegmenshez tartozó hangfájltörlés érintetlen maradnak.
+
 ## KCL02-T02 – ellenőrzött kötegelt felhőtervezet-átvétel, helyi checkpoint (2026-12-15)
 
 A `6f312994875c7e134fbf14b453f475bbbd0cae3d` main checkoutban a T02 helyi implementációja elkészült: az online Kiadáskezelő legfeljebb három privát Yasuragi felhőtervezetet ad át oldalanként, az eredeti Blob-bájtokkal és két külön hash-azonossággal; a helyi Kiadáskezelő ellenőrzött előnézetet és explicit, Yasuragi-lock alatti kötegelt átvételt kínál. A determinisztikus natív célazonosító és a külső munkatár KCL-02 receiptje lehetővé teszi a megszakadt mentés egyeztetését. A T03 törlési kapuját nem nyitja meg. Izolált tesztek, TypeScript, build és desktop/420 px böngészős QA a ticket végén; valódi Blob és online pilot QA külön engedélyezett. Nincs push, deploy, éles konfiguráció- vagy Blob-módosítás; a párhuzamos Tamayura állományok érintetlenek.

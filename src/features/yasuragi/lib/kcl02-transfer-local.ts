@@ -13,11 +13,12 @@ const ID = /^[0-9]{13}-[0-9a-f-]{36}\.json$/;
 const SHA = /^[a-f0-9]{64}$/;
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const hash = (value: Uint8Array | string) => createHash("sha256").update(value).digest("hex");
-const receiptKey = (id: string) => `kcl02/yasuragi/transfers/v1/${id}`;
+export const transferReceiptKey = (id: string) => `kcl02/yasuragi/transfers/v1/${id}`;
+const receiptKey = transferReceiptKey;
 const draftKey = (id: string) => `yasuragi/practice-v2-drafts/${id}`;
 type Workspace = ReturnType<typeof fileWorkspace>;
 type LocalDraft = { draftId: string; practiceId: string; scriptSha256: string; rawSha256: string };
-type Receipt = { format: "kcl.cloud-transfer-receipt.v1"; status: "adopted"; receivedAt: string;
+export type Receipt = { format: "kcl.cloud-transfer-receipt.v1"; status: "adopted"; receivedAt: string;
   packageSha256: string; exportId: string; sourcePath: string; sourceDraftId: string; sourceRawSha256: string;
   scriptSha256: string; localDraftId: string; localReadbackSha256: string };
 export type TransferRow = { draftId: string; practiceId: string; title: string; version: string;
@@ -38,7 +39,7 @@ async function localDrafts(workspace: Workspace): Promise<LocalDraft[]> {
   return result.sort((a, b) => a.draftId.localeCompare(b.draftId));
 }
 
-function parseReceipt(raw: Buffer, id: string): Receipt {
+export function parseTransferReceipt(raw: Buffer, id: string): Receipt {
   if (raw.length > 4096) throw new Error("Túlméretezett átadási igazolás.");
   const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw));
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Hibás átadási igazolás.");
@@ -56,7 +57,7 @@ function parseReceipt(raw: Buffer, id: string): Receipt {
 
 async function readReceipt(workspace: Workspace, id: string) {
   const stored = await workspace.read(receiptKey(id), 4096);
-  return stored ? parseReceipt(stored.bytes, id) : null;
+  return stored ? parseTransferReceipt(stored.bytes, id) : null;
 }
 
 async function dependencyEvidence(entry: ParsedTransferItem, repo: string) {

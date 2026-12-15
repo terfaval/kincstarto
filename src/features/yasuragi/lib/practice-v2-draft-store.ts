@@ -9,6 +9,7 @@ import { inspectPracticeV2 } from "./practice-v2-validator";
 import type { V2Practice } from "./practice-v2-types";
 import { fileWorkspace, kclLocalRoot } from "@/lib/kclWorkspace";
 import { cloudDraftsEnabled, cloudDraftsRequired } from "./kcl02-cloud-drafts";
+import { assertCloudPilotCapacity } from "./kcl02-cloud-inventory";
 
 /** Y1c: independent v2 immutable drafts. Never read or write the v1 draft/release prefix. */
 const PREFIX = "yasuragi/practice-v2-drafts/";
@@ -111,6 +112,7 @@ export async function savePracticeV2Draft(script: V2Practice): Promise<SavedPrac
   const secret = token();
   if (cloudDraftsEnabled() && !secret) throw new Error("A privát felhőtároló nincs konfigurálva.");
   if (secret) {
+    if (cloudDraftsEnabled()) await assertCloudPilotCapacity(Buffer.byteLength(serialized, "utf8"));
     try {
       const result = await put(`${prefix}${id}`, serialized, {
         token: secret, access: "private", allowOverwrite: false, contentType: "application/json", cacheControlMaxAge: 60,

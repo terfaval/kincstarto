@@ -24,6 +24,7 @@ import KclReleaseJournalControls from "../kcl-release/KclReleaseJournalControls"
 import styles from "../kcl-release/release.module.css";
 import { cloudDraftsEnabled } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 import KclCloudTransferPanel from "./KclCloudTransferPanel";
+import KclCloudCleanupPanel from "./KclCloudCleanupPanel";
 
 export const metadata: Metadata = { title: "Kiadáskezelő · Kincstartó", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -67,7 +68,7 @@ export default async function KclReleasePage({ searchParams }: Props) {
   let root: string | null = null;
   try { root = kclLocalRoot(); } catch { /* Production and invalid configurations remain closed. */ }
   if (!root) return <main className={styles.page}><Link href="/admin">← Admin</Link><h1>Kiadáskezelő</h1>
-    {cloudDraftsEnabled() ? <KclCloudTransferPanel mode="cloud" /> : <p>A Kiadáskezelő a helyi műhelyből használható. Indítsd a Kincstartót a helyi munkatárat megnyitó indítóval.</p>}
+    {cloudDraftsEnabled() ? <><KclCloudTransferPanel mode="cloud" /><KclCloudCleanupPanel mode="cloud" /></> : <p>A Kiadáskezelő a helyi műhelyből használható. Indítsd a Kincstartót a helyi munkatárat megnyitó indítóval.</p>}
   </main>;
   const repo = process.cwd();
   const query = await searchParams;
@@ -124,6 +125,7 @@ export default async function KclReleasePage({ searchParams }: Props) {
     <Link href="/admin">← Admin főmenü</Link>
     <header><h1>Kiadáskezelő</h1><p>Az online Kincstartó frissítése. A félkész munkák helyben maradnak.</p></header>
     <KclCloudTransferPanel mode="local" />
+    <KclCloudCleanupPanel mode="local" />
     <KclReleasePreviewForm ready={ready.length > 0}>
       <div className={styles.sectionHeading}><h2>{ready.length ? "Mit szeretnél kiadni?" : "Helyi gyűjtemények"}</h2><span className={styles.note}>Az online állapot nincs ellenőrizve.</span></div>
       <input type="hidden" name="submitted" value="1" />

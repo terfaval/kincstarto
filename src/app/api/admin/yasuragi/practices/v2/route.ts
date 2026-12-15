@@ -15,6 +15,10 @@ import { buildYasuragiPosePreviews } from "@/features/yasuragi/lib/practice-libr
 import { commitLocalCloudTransfer, inspectLocalCloudTransfer } from "@/features/yasuragi/lib/kcl02-transfer-local";
 import { MAX_TRANSFER_BYTES } from "@/features/yasuragi/lib/kcl02-transfer-core";
 import { kclLocalRoot } from "@/lib/kclWorkspace";
+import { cloudInventoryPage, readCloudPilotInventory } from "@/features/yasuragi/lib/kcl02-cloud-inventory";
+import { archiveCloudTransfer, listLocalCloudTransfers, readArchivedCleanupProof } from "@/features/yasuragi/lib/kcl02-cleanup-local";
+import { commitCloudCleanup, previewCloudCleanup } from "@/features/yasuragi/lib/kcl02-cleanup-cloud";
+import { MAX_CLEANUP_REQUEST_BYTES, parseCleanupRequest } from "@/features/yasuragi/lib/kcl02-cleanup-core";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,6 +26,24 @@ const PRIVATE = { "Cache-Control": "private, no-store, max-age=0", "X-Content-Ty
 const respond = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: PRIVATE });
 const DRAFT_ID = /^[0-9]{13}-[0-9a-f-]{36}\.json$/;
 const MAX_REQUEST_BYTES = 600_000;
+
+async function boundedBody(request: Request, maximum: number) {
+  const declared = request.headers.get("content-length");
+  if (declared !== null && (!Number.isSafeInteger(Number(declared)) || Number(declared) > maximum)) throw new Error("REQUEST_TOO_LARGE");
+  if (!request.body) throw new Error("EMPTY_REQUEST");
+  const reader = request.body.getReader(), chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > maximum) throw new Error("REQUEST_TOO_LARGE");
+      chunks.push(value);
+    }
+  } finally { await reader.cancel().catch(() => undefined); reader.releaseLock(); }
+  return new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks));
+}
 
 function safePoseMap(all: Awaited<ReturnType<typeof loadYasuragiPosePreviews>>, ids: readonly string[]) {
   const result: Record<string, { id: string; name: string; imageUrl: string | null }> = Object.create(null);
@@ -42,6 +64,30 @@ export async function GET(request: Request) {
   if (denied) return denied;
   if (cloudDraftsRequired() && !cloudDraftsEnabled()) return respond({ error: "A felhőműhely ki van kapcsolva." }, 404);
   const url = new URL(request.url);
+  if (url.searchParams.has("cleanup")) {
+    const operation = url.searchParams.get("cleanup");
+    if (url.searchParams.getAll("cleanup").length !== 1 || url.searchParams.getAll("cursor").length > 1 ||
+        url.searchParams.getAll("draftId").length > 1 ||
+        [...url.searchParams.keys()].some(key => !["cleanup", "cursor", "draftId"].includes(key)))
+      return respond({ error: "Érvénytelen felhőtárhely-kérés." }, 400);
+    try {
+      if (operation === "inventory" && cloudDraftsEnabled() && !url.searchParams.has("draftId"))
+        return respond({ ok: true, ...cloudInventoryPage(await readCloudPilotInventory(), url.searchParams.get("cursor")) });
+      if (operation === "local" && kclLocalRoot() && !url.searchParams.has("draftId"))
+        return respond({ ok: true, ...await listLocalCloudTransfers(url.searchParams.get("cursor")) });
+      if (operation === "proof" && kclLocalRoot() && !url.searchParams.has("cursor")) {
+        const id = url.searchParams.get("draftId") ?? "";
+        const proof = await readArchivedCleanupProof(id);
+        return new Response(JSON.stringify(proof, null, 2), { headers: { ...PRIVATE, "Content-Type": "application/json; charset=utf-8",
+          "Content-Disposition": `attachment; filename="kcl-yasuragi-cleanup-proof-${id}.json"` } });
+      }
+      return respond({ error: "A felhőtárhely-művelet ebben a módban nem érhető el." }, 404);
+    } catch (cause) {
+      if (cause instanceof Error && /kurzor|megváltozott/.test(cause.message)) return respond({ error: cause.message }, 409);
+      serverDiagnostic("CLEANUP_GET", cause);
+      return respond({ error: "A felhőtárhely vagy az archívum most nem ellenőrizhető." }, 503);
+    }
+  }
   if (url.searchParams.has("transfer")) {
     if (!cloudDraftsEnabled()) return respond({ error: "A felhőtervezet-export ki van kapcsolva." }, 404);
     if (url.searchParams.get("transfer") !== "1" || [...url.searchParams.keys()].some(key => !["transfer", "cursor", "limit"].includes(key)) ||
@@ -121,6 +167,46 @@ export async function POST(request: Request) {
   const denied = await requireAdmin(request);
   if (denied) return denied;
   const transfer = new URL(request.url).searchParams.get("transfer");
+  const cleanupUrl = new URL(request.url);
+  const cleanup = cleanupUrl.searchParams.get("cleanup");
+  if (cleanup !== null) {
+    if (cleanupUrl.searchParams.getAll("cleanup").length !== 1 || [...cleanupUrl.searchParams.keys()].some(key => key !== "cleanup"))
+      return respond({ error: "Érvénytelen felhőtárhely-kérés." }, 400);
+    if (!["archive", "preview", "delete"].includes(cleanup)) return respond({ error: "Érvénytelen felhőtárhely-művelet." }, 400);
+    if (cleanup === "archive" ? !kclLocalRoot() : !cloudDraftsEnabled())
+      return respond({ error: "A felhőtárhely-művelet ebben a módban nem érhető el." }, 403);
+    if (cleanup === "delete" && (request.headers.get("X-KCL-Cleanup-Confirmed") !== "delete-cloud-drafts" ||
+        request.headers.get("X-KCL-Archive-Retained") !== "yes"))
+      return respond({ error: "A törléshez külön tulajdonosi és archívum-megőrzési jóváhagyás szükséges." }, 400);
+    let raw: string;
+    try { raw = await boundedBody(request, cleanup === "archive" ? MAX_TRANSFER_BYTES + 16_384 : MAX_CLEANUP_REQUEST_BYTES); }
+    catch (cause) { return respond({ error: cause instanceof Error && cause.message === "REQUEST_TOO_LARGE" ? "A kérés túl nagy." : "Hiányzó vagy nem UTF-8 kérés." },
+      cause instanceof Error && cause.message === "REQUEST_TOO_LARGE" ? 413 : 400); }
+    try {
+      if (cleanup === "archive") {
+        const body: unknown = JSON.parse(raw);
+        if (!body || typeof body !== "object" || Array.isArray(body) ||
+            Object.keys(body).sort().join("|") !== "draftId|transferPackage" ||
+            typeof (body as Record<string, unknown>).draftId !== "string" ||
+            !((body as Record<string, unknown>).transferPackage === null || typeof (body as Record<string, unknown>).transferPackage === "string"))
+          return respond({ error: "Hibás archiválási kérés." }, 422);
+        const input = body as { draftId: string; transferPackage: string | null };
+        return respond({ ok: true, proof: await archiveCloudTransfer(input.draftId, input.transferPackage) });
+      }
+      const proofs = parseCleanupRequest(raw);
+      if (cleanup === "preview") return respond({ ok: true, ...await previewCloudCleanup(proofs) });
+      const expected = request.headers.get("X-KCL-Cleanup-Preview-Sha") ?? "";
+      return respond({ ok: true, receipt: await commitCloudCleanup(proofs, expected) });
+    } catch (cause) {
+      if (cause instanceof Error && /megváltozott|előnézet/.test(cause.message)) return respond({ error: cause.message }, 409);
+      if (cause instanceof Error && /eredeti T02 csomagot|helyi natív tervezet hiányzik|archív példány hiányzik/.test(cause.message))
+        return respond({ error: cause.message }, 409);
+      if (cause instanceof SyntaxError || cause instanceof Error && /Hibás|Érvénytelen|Túlméretezett|Ismételt/.test(cause.message))
+        return respond({ error: "Hibás vagy sérült felhőtárhely-kérés." }, 422);
+      serverDiagnostic("CLEANUP_POST", cause);
+      return respond({ error: "Az archívum vagy a felhőobjektum nem ellenőrizhető; a műveletet ne ismételd vakon." }, 503);
+    }
+  }
   if (transfer !== null) {
     if (transfer !== "preview" && transfer !== "commit") return respond({ error: "Érvénytelen átadási művelet." }, 400);
     if (!kclLocalRoot()) return respond({ error: "Az átvétel csak a helyi munkatárban érhető el." }, 403);
@@ -189,6 +275,8 @@ export async function POST(request: Request) {
     return respond({ ok: true, report, draftId: saved.draftId, sha256: saved.sha256, createdAt: saved.createdAt, publication: "not_supported" }, 201);
   } catch (cause) {
     serverDiagnostic("SAVE", cause);
+    if (cause instanceof Error && cause.message === "CLOUD_PILOT_QUOTA_REACHED")
+      return respond({ error: "A felhőtervezetek pilotkorlátja elérhető. Vedd át és ürítsd a már archivált tervezeteket a Kiadáskezelőben." }, 413);
     if (cause instanceof Error && cause.message.includes("Ne ismételd automatikusan"))
       return respond({ error: "A mentés kimenetele bizonytalan. Ellenőrizd a v2 tervezetlistát, ne ismételd automatikusan." }, 502);
     return respond({ error: "A privát v2 tervezet nem menthető; a meglévő verziók érintetlenek." }, 503);
