@@ -10,6 +10,7 @@ import { readV2AuthoringProject } from "@/features/yasuragi/lib/practice-v2-auth
 import { V2_AUTHORING_PROJECT_ID } from "@/features/yasuragi/lib/practice-v2-authoring-project";
 import { inspectPracticeV2 } from "@/features/yasuragi/lib/practice-v2-validator";
 import { listPracticeV2Drafts, readPracticeV2Draft, savePracticeV2Draft, type PracticeV2DraftSummary } from "@/features/yasuragi/lib/practice-v2-draft-store";
+import { cloudDraftsEnabled } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 import { assessV2ProjectDraftIntake, checkU04Baseline, u04ReviewFingerprint } from "@/features/yasuragi/lib/practice-v2-project-commit";
 
 export const runtime = "nodejs";
@@ -40,6 +41,7 @@ async function latestForPractice(practiceId: string): Promise<PracticeV2DraftSum
 export async function POST(request: Request) {
   const denied = await requireAdmin(request);
   if (denied) return denied;
+  if (cloudDraftsEnabled()) return reply({ error: "Online projektátvétel nem támogatott." }, 403);
   const contentLength = request.headers.get("content-length");
   if (contentLength && (!Number.isFinite(Number(contentLength)) || Number(contentLength) > MAX_BYTES)) return reply({ error: "Túl nagy kérés." }, 413);
   let body: Record<string, unknown>;

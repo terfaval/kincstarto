@@ -4,6 +4,7 @@ import { getYogiKnowledgeStore } from "@/lib/yogiKnowledgeStore";
 import { PoseFamilyContractError } from "@/features/yasuragi/lib/pose-families";
 import { readFamilyRegistry, familyRegistryView, saveFamilyRegistry, FamilyRegistryConflict, MAX_REGISTRY_BYTES } from "@/features/yasuragi/lib/pose-family-registry";
 import { getFamilyRegistryBackend } from "@/features/yasuragi/lib/pose-family-registry-store";
+import { cloudDraftsEnabled } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 import pilot from "../../../../../../../../data/yogi/pose-families.pilot.v1.json";
 
 export const runtime = "nodejs";
@@ -28,6 +29,7 @@ export async function GET() {
 }
 export async function POST(request: Request) {
   const denied = await requireAdmin(request); if (denied) return denied;
+  if (cloudDraftsEnabled()) return reply({ error: "Online családregiszter-írás nem támogatott." }, 403);
   if (Number(request.headers.get("content-length")) > MAX_REGISTRY_BYTES) return reply({ error: "A kérés túl nagy." }, 413);
   let value: unknown;
   try {

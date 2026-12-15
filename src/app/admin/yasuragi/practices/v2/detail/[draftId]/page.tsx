@@ -8,6 +8,7 @@ import { inspectPracticeV2 } from "@/features/yasuragi/lib/practice-v2-validator
 import { coverPrivatePreviewUrl } from "@/features/yasuragi/lib/practice-cover-id";
 import { privateDetailFacts, detailPreviewCanOpen } from "@/features/yasuragi/lib/practice-detail";
 import YasuragiPracticeDetail from "@/features/yasuragi/components/YasuragiPracticeDetail";
+import { cloudDraftsEnabled, cloudDraftsRequired } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 
 export const metadata: Metadata = { title: "Privát gyakorlás-adatlap | Yasuragi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ type Props = { params: Promise<{ draftId: string }> };
 /** Read-only protected projection of one immutable v2 draft, never a public release. */
 export default async function YasuragiV2DetailPage({ params }: Props) {
   if (!(await isAdminRequest())) redirect("/login");
+  if (cloudDraftsRequired() && !cloudDraftsEnabled()) notFound();
   const { draftId } = await params;
   if (!DRAFT_ID.test(draftId)) notFound();
   const draft = await readPracticeV2Draft(draftId);

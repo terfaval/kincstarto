@@ -14,6 +14,7 @@ import { kclLocalRoot } from "@/lib/kclWorkspace";
 import { readKclV2Inventory } from "@/lib/kclYasuragiInventory";
 import { buildKclV2HoldSwitchGuides } from "@/features/yasuragi/lib/kcl-v2-inventory";
 import { resolveKclEquipmentDependencies } from "@/lib/kclYasuragiEquipment";
+import { cloudDraftsEnabled, cloudDraftsRequired } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 
 export const metadata: Metadata = { title: "Privát v2 lejátszópróba | Yasuragi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -25,6 +26,7 @@ const DRAFT_ID = /^[0-9]{13}-[0-9a-f-]{36}\.json$/;
 /** This route must stay ADMIN-ONLY until a separate frozen v2 public release exists. */
 export default async function YasuragiV2BrowserRehearsal({ params, searchParams }: Props) {
   if (!(await isAdminRequest())) redirect("/login");
+  if (cloudDraftsRequired() && !cloudDraftsEnabled()) notFound();
   const { draftId } = await params;
   if (!DRAFT_ID.test(draftId)) notFound();
   const draft = await readPracticeV2Draft(draftId);

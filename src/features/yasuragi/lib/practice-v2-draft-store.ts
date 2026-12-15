@@ -8,9 +8,11 @@ import { HISTORY_PAGE_SIZE, blobHistoryCursor, localHistoryCursor, localHistoryP
 import { inspectPracticeV2 } from "./practice-v2-validator";
 import type { V2Practice } from "./practice-v2-types";
 import { fileWorkspace, kclLocalRoot } from "@/lib/kclWorkspace";
+import { cloudDraftsEnabled, cloudDraftsRequired } from "./kcl02-cloud-drafts";
 
 /** Y1c: independent v2 immutable drafts. Never read or write the v1 draft/release prefix. */
 const PREFIX = "yasuragi/practice-v2-drafts/";
+const CLOUD_PREFIX = "kcl02/yasuragi/practice-v2-drafts/v1/";
 const LOCAL_DIR = join(process.cwd(), "private", "yasuragi-practice-v2-drafts");
 const ID = /^[0-9]{13}-[0-9a-f-]{36}\.json$/;
 const SHA = /^[a-f0-9]{64}$/;
@@ -72,11 +74,14 @@ export async function readPracticeV2Draft(id: string): Promise<SavedPracticeV2Dr
     const stored = await fileWorkspace(localRoot).read(`${PREFIX}${id}`, MAX_SAVED_BYTES);
     return stored ? parseSaved(stored.bytes.toString("utf8"), id) : null;
   }
+  if (cloudDraftsRequired() && !cloudDraftsEnabled()) throw new Error("A felhőtervezetek ki vannak kapcsolva.");
+  const prefix = cloudDraftsEnabled() ? CLOUD_PREFIX : PREFIX;
   const secret = token();
+  if (cloudDraftsEnabled() && !secret) throw new Error("A privát felhőtároló nincs konfigurálva.");
   if (secret) {
-    const response = await get(`${PREFIX}${id}`, { access: "private", token: secret, useCache: false });
+    const response = await get(`${prefix}${id}`, { access: "private", token: secret, useCache: false });
     if (!response) return null;
-    if (response.statusCode !== 200 || !response.stream || response.blob?.pathname !== `${PREFIX}${id}`)
+    if (response.statusCode !== 200 || !response.stream || response.blob?.pathname !== `${prefix}${id}`)
       throw new Error("A privát v2 tervezet nem olvasható megbízhatóan.");
     return parseSaved(await new Response(response.stream).text(), id);
   }
@@ -101,13 +106,16 @@ export async function savePracticeV2Draft(script: V2Practice): Promise<SavedPrac
     if (!confirmed || confirmed.sha256 !== item.sha256) throw new Error("A v2 helyi mentés visszaellenőrzése sikertelen.");
     return item;
   }
+  if (cloudDraftsRequired() && !cloudDraftsEnabled()) throw new Error("A felhőtervezetek ki vannak kapcsolva.");
+  const prefix = cloudDraftsEnabled() ? CLOUD_PREFIX : PREFIX;
   const secret = token();
+  if (cloudDraftsEnabled() && !secret) throw new Error("A privát felhőtároló nincs konfigurálva.");
   if (secret) {
     try {
-      const result = await put(`${PREFIX}${id}`, serialized, {
+      const result = await put(`${prefix}${id}`, serialized, {
         token: secret, access: "private", allowOverwrite: false, contentType: "application/json", cacheControlMaxAge: 60,
       });
-      if (result.pathname !== `${PREFIX}${id}`) throw new Error("Blob path mismatch");
+      if (result.pathname !== `${prefix}${id}`) throw new Error("Blob path mismatch");
     } catch { throw new Error("A v2 mentés kimenetele bizonytalan. Ne ismételd automatikusan; ellenőrizd a tervezetlistát."); }
     const confirmed = await readPracticeV2Draft(id);
     if (!confirmed || confirmed.sha256 !== item.sha256) throw new Error("A v2 mentés visszaellenőrzése sikertelen. Ne ismételd automatikusan.");
@@ -119,12 +127,15 @@ export async function savePracticeV2Draft(script: V2Practice): Promise<SavedPrac
 }
 export async function listPracticeV2Drafts(cursor: string | null = null): Promise<HistoryPage<PracticeV2DraftSummary>> {
   const localRoot = kclLocalRoot();
+  if (!localRoot && cloudDraftsRequired() && !cloudDraftsEnabled()) throw new Error("A felhőtervezetek ki vannak kapcsolva.");
+  const prefix = cloudDraftsEnabled() ? CLOUD_PREFIX : PREFIX;
   const secret = localRoot ? null : token();
+  if (cloudDraftsEnabled() && !secret) throw new Error("A privát felhőtároló nincs konfigurálva.");
   let ids: string[];
   let nextCursor: string | null;
   if (secret) {
-    const page = await list({ prefix: PREFIX, limit: HISTORY_PAGE_SIZE, token: secret, cursor: blobHistoryCursor(cursor) });
-    ids = page.blobs.map(blob => blob.pathname.slice(PREFIX.length)).filter(id => ID.test(id));
+    const page = await list({ prefix, limit: HISTORY_PAGE_SIZE, token: secret, cursor: blobHistoryCursor(cursor) });
+    ids = page.blobs.filter(blob => blob.pathname.startsWith(prefix)).map(blob => blob.pathname.slice(prefix.length)).filter(id => ID.test(id));
     nextCursor = nextBlobHistoryCursor(page.hasMore, page.cursor);
   } else if (localRoot) {
     const afterId = localHistoryCursor(cursor, ID);

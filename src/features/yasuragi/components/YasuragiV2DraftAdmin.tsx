@@ -55,7 +55,7 @@ type KclAcceptance = { sha: string; draftId: string; current: boolean; readyForR
 const minutes = (seconds: number) => `${(seconds / 60).toFixed(1).replace(".", ",")} perc`;
 
 /** Y1c: draft-only technical preview, NOT the public timer/player. */
-export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initialDraftId?: string | null }) {
+export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot = false }: { initialDraftId?: string | null; cloudPilot?: boolean }) {
   const initialRouteOpened = useRef(false);
   const [screen, setScreen] = useState<"list" | "import" | "work">(initialDraftId ? "work" : "list");
   const [taskTarget, setTaskTarget] = useState<{ draftId: string; title: string } | null>(null);
@@ -188,7 +188,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
     } catch (cause) { setProjectListError(cause instanceof Error ? cause.message : "GPT projektlista-hiba."); }
     finally { setProjectListBusy(false); }
   }, []);
-  useEffect(() => { void loadProjectList(); }, [loadProjectList]);
+  useEffect(() => { if (!cloudPilot) void loadProjectList(); }, [cloudPilot, loadProjectList]);
 
   function chooseStartup(task: PracticeStartupMeta | null) {
     setUploadEpoch(epoch => epoch + 1);
@@ -330,11 +330,11 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
   }
 
   return <main className={styles.page}>
-    <YasuragiWorkshopNav format="v2" />
+    <YasuragiWorkshopNav format="v2" cloudPilot={cloudPilot} />
     <header className={styles.header}>
       <span className={styles.eyebrow}>YASURAGI · MŰHELY</span>
       <h1>Gyakorlások</h1>
-      <p>Válassz gyakorlást a gondozáshoz, vagy indíts új alkotói feladatot. A kipróbálás és az elfogadás a kiválasztott verzióhoz tartozik.</p>
+      <p>{cloudPilot ? "Privát telefonos pilot: kiadott ászanákból új v2 gyakorlás, előellenőrzés és lejátszópróba. A helyi elfogadás külön történik." : "Válassz gyakorlást a gondozáshoz, vagy indíts új alkotói feladatot. A kipróbálás és az elfogadás a kiválasztott verzióhoz tartozik."}</p>
       <div className={styles.workspaceTabs} aria-label="Gyakorlásműhely nézetei">
         <button type="button" aria-pressed={screen === "list"} disabled={busy} onClick={() => setScreen("list")}>Gyakorláskínálat</button>
         <button type="button" aria-pressed={screen === "import"} disabled={busy} onClick={() => setScreen("import")}>GPT-feladat / Result</button>
@@ -345,7 +345,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
       <section className={styles.panel} id="import" hidden={screen !== "import"}>
         <h2>GPT-feladat és Result átvétele</h2>
         {localSelectionAvailable && <YasuragiPracticeTasks target={taskTarget} selected={startupTask} onSelect={chooseStartup} disabled={busy} onBusy={setBusy} />}
-        <p className={styles.hint}>Közvetlen <code>yasuragi.practice.v2</code> vagy pózjavaslatokat is tartalmazó <code>yasuragi.authoring.v2</code> csomag.</p>
+        <p className={styles.hint}>{cloudPilot ? "Csak kiadott ászanákra épülő yasuragi.practice.v2 gyakorlás. Pózjavaslat és borító nem támogatott." : <>Közvetlen <code>yasuragi.practice.v2</code> vagy pózjavaslatokat is tartalmazó <code>yasuragi.authoring.v2</code> csomag.</>}</p>
         <a className={styles.kitLink} href="/api/admin/yasuragi/authoring-kit/v2">Aktuális Authoring Kit letöltése ↓</a>
         <label htmlFor="yasuragi-v2-file">Gyakorlás-JSON</label>
         <input key={uploadEpoch} id="yasuragi-v2-file" type="file" disabled={busy} accept=".json,application/json" onChange={event => { void upload(event); }} />
@@ -361,7 +361,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
         <div className={styles.actions}>
           <button type="button" disabled={busy || source === null} onClick={() => { void inspect("preview"); }}>Előellenőrzés</button>
           <button type="button" disabled={busy || source === null || !preflight?.canSavePracticeOnly || Boolean(opened)} onClick={() => { void inspect("save"); }}>Mentés új privát verzióként</button>
-          <button type="button" disabled={busy || source === null || !preflight?.ok || preflight.mode !== "unified" || preflight.proposalCount < 1 || preflight.comparison?.samePracticeId === false || Boolean(opened)} onClick={() => { void preserveProject(); }}>GPT projekt megőrzése</button>
+          {!cloudPilot && <button type="button" disabled={busy || source === null || !preflight?.ok || preflight.mode !== "unified" || preflight.proposalCount < 1 || preflight.comparison?.samePracticeId === false || Boolean(opened)} onClick={() => { void preserveProject(); }}>GPT projekt megőrzése</button>}
         </div>
         <p className={styles.hint}>Az előellenőrzés nem ment adatot. Pózjavaslatokkal a teljes GPT csomagot egyetlen privát, változtathatatlan projektrekordként lehet megőrizni; ez nem hoz létre ászanát vagy v2 gyakorlásverziót. A külön gyakorlásmentés csak javaslat nélküli csomagnál elérhető. A képhiányos tervezet nem játszható le.</p>
         {error && <p className={styles.error} role="alert">{error}</p>}
@@ -394,7 +394,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
           {report.errors.length > 0 && <ul>{report.errors.map((issue, i) => <li key={`e-${i}`}><code>{issue.path}</code>: {issue.message}</li>)}</ul>}
           {report.warnings.length > 0 && <details><summary>Figyelmeztetések ({report.warnings.length})</summary><ul>{report.warnings.map((issue, i) => <li key={`w-${i}`}><code>{issue.path}</code>: {issue.message}</li>)}</ul></details>}
         </div>}
-        <details className={styles.report}>
+        {!cloudPilot && <details className={styles.report}>
           <summary>Megőrzött GPT projektek ({projectItems.length}{projectCursor ? "+" : ""})</summary>
           <p className={styles.hint}>Privát csomagok; nem jelentenek ászanafelvételt vagy gyakorlásmentést.</p>
           <button type="button" disabled={projectListBusy} onClick={() => { void loadProjectList(); }}>Projektlista frissítése</button>
@@ -407,7 +407,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
           {projectCursor && <button type="button" disabled={projectListBusy} onClick={() => { void loadProjectList(projectCursor); }}>További projektek</button>}
           {selectedProject && <YasuragiV2PoseIntake key={`${selectedProject.projectId}:${selectedProject.sha256}`} project={selectedProject} />}
           {selectedProject && <YasuragiV2ProjectCommit key={`commit:${selectedProject.projectId}:${selectedProject.sha256}`} project={selectedProject} onSaved={draftId => { void (async () => { await loadList(); await openDraft(draftId); setMessage(`GPT projektből új privát v2 tervezet mentve: ${draftId}.`); })(); }} />}
-        </details>
+        </details>}
       </section>
       <section className={styles.panel} hidden={screen !== "list"}>
         <div className={styles.row}><h2>Mentett gyakorlások</h2><button type="button" disabled={listBusy} onClick={() => { void loadList(); }}>Frissítés</button></div>
@@ -418,14 +418,14 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
         <label>Keresés a betöltött gyakorlásokban <input type="search" value={practiceSearch} onChange={event => setPracticeSearch(event.target.value)} placeholder="Cím vagy gyakorlásazonosító" /></label>
         <div className={styles.practiceList}>{items.filter(item => `${item.title} ${item.practiceId} ${item.version}`.toLocaleLowerCase("hu-HU").includes(practiceSearch.trim().toLocaleLowerCase("hu-HU"))).map(item => <YasuragiPracticeCard key={item.draftId}
           mode="private" title={item.title} durationSec={item.typicalDurationSec}
-          coverUrl={coverPrivatePreviewUrl(item.coverAssetId)} statusLabel="Privát tervezet"
+          coverUrl={cloudPilot ? null : coverPrivatePreviewUrl(item.coverAssetId)} statusLabel="Privát tervezet"
           featuredPoseIds={item.featuredPoseIds} poses={featuredPoses} posePreviewsUnavailable={posePreviewsUnavailable}
           detail={<><small>{item.practiceId} · {item.version}</small><small>{new Date(item.createdAt).toLocaleString("hu-HU")} · SHA {item.sha256.slice(0, 12)}</small></>}
           actions={<div className={styles.practiceActions}>
             <button type="button" disabled={busy} onClick={() => { void openDraft(item.draftId); }}>Megnyitás</button>
             <button type="button" disabled={busy} onClick={() => startAuthoring({ draftId: item.draftId, title: item.title })}>GPT-vel átdolgozom</button>
             <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/detail/${encodeURIComponent(item.draftId)}`}>Adatlap</Link>
-            <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/edit/${encodeURIComponent(item.draftId)}`}>Szerkesztés</Link>
+            {!cloudPilot && <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/edit/${encodeURIComponent(item.draftId)}`}>Szerkesztés</Link>}
           </div>}
         />)}</div>
         {!items.length && !listError && <p className={styles.hint}>Még nincs mentett v2 tervezet.</p>}
@@ -441,15 +441,15 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
       <div className={styles.actions}>
         <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/detail/${encodeURIComponent(opened.draftId)}`}>Gyakorlás adatlapja</Link>
         <a className={styles.previewLink} href={`${API}?draft=${encodeURIComponent(opened.draftId)}&download=1`}>Gyakorlás JSON letöltése ↓</a>
-        <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/edit/${encodeURIComponent(opened.draftId)}#practice-cover`}>Borító rendezése →</Link>
+        {!cloudPilot && <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/edit/${encodeURIComponent(opened.draftId)}#practice-cover`}>Borító rendezése →</Link>}
         {localSelectionAvailable && <a className={styles.previewLink} href={`/api/admin/kcl/yasuragi/authoring?coverDraft=${encodeURIComponent(opened.draftId)}`}>Borító Startup ZIP</a>}
         <button type="button" disabled={busy} onClick={() => startAuthoring({ draftId: opened.draftId, title: opened.script.title })}>GPT-vel átdolgozom</button>
         <button type="button" onClick={() => setScreen("list")}>Vissza a gyakorlásokhoz</button>
       </div>
       <p className={styles.hint}>A letöltött gyakorlás-JSON a Műhelyben ismét előellenőrizhető és új privát verzióként menthető. A fájl nem tartalmaz képeket, eszközállományokat vagy elfogadási igazolást; az eredeti tervezet megmarad.</p>
-      <h3>Vizuális szerkesztő</h3>
+      {!cloudPilot && <><h3>Vizuális szerkesztő</h3>
       <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/edit/${encodeURIComponent(opened.draftId)}`}>Hárompaneles szerkesztő megnyitása →</Link>
-      <p className={styles.hint}>Az eredeti privát tervezet változatlan marad; a szerkesztő új immutable verziót készít.</p>
+      <p className={styles.hint}>Az eredeti privát tervezet változatlan marad; a szerkesztő új immutable verziót készít.</p></>}
     </section>}
     {opened && report && <YasuragiPracticeDependencies draftId={opened.draftId} script={opened.script} report={report} poses={poses} evidence={inventory?.inventory} />}
     {opened && report?.ok && <section className={styles.player} aria-label="V2 böngészős lejátszópróba">
@@ -459,7 +459,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
         Privát lejátszó megnyitása →
       </Link> : <p className={styles.error}>A lejátszópróba a hiányzó pózképek miatt nem indítható.</p>}
     </section>}
-    {opened && localSelectionAvailable === false && <YasuragiV2ReviewPanel key={opened.draftId} draft={opened} />}
+    {opened && localSelectionAvailable === false && !cloudPilot && <YasuragiV2ReviewPanel key={opened.draftId} draft={opened} />}
     {opened && localSelectionAvailable && <section className={styles.player} aria-label="Kipróbálásra kijelölt v2 verzió">
       <h2>Kipróbálásra kijelölt verzió</h2>
       <p>{accepted?.entries[opened.script.practiceId]?.draftId === opened.draftId ? "Ez a kipróbálásra kijelölt helyi verzió." : "Ez a verzió még nincs kipróbálásra kijelölve."} A kijelölés nem tartalmi elfogadás és nem publikálás.</p>

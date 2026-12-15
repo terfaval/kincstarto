@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+const publishedPoseFiles = ["./data/content/yasuragi/poses.json", "./public/content/yasuragi/poses/*"];
+
 const nextConfig: NextConfig = {
   reactCompiler: true,
   // fontkit loads its Unicode trie from a package-relative URL in Node.
@@ -12,6 +14,12 @@ const nextConfig: NextConfig = {
       "./data/content/yasuragi/poses.json",
       "./public/content/yasuragi/poses/*",
     ],
+    "/admin/yasuragi/practices/v2": publishedPoseFiles,
+    "/admin/yasuragi/practices/v2/detail/*": publishedPoseFiles,
+    "/admin/yasuragi/practices/v2/preview/*": publishedPoseFiles,
+    "/api/admin/yasuragi/authoring-kit/v2": publishedPoseFiles,
+    "/api/admin/yasuragi/practices/v2": publishedPoseFiles,
+    "/api/admin/yasuragi/practices/v2/authoring-preflight": publishedPoseFiles,
   },
   async headers() {
     return [

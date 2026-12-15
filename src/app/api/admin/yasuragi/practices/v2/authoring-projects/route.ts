@@ -14,6 +14,7 @@ import { createSavedV2AuthoringProject, V2_AUTHORING_PROJECT_ID, V2_AUTHORING_BA
 import { listV2AuthoringProjects, readV2AuthoringProject, saveV2AuthoringProject,
   V2ProjectCollision, V2ProjectUncertainSave } from "@/features/yasuragi/lib/practice-v2-authoring-project-store";
 import { HistoryCursorError } from "@/features/yasuragi/lib/practice-history";
+import { cloudDraftsEnabled } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,6 +26,7 @@ const MAX_BYTES = 600_000;
 export async function GET(request: Request) {
   const denied = await requireAdmin();
   if (denied) return denied;
+  if (cloudDraftsEnabled()) return respond({ error: "Online projektmentés nem támogatott." }, 404);
   const url = new URL(request.url);
   if ([...url.searchParams.keys()].some(key => key !== "project" && key !== "cursor") ||
       (url.searchParams.has("project") && url.searchParams.has("cursor"))) return respond({ error: "Érvénytelen lista- vagy projektkérés." }, 400);
@@ -48,6 +50,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const denied = await requireAdmin(request);
   if (denied) return denied;
+  if (cloudDraftsEnabled()) return respond({ error: "Online projektmentés nem támogatott." }, 403);
   if (Number(request.headers.get("content-length")) > MAX_BYTES) return respond({ error: "Túl nagy GPT csomag." }, 413);
   let payload: Record<string, unknown>;
   try {

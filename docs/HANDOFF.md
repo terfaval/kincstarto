@@ -1,5 +1,9 @@
 # Kincstarto - development handoff
 
+## KCL02-T01-P02 – telefonos Yasuragi felhőműhely, helyi checkpoint (2026-12-15)
+
+A `d66de537773ee0a1106e42bfc14beb48d97a8561` main checkoutban a T01-P02 lokálisan implementálva: alapból kikapcsolt `KCL02_YASURAGI_CLOUD_DRAFTS` repo-mód mellett, külön `kcl02/yasuragi/practice-v2-drafts/v1/` privát Blob-prefix, kiadott ászanákra szűrt kit és szerveroldali függőségblokkolás. A nem támogatott online írási útvonalak letiltva. Nincs push, deploy, éles konfiguráció- vagy Blob-módosítás. Az izolált 18 fókuszteszt, a production build és a hat admin route célzott fájltrace-ellenőrzése sikeres; hitelesítés nélküli HTTP-kérések 401, a privát oldal 307 választ adott. Éles telefonos, mobil nézeti és valódi Blob QA külön tulajdonosi bekapcsolás után marad. A Tamayura és BAM párhuzamos fájlok érintetlenek.
+
 ## DEV-02 development infrastructure — 2026-12-14
 
 Unicode compatibility correction: the owner-side Windows PowerShell run stopped in the isolated runner `CASE add` before staging or commit because a UTF-8 no-BOM test literal and native Git stdout were decoded through different local code pages. The runner now reads Git stdout as strict UTF-8 with explicit Windows argument quoting and NUL-separated path lists. Both PowerShell fixture scripts construct accented and non-Latin names from ASCII Unicode code points; the runner regression checks exact names through ZIP, manifest, filesystem, Git untracked/index/commit, journal, recovery and repeat execution. The exporter regression checks Unicode source, manifest and ZIP entry names. Both full Windows PowerShell 5.1 suites passed with console output encodings 852 and 65001.

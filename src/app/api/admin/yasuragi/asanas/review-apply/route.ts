@@ -15,12 +15,14 @@ import { getReviewRegistry } from "@/features/yasuragi/lib/asana-review-registry
 import { getAsanaReviewRegistryBackend } from "@/features/yasuragi/lib/asana-review-registry-store";
 import { applyReviewResult, previewReviewApply, ReviewApplyError, MAX_APPLY_BYTES } from "@/features/yasuragi/lib/asana-review-apply";
 import { readApplyImage, renderApplyImage } from "@/features/yasuragi/lib/asana-review-apply-images";
+import { cloudDraftsEnabled } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export const maxDuration=120;
 const reply=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
 export async function POST(request:Request){
   const denied=await requireAdmin(request);if(denied)return denied;
+  if(cloudDraftsEnabled())return reply({error:"Online ászanaátvétel nem támogatott."},403);
   if(Number(request.headers.get("content-length"))>MAX_APPLY_BYTES)return reply({error:"Túl nagy kérés."},413);
   let body:Record<string,unknown>;
   try{const text=await request.text();if(Buffer.byteLength(text)>MAX_APPLY_BYTES)return reply({error:"Túl nagy kérés."},413);const value=JSON.parse(text);if(!value||typeof value!=="object"||Array.isArray(value))throw Error();body=value;}catch{return reply({error:"Hibás JSON."},400);}

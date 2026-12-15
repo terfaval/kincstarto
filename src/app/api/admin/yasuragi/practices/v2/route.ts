@@ -1,12 +1,13 @@
 import { verifyYasuragiPracticeTask, PracticeTaskConflict } from "@/lib/kclYasuragiAuthoring";
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
-import { ALLOWED_PROPS } from "@/lib/yogiPropCatalog";
+import { ALLOWED_PROPS, AUTHORING_PROPS } from "@/lib/yogiPropCatalog";
 import { loadYasuragiPosePreviews } from "@/features/yasuragi/lib/practice-library";
 import { inspectPracticeV2 } from "@/features/yasuragi/lib/practice-v2-validator";
 import { listPracticeV2Drafts, readPracticeV2Draft, savePracticeV2Draft } from "@/features/yasuragi/lib/practice-v2-draft-store";
 import { HistoryCursorError } from "@/features/yasuragi/lib/practice-history";
 import { createV2DraftSourceDownload } from "@/features/yasuragi/lib/practice-v2-source-download";
+import { cloudDraftsEnabled, cloudDraftsRequired, cloudPracticeBlockers } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,6 +33,7 @@ function serverDiagnostic(phase: string, cause: unknown) {
 export async function GET(request: Request) {
   const denied = await requireAdmin();
   if (denied) return denied;
+  if (cloudDraftsRequired() && !cloudDraftsEnabled()) return respond({ error: "A felhőműhely ki van kapcsolva." }, 404);
   const url = new URL(request.url);
   const draftId = url.searchParams.get("draft");
   const download = url.searchParams.get("download");
@@ -79,6 +81,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const denied = await requireAdmin(request);
   if (denied) return denied;
+  if (cloudDraftsRequired() && !cloudDraftsEnabled()) return respond({ error: "A felhőműhely ki van kapcsolva." }, 404);
   if (Number(request.headers.get("content-length")) > MAX_REQUEST_BYTES) return respond({ error: "A v2 import túl nagy." }, 413);
   let payload: Record<string, unknown>;
   try {
@@ -95,14 +98,18 @@ export async function POST(request: Request) {
   let all: Awaited<ReturnType<typeof loadYasuragiPosePreviews>>;
   try { all = await loadYasuragiPosePreviews(); }
   catch (cause) { serverDiagnostic("POSE_LIBRARY", cause); return respond({ error: "Az ászanatár jelenleg nem olvasható. Mentés nem történt." }, 503); }
-  const { script, report } = inspectPracticeV2(payload.source, { poses: all, equipmentKeys: ALLOWED_PROPS });
+  const { script, report } = inspectPracticeV2(payload.source, { poses: all, equipmentKeys: ALLOWED_PROPS,
+    ...(cloudDraftsEnabled() ? { authoringEquipmentKeys: AUTHORING_PROPS } : {}) });
   const poses = safePoseMap(all, [...report.requiredPoseIds, ...report.optionalPoseIds]);
   if (payload.taskId !== undefined && script && report.ok) {
     try { await verifyYasuragiPracticeTask(payload.taskId, script.practiceId, payload.compareDraftId); }
     catch (cause) { return respond({ error: cause instanceof PracticeTaskConflict ? cause.message : "A mentett Startup nem ellenőrizhető." }, cause instanceof PracticeTaskConflict ? 409 : 503); }
   }
-  if (payload.action === "preview") return respond({ ok: report.ok, report, poses, publication: "not_supported" });
+  const cloudBlockers = cloudDraftsEnabled() ? cloudPracticeBlockers(script, report) : [];
+  if (payload.action === "preview") return respond({ ok: report.ok && cloudBlockers.length === 0, report, poses, cloudBlockers,
+    ...(cloudBlockers.length ? { error: cloudBlockers.join(" ") } : {}), publication: "not_supported" });
   if (!script || !report.ok) return respond({ ok: false, report, error: "A v2 tervezet szerkezetileg hibás; mentés nem történt." }, 422);
+  if (cloudBlockers.length) return respond({ ok: false, report, cloudBlockers, error: cloudBlockers.join(" ") }, 422);
   try {
     const saved = await savePracticeV2Draft(script);
     return respond({ ok: true, report, draftId: saved.draftId, sha256: saved.sha256, createdAt: saved.createdAt, publication: "not_supported" }, 201);

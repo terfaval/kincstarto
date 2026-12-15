@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
+import { cloudDraftsEnabled } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 import { ALLOWED_PROPS } from "@/lib/yogiPropCatalog";
 import { getYogiKnowledgeStore } from "@/lib/yogiKnowledgeStore";
 import { buildYasuragiPosePreviews } from "@/features/yasuragi/lib/practice-library";
@@ -46,6 +47,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const denied = await requireAdmin(request); if (denied) return denied;
+  if (cloudDraftsEnabled()) return json({ error: "Online publikáció nem támogatott." }, 403);
   if (Number(request.headers.get("content-length")) > 4096) return json({ error: "Túl nagy kiadási kérés." }, 413);
   let body: Record<string, unknown>;
   try {

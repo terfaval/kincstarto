@@ -3,6 +3,7 @@
  */
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
+import { cloudDraftsEnabled } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 import { PoseRevisionConflict } from "@/lib/yogiPoseConcurrency";
 import { getYogiKnowledgeStore, normalizeSlug } from "@/lib/yogiKnowledgeStore";
 import { PoseSchema } from "@/lib/yogiKnowledgeSchema";
@@ -20,6 +21,7 @@ const POSE_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/;
 export async function POST(request: Request) {
   const denied = await requireAdmin(request);
   if (denied) return denied;
+  if (cloudDraftsEnabled()) return respond({ error: "Online ászanaintake nem támogatott." }, 403);
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) return respond({ error: "Másik eredetről nem engedélyezett." }, 403);
   if (Number(request.headers.get("content-length")) > 4096) return respond({ error: "Túl nagy kérés." }, 413);

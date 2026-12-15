@@ -6,6 +6,7 @@ import { PoseRevisionConflict } from "@/lib/yogiPoseConcurrency";
 import { readV2AuthoringProject } from "@/features/yasuragi/lib/practice-v2-authoring-project-store";
 import { V2_AUTHORING_PROJECT_ID } from "@/features/yasuragi/lib/practice-v2-authoring-project";
 import { assessV2PoseProposal } from "@/features/yasuragi/lib/practice-v2-pose-intake";
+import { cloudDraftsEnabled } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ const MAX_BYTES = 4096;
 export async function GET(request: Request) {
   const denied = await requireAdmin();
   if (denied) return denied;
+  if (cloudDraftsEnabled()) return reply({ error: "Online pózintake nem támogatott." }, 404);
   const url = new URL(request.url);
   if ([...url.searchParams.keys()].some(key => key !== "project") || !url.searchParams.has("project"))
     return reply({ error: "Egyetlen érvényes projektazonosító szükséges." }, 400);
@@ -38,6 +40,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const denied = await requireAdmin(request);
   if (denied) return denied;
+  if (cloudDraftsEnabled()) return reply({ error: "Online pózintake nem támogatott." }, 403);
   if (Number(request.headers.get("content-length")) > MAX_BYTES) return reply({ error: "Túl nagy kérés." }, 413);
   let body: Record<string, unknown>;
   try {

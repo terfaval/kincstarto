@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import { MAX_YASURAGI_COVER_BYTES, parseCoverAssetId, inspectCoverBytes } from "@/features/yasuragi/lib/practice-cover-core";
 import { readPrivateYasuragiCover, savePrivateYasuragiCover } from "@/features/yasuragi/lib/practice-cover-store";
+import { cloudDraftsEnabled } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,6 +34,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const denied = await requireAdmin(request);
   if (denied) return denied;
+  if (cloudDraftsEnabled()) return respond({ error: "Online borítóírás nem támogatott." }, 403);
   const declared = request.headers.get("content-length");
   if (declared !== null && (!Number.isSafeInteger(Number(declared)) || Number(declared) > MAX_YASURAGI_COVER_BYTES + 50_000))
     return respond({ error: "Túl nagy feltöltés." }, 413);

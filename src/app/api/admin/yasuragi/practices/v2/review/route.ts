@@ -8,6 +8,7 @@ import { inspectPracticeV2 } from "@/features/yasuragi/lib/practice-v2-validator
 import { evaluateV2EditorialGate, v2AttestationsComplete, v2ReviewReceiptCurrent, type V2EditorialAttestations } from "@/features/yasuragi/lib/practice-v2-review";
 import { latestV2ReviewReceipt, listV2ReviewReceipts, saveV2ReviewReceipt } from "@/features/yasuragi/lib/practice-v2-review-store";
 import { HistoryCursorError } from "@/features/yasuragi/lib/practice-history";
+import { cloudDraftsEnabled } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,6 +55,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const denied = await requireAdmin(request); if (denied) return denied;
+  if (cloudDraftsEnabled()) return respond({ error: "Online tartalmi elfogadás nem támogatott." }, 403);
   if (Number(request.headers.get("content-length")) > MAX_BYTES) return respond({ error: "Túl nagy v2 jóváhagyási kérés." }, 413);
   let body: Record<string, unknown>;
   try {

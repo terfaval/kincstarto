@@ -10,7 +10,7 @@ import { YASURAGI_V2_AUTHORING_FORMAT } from "./practice-v2-authoring-bridge.ts"
 
 export type V2AuthoringCatalogueContext = {
   catalogueRevision: string;
-  registry: { revision: string; savedAt: string | null; proposal: PoseFamilyPilot };
+  registry: { revision: string; savedAt: string | null; proposal: PoseFamilyPilot } | null;
   previews: Readonly<Record<string, PosePreview>>;
 };
 
@@ -19,17 +19,17 @@ export function buildV2AuthoringKit(poses: readonly Pose[], equipment: readonly 
   const equipmentPolicy = buildEquipmentAuthoringPolicy(equipment);
   const guides = context ? projectV2HoldSwitchInventory(poses, context.previews) : null;
   // Re-resolve the saved registry against this exact catalogue snapshot, rather than copying the repo pilot.
-  const review = context ? buildPoseFamilyReview(context.registry.proposal, poses.map(pose => ({
+  const review = context?.registry ? buildPoseFamilyReview(context.registry.proposal, poses.map(pose => ({
     poseId: pose.id, nameHu: pose.name_hu, status: pose.status, contentStatus: pose.content_status,
     validated: pose.validated, imageReady: pose.mannequin_angled?.status === "verified" && Boolean(pose.mannequin_angled.asset_ref),
   })), context.catalogueRevision) : null;
   const familyCatalogue = context && review ? {
     ...familyProposalFromReview(review),
-    source: context.registry.savedAt === null ? "repo_pilot" as const : "stored" as const,
-    savedAt: context.registry.savedAt, registryRevision: context.registry.revision,
+    source: context.registry!.savedAt === null ? "repo_pilot" as const : "stored" as const,
+    savedAt: context.registry!.savedAt, registryRevision: context.registry!.revision,
     catalogueRevision: review.catalogueRevision, sourceRevisionMatches: review.sourceRevisionMatches,
     referencesValid: review.referencesValid,
-    usableForSuggestions: context.registry.savedAt !== null && review.referencesValid,
+    usableForSuggestions: context.registry!.savedAt !== null && review.referencesValid,
     runtimeAlternatives: false as const, counts: review.counts, diagnostics: review.diagnostics,
     standalonePoseIds: review.standalonePoseIds,
   } : null;

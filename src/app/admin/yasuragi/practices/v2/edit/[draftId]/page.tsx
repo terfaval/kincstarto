@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { isAdminRequest } from "@/lib/adminAuth";
 import YasuragiV2VisualEditor from "@/features/yasuragi/components/YasuragiV2VisualEditor";
+import { cloudDraftsRequired } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 
 export const metadata: Metadata = {
   title: "V2 vizuális szerkesztő | Yasuragi Műhely",
@@ -16,6 +17,7 @@ type Props = { params: Promise<{ draftId: string }> };
 /** UX04a: private editor; only the existing admin API may read/write immutable v2 drafts. */
 export default async function YasuragiV2EditPage({ params }: Props) {
   if (!(await isAdminRequest())) redirect("/login");
+  if (cloudDraftsRequired()) notFound();
   const { draftId } = await params;
   if (!DRAFT_ID.test(draftId)) notFound();
   return <YasuragiV2VisualEditor draftId={draftId} />;

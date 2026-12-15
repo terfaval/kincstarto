@@ -1,5 +1,13 @@
 # KCL-02 – Hibrid tartalmi munkatér
 
+## T01-P02 helyi implementációs ellenőrzőpont – 2026-12-15
+
+Az online Yasuragi v2 pilot csak `KCL_YASURAGI_REPO_READ=1` és `KCL02_YASURAGI_CLOUD_DRAFTS=1` mellett érhető el. A kapcsoló alapból kikapcsolt. A meglévő `YASURAGI_PRIVATE_BLOB_READ_WRITE_TOKEN` privát tároló új objektumai kizárólag a `kcl02/yasuragi/practice-v2-drafts/v1/` prefixre kerülnek; a helyi és legacy prefix változatlan. Az izolációs ellenőrzés a publikus/kiadási és más modulok látható tárolótokenjeit ütközés esetén elutasítja. Új tároló nem indokolt, ha a telepítésben ez a token ténylegesen külön privát tárolóra mutat.
+
+A pilot Authoring Kit a repo által ellenőrzött, kiadott és képpel rendelkező ászanákat, valamint az aktuális beépített authoring eszközkulcsokat adja. A külön privát pózcsaládregiszter és a helyi eszközkatalógus nem igazolt online forrás, ezért az online kit nem kínál családjavaslatot vagy helyi eszközrekordot. Új pózjavaslat, borító, szerzői projekt, vizuális szerkesztés, legacy jóváhagyás és publikáció az online pilotból nem írható. Az előellenőrzés és a mentés újra vizsgálja a függőségeket; a mentés után a privát Blob readback és SHA ellenőrzés kötelező. Bizonytalan kimenetnél nincs automatikus ismétlés.
+
+Az izolált tesztek és a helyi build nem igazolják a telefonos böngészőélményt, a tényleges Vercel-telepítés token- és fájlhozzáférését vagy valódi Blob-adatok állapotát. Éles kapcsoló, push és deploy külön tulajdonosi jóváhagyás. A T02 átadási szerződés és a T03 ürítés továbbra is nyitott.
+
 ## Cél és állapot
 
 2026-12-15, DESIGN és első korlátozott PATCH pilot (`KCL02-T01-P01`), a `46cf8526a18cce711da06ef0e983058d1a58a6db` Base alapján. Tulajdonosi cél: telefonos tartalomkészítés és privát próba, gépről átvétel, helyi gondozás és a KCL-01 szerinti kiadás; a felhőben csak ideiglenesen szükséges állományok maradjanak. Ez nem igazolt éles implementáció és nem forrásváltási engedély. A részletes átvételi és törlési szerződés a későbbi ticketben ellenőrizendő.

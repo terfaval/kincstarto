@@ -1,10 +1,10 @@
 import Link from "next/link";
 import styles from "../styles/YasuragiWorkshopNav.module.css";
 
-type Props = { format: "overview" | "v1" | "v2" | "asanas" | "equipment"; compact?: boolean };
+type Props = { format: "overview" | "v1" | "v2" | "asanas" | "equipment"; compact?: boolean; cloudPilot?: boolean };
 
 /** One current editorial navigation; old private drafts and public routes remain intact. */
-export default function YasuragiWorkshopNav({ format, compact = false }: Props) {
+export default function YasuragiWorkshopNav({ format, compact = false, cloudPilot = false }: Props) {
   if (compact) return <nav className={`${styles.nav} ${styles.navCompact}`} aria-label="Yasuragi Műhely gyorsnavigáció">
     <div className={styles.breadcrumbs}>
       <Link href="/admin">Admin</Link><span aria-hidden="true">/</span>
@@ -22,14 +22,14 @@ export default function YasuragiWorkshopNav({ format, compact = false }: Props) 
         className={`${styles.tab} ${format === "v2" ? styles.current : ""}`}>
         Gyakorlások <small>GPT-import és finomhangolás</small>
       </Link>
-      <Link href="/admin/yasuragi/asanas" aria-current={format === "asanas" ? "page" : undefined}
+      {!cloudPilot && <Link href="/admin/yasuragi/asanas" aria-current={format === "asanas" ? "page" : undefined}
         className={`${styles.tab} ${format === "asanas" ? styles.current : ""}`}>
         Ászanatár <small>Adatlapok és illusztrációk</small>
-      </Link>
-      <Link href="/admin/yasuragi/equipment" aria-current={format === "equipment" ? "page" : undefined}
+      </Link>}
+      {!cloudPilot && <Link href="/admin/yasuragi/equipment" aria-current={format === "equipment" ? "page" : undefined}
         className={`${styles.tab} ${format === "equipment" ? styles.current : ""}`}>
         Eszköztár <small>Natív kulcsok és használat</small>
-      </Link>
+      </Link>}
     </div>
     <div className={styles.resources}>
       <a href="/api/admin/yasuragi/authoring-kit/v2" className={styles.kitLink}>Aktuális Authoring Kit ↓</a>

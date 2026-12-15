@@ -2,6 +2,7 @@ import { verifyAsanaTask } from "@/lib/kclAsanaTasks";
 /** U07c: one guarded CAS commit for selected GPT editorial edits and new draft asanas. */
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
+import { cloudDraftsEnabled } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 import { getYogiKnowledgeStore, normalizeSlug } from "@/lib/yogiKnowledgeStore";
 import { PoseSchema } from "@/lib/yogiKnowledgeSchema";
 import { PoseRevisionConflict } from "@/lib/yogiPoseConcurrency";
@@ -18,6 +19,7 @@ const MAX_BYTES = 550_000; // Result max 500KB plus bounded selection envelope.
 
 export async function POST(request: Request) {
   const denied = await requireAdmin(request); if (denied) return denied;
+  if (cloudDraftsEnabled()) return reply({ error: "Online ászanaírás nem támogatott." }, 403);
   if (Number(request.headers.get("content-length")) > MAX_BYTES) return reply({ error: "A kérés túl nagy." }, 413);
   let payload: unknown;
   try {

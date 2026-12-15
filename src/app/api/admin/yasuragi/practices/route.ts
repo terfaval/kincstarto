@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
+import { cloudDraftsEnabled } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 import { ALLOWED_PROPS } from "@/lib/yogiPropCatalog";
 import { loadYasuragiPosePreviews } from "@/features/yasuragi/lib/practice-library";
 import { YASURAGI_MAX_IMPORT_BYTES } from "@/features/yasuragi/lib/practice-import";
@@ -39,6 +40,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const denied = await requireAdmin(request);
   if (denied) return denied;
+  if (cloudDraftsEnabled()) return json({ error: "Online legacy gyakorlásmentés nem támogatott." }, 403);
   if (Number(request.headers.get("content-length")) > YASURAGI_MAX_IMPORT_BYTES) return json({ error: "A JSON-kérés túl nagy (maximum 600 KB)." }, 413);
   let requestBody: unknown;
   try {

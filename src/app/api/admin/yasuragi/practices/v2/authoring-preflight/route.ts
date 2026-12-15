@@ -10,6 +10,7 @@ import { inspectPracticeV2, type V2Issue } from "@/features/yasuragi/lib/practic
 import { parseV2AuthoringSource, buildV2PoseDependencies, compareV2PracticeVersions, type V2AuthoringPreflight } from "@/features/yasuragi/lib/practice-v2-authoring-bridge";
 import { readPracticeV2Draft } from "@/features/yasuragi/lib/practice-v2-draft-store";
 import { inspectV2HoldSwitchReadiness } from "@/features/yasuragi/lib/practice-v2-hold-switch";
+import { cloudDraftsEnabled, cloudDraftsRequired, cloudPracticeBlockers } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ const DRAFT_ID = /^[0-9]{13}-[0-9a-f-]{36}\.json$/;
 export async function POST(request: Request) {
   const denied = await requireAdmin(request);
   if (denied) return denied;
+  if (cloudDraftsRequired() && !cloudDraftsEnabled()) return respond({ error: "A felhőműhely ki van kapcsolva." }, 404);
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) return respond({ error: "Másik eredet nem engedélyezett." }, 403);
   const length = request.headers.get("content-length");
@@ -45,8 +47,12 @@ export async function POST(request: Request) {
     const previews = buildYasuragiPosePreviews(library);
     const parsed = parseV2AuthoringSource(payload.source);
     const { script, report } = inspectPracticeV2(parsed.practice, { poses: previews, equipmentKeys: ALLOWED_PROPS, authoringEquipmentKeys: AUTHORING_PROPS });
+    if (cloudDraftsEnabled() && parsed.kind === "unified")
+      parsed.errors.push({ path: "format", code: "CLOUD_UNSUPPORTED", message: "Online csak önálló yasuragi.practice.v2 gyakorlás támogatott." });
     if (script && report.ok && !parsed.errors.length) await verifyYasuragiPracticeTask(payload.taskId, script.practiceId, payload.compareDraftId);
     const errors: V2Issue[] = [...parsed.errors];
+    if (cloudDraftsEnabled()) for (const message of cloudPracticeBlockers(script, report))
+      errors.push({ path: "practice", code: "CLOUD_DEPENDENCY", message });
     const warnings: V2Issue[] = script && report.ok ? inspectV2HoldSwitchReadiness(script, library, previews) : [];
     const proposals: { poseId: string; nameHu: string }[] = [];
     const reserved = new Set<string>();
