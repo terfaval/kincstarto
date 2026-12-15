@@ -440,11 +440,13 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null }: { initia
       <p className={styles.hint}>Mentett privát verzió · {opened.script.version} · {opened.script.practiceId}</p>
       <div className={styles.actions}>
         <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/detail/${encodeURIComponent(opened.draftId)}`}>Gyakorlás adatlapja</Link>
+        <a className={styles.previewLink} href={`${API}?draft=${encodeURIComponent(opened.draftId)}&download=1`}>Gyakorlás JSON letöltése ↓</a>
         <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/edit/${encodeURIComponent(opened.draftId)}#practice-cover`}>Borító rendezése →</Link>
         {localSelectionAvailable && <a className={styles.previewLink} href={`/api/admin/kcl/yasuragi/authoring?coverDraft=${encodeURIComponent(opened.draftId)}`}>Borító Startup ZIP</a>}
         <button type="button" disabled={busy} onClick={() => startAuthoring({ draftId: opened.draftId, title: opened.script.title })}>GPT-vel átdolgozom</button>
         <button type="button" onClick={() => setScreen("list")}>Vissza a gyakorlásokhoz</button>
       </div>
+      <p className={styles.hint}>A letöltött gyakorlás-JSON a Műhelyben ismét előellenőrizhető és új privát verzióként menthető. A fájl nem tartalmaz képeket, eszközállományokat vagy elfogadási igazolást; az eredeti tervezet megmarad.</p>
       <h3>Vizuális szerkesztő</h3>
       <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/edit/${encodeURIComponent(opened.draftId)}`}>Hárompaneles szerkesztő megnyitása →</Link>
       <p className={styles.hint}>Az eredeti privát tervezet változatlan marad; a szerkesztő új immutable verziót készít.</p>

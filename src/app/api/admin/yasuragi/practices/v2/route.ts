@@ -6,6 +6,7 @@ import { loadYasuragiPosePreviews } from "@/features/yasuragi/lib/practice-libra
 import { inspectPracticeV2 } from "@/features/yasuragi/lib/practice-v2-validator";
 import { listPracticeV2Drafts, readPracticeV2Draft, savePracticeV2Draft } from "@/features/yasuragi/lib/practice-v2-draft-store";
 import { HistoryCursorError } from "@/features/yasuragi/lib/practice-history";
+import { createV2DraftSourceDownload } from "@/features/yasuragi/lib/practice-v2-source-download";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,6 +34,9 @@ export async function GET(request: Request) {
   if (denied) return denied;
   const url = new URL(request.url);
   const draftId = url.searchParams.get("draft");
+  const download = url.searchParams.get("download");
+  if (download !== null && (download !== "1" || !draftId))
+    return respond({ error: "A letöltéshez érvényes tervezetazonosító szükséges." }, 400);
   try {
     if (!draftId) {
       const page = await listPracticeV2Drafts(url.searchParams.get("cursor"));
@@ -52,6 +56,15 @@ export async function GET(request: Request) {
     if (!DRAFT_ID.test(draftId)) return respond({ error: "Érvénytelen v2 tervezetazonosító." }, 400);
     const draft = await readPracticeV2Draft(draftId);
     if (!draft) return respond({ error: "A v2 tervezet nem található." }, 404);
+    if (download === "1") {
+      // Export only the validated native script. No dependency fetch or publication state.
+      const file = createV2DraftSourceDownload(draft);
+      if (!file.ok) return respond({ error: "A gyakorlás meghaladja a Műhely 500 KB-os importkorlátját." }, 413);
+      return new Response(file.body, { headers: {
+        ...PRIVATE, "Content-Type": "application/json; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${file.filename}"`,
+      } });
+    }
     const all = await loadYasuragiPosePreviews();
     const { report } = inspectPracticeV2(draft.script, { poses: all, equipmentKeys: ALLOWED_PROPS });
     const poses = safePoseMap(all, [...report.requiredPoseIds, ...report.optionalPoseIds]);
