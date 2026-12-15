@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import styles from "./KclCloudTransferPanel.module.css";
 
 const API = "/api/admin/yasuragi/practices/v2";
@@ -21,6 +21,8 @@ function downloadJson(value: unknown, filename: string) {
 
 export default function KclCloudCleanupPanel({ mode }: { mode: "local" | "cloud" }) {
   const [busy, setBusy] = useState(false);
+  const cloudRequest = useRef(false);
+  const [inventoryFresh, setInventoryFresh] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [localRows, setLocalRows] = useState<LocalRow[]>([]);
@@ -51,16 +53,26 @@ export default function KclCloudCleanupPanel({ mode }: { mode: "local" | "cloud"
     } catch (cause) { setError(cause instanceof Error ? cause.message : "A helyi lista nem olvasható."); }
     finally { setBusy(false); }
   }
+  function invalidatePreview() {
+    setPreview([]); setPreviewSha(""); setOwnerConfirmed(false); setArchiveConfirmed(false);
+  }
   async function loadCloud(next: string | null = null) {
-    setBusy(true); setError(""); setPreview([]); setPreviewSha(""); setOwnerConfirmed(false); setArchiveConfirmed(false);
+    if (cloudRequest.current) return;
+    cloudRequest.current = true;
+    setBusy(true); setError(""); setNotice(""); invalidatePreview(); setInventoryFresh(false);
+    setCloudRows([]); setCloudCursor(null); setUsage(null);
     try {
       const query = new URLSearchParams({ cleanup: "inventory" }); if (next) query.set("cursor", next);
       const body = await json(await fetch(`${API}?${query}`, { cache: "no-store" }));
+      const limits = body.limits as { maxBytes: number; maxDrafts: number } | undefined;
+      if (!Array.isArray(body.items) || !Number.isSafeInteger(body.count) || !Number.isSafeInteger(body.bytes) ||
+          !limits || !Number.isSafeInteger(limits.maxBytes) || !Number.isSafeInteger(limits.maxDrafts) ||
+          (body.nextCursor !== null && typeof body.nextCursor !== "string")) throw new Error("A felhőleltár válasza hiányos.");
       setCloudRows(body.items as CloudRow[]); setCloudCursor(body.nextCursor as string | null);
-      setUsage({ count: body.count as number, bytes: body.bytes as number,
-        limits: body.limits as { maxBytes: number; maxDrafts: number } });
+      setUsage({ count: body.count as number, bytes: body.bytes as number, limits });
+      setInventoryFresh(true);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "A felhőleltár nem olvasható."); }
-    finally { setBusy(false); }
+    finally { cloudRequest.current = false; setBusy(false); }
   }
   async function chooseTransfer(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]; setTransferRaw(null); setError("");
@@ -89,32 +101,47 @@ export default function KclCloudCleanupPanel({ mode }: { mode: "local" | "cloud"
     finally { setBusy(false); }
   }
   async function chooseProofs(event: ChangeEvent<HTMLInputElement>) {
+    if (cloudRequest.current) return;
     const files = [...(event.target.files ?? [])];
-    setProofs([]); setPreview([]); setPreviewSha(""); setResults([]); setDeleteReceipt(null); setError(""); setOwnerConfirmed(false); setArchiveConfirmed(false);
+    setProofs([]); invalidatePreview(); setError(""); setNotice("");
     if (!files.length) return;
     if (files.length > 3 || files.some(file => !file.size || file.size > 16_000)) { setError("Legfeljebb három, egyenként 16 KB-os bizonylat választható."); return; }
+    cloudRequest.current = true; setBusy(true);
     try { setProofs(await Promise.all(files.map(async file => JSON.parse(await file.text()) as unknown))); }
     catch { setError("A bizonylat JSON nem olvasható."); }
+    finally { cloudRequest.current = false; setBusy(false); }
   }
   async function cleanup(action: "preview" | "delete") {
-    setBusy(true); setError(""); setNotice("");
+    if (cloudRequest.current || !inventoryFresh || !proofs.length) return;
+    if (action === "delete" && (!previewSha || !archiveConfirmed || !ownerConfirmed || !preview.some(row => row.state === "ready"))) return;
+    const approvedSha = previewSha;
+    cloudRequest.current = true;
+    setBusy(true); setError(""); setNotice(""); invalidatePreview();
+    // A sent delete consumes the approval even if its response is lost.
+    if (action === "delete") setInventoryFresh(false);
     try {
       const body = await json(await fetch(`${API}?cleanup=${action}`, { method: "POST", cache: "no-store",
         headers: { "Content-Type": "application/json", ...(action === "delete" ? {
-          "X-KCL-Cleanup-Confirmed": "delete-cloud-drafts", "X-KCL-Archive-Retained": "yes", "X-KCL-Cleanup-Preview-Sha": previewSha,
+          "X-KCL-Cleanup-Confirmed": "delete-cloud-drafts", "X-KCL-Archive-Retained": "yes", "X-KCL-Cleanup-Preview-Sha": approvedSha,
         } : {}) }, body: JSON.stringify({ proofs }) }));
       if (action === "preview") {
-        setPreview(body.rows as PreviewRow[]); setPreviewSha(body.previewSha as string);
+        if (!Array.isArray(body.rows) || typeof body.previewSha !== "string" || !/^[a-f0-9]{64}$/.test(body.previewSha))
+          throw new Error("A törlési előnézet válasza hiányos.");
+        setPreview(body.rows as PreviewRow[]); setPreviewSha(body.previewSha);
         setNotice("Az előnézet csak olvasott. A megtartandó tételek nem törölhetők.");
       } else {
         const receipt = body.receipt as { operationId: string; results: ResultRow[] };
-        setResults(receipt.results); setPreview([]); setPreviewSha(""); setOwnerConfirmed(false); setArchiveConfirmed(false);
-        setDeleteReceipt(receipt);
+        if (!receipt || typeof receipt.operationId !== "string" || !Array.isArray(receipt.results))
+          throw new Error("A törlési nyugta hiányos.");
+        setResults(receipt.results); setDeleteReceipt(receipt);
         downloadJson(receipt, `kcl-yasuragi-cleanup-result-${receipt.operationId}.json`);
         setNotice("Az ürítési kör lezárult. Friss leltár és előnézet nélkül ne ismételd.");
       }
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "A törlési művelet nem ellenőrizhető."); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      const detail = cause instanceof Error ? cause.message : "A művelet nem ellenőrizhető.";
+      setError(action === "delete" ? `Az ürítés eredménye nem igazolt. Frissítsd a felhőleltárt, majd készíts új előnézetet és hagyd jóvá újra. ${detail}` : detail);
+    }
+    finally { cloudRequest.current = false; setBusy(false); }
   }
   const ready = preview.filter(row => row.state === "ready");
   const free = ready.reduce((sum, row) => sum + row.bytes, 0);
@@ -137,21 +164,22 @@ export default function KclCloudCleanupPanel({ mode }: { mode: "local" | "cloud"
     </> : <>
       <p>Csak a KCL-02 Yasuragi privát felhőtervezetek mérhetők és üríthetők. A mért bájtösszeg pillanatnyi, nem a Vercel havi számlázott használata.</p>
       <div className={styles.actions}><button type="button" disabled={busy} onClick={() => { void loadCloud(); }}>Felhőleltár frissítése</button>
-        {cloudCursor && <button type="button" disabled={busy} onClick={() => { void loadCloud(cloudCursor); }}>Következő oldal</button>}</div>
-      {usage && <p><strong>{usage.count} / {usage.limits.maxDrafts} tervezet</strong> · {usage.bytes.toLocaleString("hu-HU")} / {usage.limits.maxBytes.toLocaleString("hu-HU")} bájt</p>}
-      {!!cloudRows.length && <details><summary>Felhőobjektumok ezen az oldalon ({cloudRows.length})</summary><ul className={styles.rows}>{cloudRows.map(row =>
+        {inventoryFresh && cloudCursor && <button type="button" disabled={busy} onClick={() => { void loadCloud(cloudCursor); }}>Következő oldal</button>}</div>
+      {inventoryFresh && usage && <p><strong>{usage.count} / {usage.limits.maxDrafts} tervezet</strong> · {usage.bytes.toLocaleString("hu-HU")} / {usage.limits.maxBytes.toLocaleString("hu-HU")} bájt</p>}
+      {inventoryFresh && !!cloudRows.length && <details><summary>Felhőobjektumok ezen az oldalon ({cloudRows.length})</summary><ul className={styles.rows}>{cloudRows.map(row =>
         <li key={row.draftId}><strong>{row.draftId}</strong><small>{row.size.toLocaleString("hu-HU")} bájt · bizonylat nélkül megtartva</small></li>)}</ul></details>}
       <label className={styles.field}>Ellenőrzött helyi törlési bizonylatok (legfeljebb 3)
         <input type="file" multiple accept=".json,application/json" disabled={busy} onChange={event => { void chooseProofs(event); }} /></label>
-      <button type="button" disabled={busy || !proofs.length} onClick={() => { void cleanup("preview"); }}>Törlési előnézet</button>
+      {!inventoryFresh && <p className={styles.hint}>A törlési előnézethez sikeres, friss felhőleltár szükséges.</p>}
+      <button type="button" disabled={busy || !inventoryFresh || !proofs.length} onClick={() => { void cleanup("preview"); }}>Törlési előnézet</button>
       {!!preview.length && <><p><strong>{ready.length} törölhető tervezet · {free.toLocaleString("hu-HU")} bájt szabadítható fel.</strong> {preview.length - ready.length} tétel megmarad.</p>
         <ul className={styles.rows}>{preview.map(row => <li key={row.draftId}><strong>{row.draftId}</strong><span>{states[row.state] ?? states.blocked}</span><small>{row.detail}</small></li>)}</ul></>}
-      {!!ready.length && previewSha && <div className={styles.confirm}>
-        <label><input type="checkbox" checked={archiveConfirmed} onChange={event => setArchiveConfirmed(event.target.checked)} /> Megerősítem, hogy a külön helyi archívumot megőrzöm.</label>
-        <label><input type="checkbox" checked={ownerConfirmed} onChange={event => setOwnerConfirmed(event.target.checked)} /> Tulajdonosként jóváhagyom a fenti {ready.length} felhőpéldány törlését.</label>
+      {inventoryFresh && !!ready.length && previewSha && <div className={styles.confirm}>
+        <label><input type="checkbox" disabled={busy} checked={archiveConfirmed} onChange={event => setArchiveConfirmed(event.target.checked)} /> Megerősítem, hogy a külön helyi archívumot megőrzöm.</label>
+        <label><input type="checkbox" disabled={busy} checked={ownerConfirmed} onChange={event => setOwnerConfirmed(event.target.checked)} /> Tulajdonosként jóváhagyom a fenti {ready.length} felhőpéldány törlését.</label>
         <button type="button" disabled={busy || !archiveConfirmed || !ownerConfirmed} onClick={() => { void cleanup("delete"); }}>Jóváhagyott felhőpéldányok ürítése</button>
       </div>}
-      {!!results.length && <><ul className={styles.rows}>{results.map(row => <li key={row.draftId}><strong>{row.draftId}</strong><span>{states[row.status] ?? row.status}</span><small>{row.detail}</small></li>)}</ul>
+      {!!results.length && <><p><strong>Utolsó visszaigazolt ürítési válasz</strong></p><ul className={styles.rows}>{results.map(row => <li key={row.draftId}><strong>{row.draftId}</strong><span>{states[row.status] ?? row.status}</span><small>{row.detail}</small></li>)}</ul>
         {deleteReceipt && <button type="button" onClick={() => downloadJson(deleteReceipt, `kcl-yasuragi-cleanup-result-${deleteReceipt.operationId}.json`)}>Törlési nyugta letöltése</button>}</>}
       <p className={styles.hint}>A helyi bizonylat nem független felhőeredet-igazolás. Az online előnézet az eredeti objektum bájtjait újraolvassa, és a törlés csak egyező ETag mellett történik.</p>
     </>}

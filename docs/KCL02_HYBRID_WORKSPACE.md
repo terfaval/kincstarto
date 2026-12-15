@@ -1,5 +1,11 @@
 # KCL-02 – Hibrid tartalmi munkatér
 
+## T03-F01 – A törlési jóváhagyás felhasználása
+
+A felület minden törlési kérés indításakor érvényteleníti az előnézetet és a két jóváhagyást, miközben az elindított kérés az eredetileg jóváhagyott SHA-t használja. Új próbához sikeres, friss leltár, új előnézet és új jóváhagyások szükségesek; a sikertelen vagy hiányos leltárválasz nem oldja fel a kaput. Az új előnézet sem örökli a korábbi jóváhagyást. A párhuzamos felületi kérések kizártak; az utolsó visszaigazolt nyugta megmarad. A szerveroldali törlési és archiválási szerződés változatlan.
+
+A `scripts/qa/kcl02-cleanup-panel.test.mjs` a tényleges TSX eseménykezelőket izolált, szimulált HTTP-válaszokkal ellenőrzi. Ez nem helyettesíti a desktop/420 px böngészős QA-t, a teljes TypeScript/build ellenőrzést vagy a külön jóváhagyott online pilotot.
+
 ## T03 helyi implementációs ellenőrzőpont – 2026-12-15
 
 Az átvett T02 tételek a helyi Kiadáskezelőből archiválhatók a külön konfigurált `KCL02_YASURAGI_ARCHIVE_DIR` külső könyvtárba. A célzott, immutable `kcl.cloud-archive.v1` rekord a natív helyi tervezet és a T02 receipt eredeti bájtjait, az eredeti felhőforrás bájtjait, valamint eltérő helyi nyers bájtoknál a teljes eredeti T02 csomagot őrzi. A könyvtár nem lehet a repó vagy a munkatár része, és nem lehet átirányított útvonal. A helyi Yasuragi lock, a meglévő `fileWorkspace` create/readback hash-kapu és az archívum tartalmi újraellenőrzése védi a műveletet. Megszakított create után csak igazoltan teljes, egyező archívum fogadható el; sérült vagy hiányzó példány nem ad bizonylatot.
