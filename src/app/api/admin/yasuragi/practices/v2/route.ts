@@ -8,6 +8,13 @@ import { listPracticeV2Drafts, readPracticeV2Draft, savePracticeV2Draft } from "
 import { HistoryCursorError } from "@/features/yasuragi/lib/practice-history";
 import { createV2DraftSourceDownload } from "@/features/yasuragi/lib/practice-v2-source-download";
 import { cloudDraftsEnabled, cloudDraftsRequired, cloudPracticeBlockers } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
+import { listCloudPracticeV2DraftIds, readCloudPracticeV2DraftBytes } from "@/features/yasuragi/lib/practice-v2-draft-store";
+import { buildTransferPackage } from "@/features/yasuragi/lib/kcl02-transfer-core";
+import { getYogiKnowledgeStore } from "@/lib/yogiKnowledgeStore";
+import { buildYasuragiPosePreviews } from "@/features/yasuragi/lib/practice-library";
+import { commitLocalCloudTransfer, inspectLocalCloudTransfer } from "@/features/yasuragi/lib/kcl02-transfer-local";
+import { MAX_TRANSFER_BYTES } from "@/features/yasuragi/lib/kcl02-transfer-core";
+import { kclLocalRoot } from "@/lib/kclWorkspace";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,6 +42,38 @@ export async function GET(request: Request) {
   if (denied) return denied;
   if (cloudDraftsRequired() && !cloudDraftsEnabled()) return respond({ error: "A felhőműhely ki van kapcsolva." }, 404);
   const url = new URL(request.url);
+  if (url.searchParams.has("transfer")) {
+    if (!cloudDraftsEnabled()) return respond({ error: "A felhőtervezet-export ki van kapcsolva." }, 404);
+    if (url.searchParams.get("transfer") !== "1" || [...url.searchParams.keys()].some(key => !["transfer", "cursor", "limit"].includes(key)) ||
+        url.searchParams.getAll("transfer").length !== 1 || url.searchParams.getAll("cursor").length > 1 || url.searchParams.getAll("limit").length > 1)
+      return respond({ error: "Érvénytelen átadási exportkérés." }, 400);
+    const limitText = url.searchParams.get("limit") ?? "3";
+    if (!/^[1-3]$/.test(limitText)) return respond({ error: "Az oldal mérete 1–3 tétel lehet." }, 400);
+    try {
+      const cursor = url.searchParams.get("cursor");
+      const page = await listCloudPracticeV2DraftIds(cursor, Number(limitText));
+      const { poses } = await getYogiKnowledgeStore().readPoseSnapshot();
+      const previews = buildYasuragiPosePreviews(poses);
+      const sources = [];
+      for (const id of page.ids) {
+        const source = await readCloudPracticeV2DraftBytes(id);
+        const { script, report } = inspectPracticeV2(source.draft.script, { poses: previews, equipmentKeys: ALLOWED_PROPS, authoringEquipmentKeys: AUTHORING_PROPS });
+        if (cloudPracticeBlockers(script, report).length) throw new Error("A felhőtervezet függőségei már nem igazoltak.");
+        sources.push(source);
+      }
+      const pack = buildTransferPackage(sources, cursor, page.nextCursor);
+      return new Response(JSON.stringify(pack), { headers: { ...PRIVATE, "Content-Type": "application/json; charset=utf-8",
+        "Content-Disposition": `attachment; filename="kcl-yasuragi-transfer-${pack.exportId}.json"` } });
+    } catch (cause) {
+      if (cause instanceof HistoryCursorError) return respond({ error: "Érvénytelen exportkurzor." }, 400);
+      if (cause instanceof Error && cause.message === "CLOUD_LIST_CHANGED")
+        return respond({ error: "A felhőtervezetlista az oldalak között megváltozott. Indítsd újra az exportot az első oldaltól." }, 409);
+      if (cause instanceof Error && cause.message === "EXPORT_TOO_LARGE")
+        return respond({ error: "Az exportoldal meghaladja a 3 MiB korlátot. Próbáld kisebb, 1 vagy 2 tételes oldallal." }, 413);
+      serverDiagnostic("TRANSFER", cause);
+      return respond({ error: "A felhőtervezetek átadási csomagja most nem állítható elő." }, 503);
+    }
+  }
   const draftId = url.searchParams.get("draft");
   const download = url.searchParams.get("download");
   if (download !== null && (download !== "1" || !draftId))
@@ -81,6 +120,41 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const denied = await requireAdmin(request);
   if (denied) return denied;
+  const transfer = new URL(request.url).searchParams.get("transfer");
+  if (transfer !== null) {
+    if (transfer !== "preview" && transfer !== "commit") return respond({ error: "Érvénytelen átadási művelet." }, 400);
+    if (!kclLocalRoot()) return respond({ error: "Az átvétel csak a helyi munkatárban érhető el." }, 403);
+    const declared = request.headers.get("content-length");
+    if (declared !== null && (!Number.isSafeInteger(Number(declared)) || Number(declared) > MAX_TRANSFER_BYTES))
+      return respond({ error: "Az átadási csomag túl nagy." }, 413);
+    if (!request.body) return respond({ error: "Hiányzó átadási csomag." }, 400);
+    const reader = request.body.getReader(), chunks: Uint8Array[] = [];
+    let length = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        length += value.byteLength;
+        if (length > MAX_TRANSFER_BYTES) return respond({ error: "Az átadási csomag túl nagy." }, 413);
+        chunks.push(value);
+      }
+    } finally { await reader.cancel().catch(() => undefined); reader.releaseLock(); }
+    let raw: string;
+    try { raw = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)); }
+    catch { return respond({ error: "Az átadási csomag nem UTF-8." }, 400); }
+    try {
+      if (transfer === "preview") return respond({ ok: true, ...await inspectLocalCloudTransfer(raw) });
+      const expected = request.headers.get("X-KCL-Transfer-Preview-Sha") ?? "";
+      if (request.headers.get("X-KCL-Transfer-Confirmed") !== "adopt") return respond({ error: "Az átvétel kifejezett jóváhagyást igényel." }, 400);
+      return respond({ ok: true, ...await commitLocalCloudTransfer(raw, expected) });
+    } catch (cause) {
+      if (cause instanceof SyntaxError || cause instanceof Error && /Hibás|Érvénytelen|Túlméretezett|nem egyeznek|lenyomata hibás/.test(cause.message))
+        return respond({ error: "Hibás vagy sérült átadási csomag." }, 422);
+      if (cause instanceof Error && /megváltozott|előnézet/.test(cause.message)) return respond({ error: cause.message }, 409);
+      serverDiagnostic("TRANSFER_LOCAL", cause);
+      return respond({ error: "A helyi átvétel nem ellenőrizhető; a csomag megmaradt." }, 503);
+    }
+  }
   if (cloudDraftsRequired() && !cloudDraftsEnabled()) return respond({ error: "A felhőműhely ki van kapcsolva." }, 404);
   if (Number(request.headers.get("content-length")) > MAX_REQUEST_BYTES) return respond({ error: "A v2 import túl nagy." }, 413);
   let payload: Record<string, unknown>;

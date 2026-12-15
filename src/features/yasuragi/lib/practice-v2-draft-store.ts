@@ -4,7 +4,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { get, list, put } from "@vercel/blob";
 import { assertYasuragiPrivateBlobIsolation } from "./practice-blob-isolation";
-import { HISTORY_PAGE_SIZE, blobHistoryCursor, localHistoryCursor, localHistoryPage, nextBlobHistoryCursor, type HistoryPage } from "./practice-history";
+import { HISTORY_PAGE_SIZE, HistoryCursorError, blobHistoryCursor, localHistoryCursor, localHistoryPage, nextBlobHistoryCursor, type HistoryPage } from "./practice-history";
 import { inspectPracticeV2 } from "./practice-v2-validator";
 import type { V2Practice } from "./practice-v2-types";
 import { fileWorkspace, kclLocalRoot } from "@/lib/kclWorkspace";
@@ -12,11 +12,11 @@ import { cloudDraftsEnabled, cloudDraftsRequired } from "./kcl02-cloud-drafts";
 
 /** Y1c: independent v2 immutable drafts. Never read or write the v1 draft/release prefix. */
 const PREFIX = "yasuragi/practice-v2-drafts/";
-const CLOUD_PREFIX = "kcl02/yasuragi/practice-v2-drafts/v1/";
+export const CLOUD_PREFIX = "kcl02/yasuragi/practice-v2-drafts/v1/";
 const LOCAL_DIR = join(process.cwd(), "private", "yasuragi-practice-v2-drafts");
 const ID = /^[0-9]{13}-[0-9a-f-]{36}\.json$/;
 const SHA = /^[a-f0-9]{64}$/;
-const MAX_SAVED_BYTES = 700_000;
+export const MAX_SAVED_BYTES = 700_000;
 
 export type SavedPracticeV2Draft = {
   draftId: string;
@@ -54,7 +54,7 @@ function name(id: string): string {
 function digest(script: V2Practice): string {
   return createHash("sha256").update(JSON.stringify(script)).digest("hex");
 }
-function parseSaved(raw: string, id: string): SavedPracticeV2Draft {
+export function parseSavedPracticeV2Draft(raw: string, id: string): SavedPracticeV2Draft {
   if (Buffer.byteLength(raw, "utf8") > MAX_SAVED_BYTES) throw new Error("Túlméretezett tárolt tervezet.");
   const candidate: unknown = JSON.parse(raw);
   if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) throw new Error("Sérült v2 tervezet.");
@@ -72,7 +72,7 @@ export async function readPracticeV2Draft(id: string): Promise<SavedPracticeV2Dr
   const localRoot = kclLocalRoot();
   if (localRoot) {
     const stored = await fileWorkspace(localRoot).read(`${PREFIX}${id}`, MAX_SAVED_BYTES);
-    return stored ? parseSaved(stored.bytes.toString("utf8"), id) : null;
+    return stored ? parseSavedPracticeV2Draft(stored.bytes.toString("utf8"), id) : null;
   }
   if (cloudDraftsRequired() && !cloudDraftsEnabled()) throw new Error("A felhőtervezetek ki vannak kapcsolva.");
   const prefix = cloudDraftsEnabled() ? CLOUD_PREFIX : PREFIX;
@@ -83,9 +83,9 @@ export async function readPracticeV2Draft(id: string): Promise<SavedPracticeV2Dr
     if (!response) return null;
     if (response.statusCode !== 200 || !response.stream || response.blob?.pathname !== `${prefix}${id}`)
       throw new Error("A privát v2 tervezet nem olvasható megbízhatóan.");
-    return parseSaved(await new Response(response.stream).text(), id);
+    return parseSavedPracticeV2Draft(await new Response(response.stream).text(), id);
   }
-  try { return parseSaved(await readFile(join(LOCAL_DIR, id), "utf8"), id); }
+  try { return parseSavedPracticeV2Draft(await readFile(join(LOCAL_DIR, id), "utf8"), id); }
   catch (cause) { if ((cause as NodeJS.ErrnoException).code === "ENOENT") return null; throw cause; }
 }
 export async function savePracticeV2Draft(script: V2Practice): Promise<SavedPracticeV2Draft> {
@@ -166,4 +166,61 @@ export async function listPracticeV2Drafts(cursor: string | null = null): Promis
       };
     }), nextCursor, hasMore: nextCursor !== null,
   };
+}
+
+/** T02: exact cloud object bytes; never reserialize the native draft for transfer. */
+export async function readCloudPracticeV2DraftBytes(id: string): Promise<{ bytes: Buffer; draft: SavedPracticeV2Draft }> {
+  name(id);
+  if (!cloudDraftsEnabled()) throw new Error("A felhőtervezet-export ki van kapcsolva.");
+  const secret = token();
+  if (!secret) throw new Error("A privát felhőtároló nincs konfigurálva.");
+  const pathname = `${CLOUD_PREFIX}${id}`;
+  const response = await get(pathname, { access: "private", token: secret, useCache: false });
+  if (!response || response.statusCode !== 200 || !response.stream || response.blob?.pathname !== pathname)
+    throw new Error("A privát felhőobjektum nem olvasható megbízhatóan.");
+  const reader = response.stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > MAX_SAVED_BYTES) throw new Error("Túlméretezett privát felhőobjektum.");
+      chunks.push(value);
+    }
+  } finally { await reader.cancel().catch(() => undefined); reader.releaseLock(); }
+  const bytes = Buffer.concat(chunks);
+  const raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  return { bytes, draft: parseSavedPracticeV2Draft(raw, id) };
+}
+
+export async function listCloudPracticeV2DraftIds(cursor: string | null, limit: number) {
+  if (!cloudDraftsEnabled()) throw new Error("A felhőtervezet-export ki van kapcsolva.");
+  if (!Number.isInteger(limit) || limit < 1 || limit > 3) throw new Error("Érvénytelen exportoldal-méret.");
+  const secret = token();
+  if (!secret) throw new Error("A privát felhőtároló nincs konfigurálva.");
+  const marker = cursor === null ? null : /^cloud:([a-f0-9]{64}):([0-9]{13}-[0-9a-f-]{36}\.json)$/.exec(cursor);
+  if (cursor !== null && !marker) throw new HistoryCursorError();
+  const all: string[] = [];
+  let providerCursor: string | undefined;
+  for (;;) {
+    const page = await list({ prefix: CLOUD_PREFIX, limit: 1000, token: secret, cursor: providerCursor });
+    for (const blob of page.blobs) {
+      if (!blob.pathname.startsWith(CLOUD_PREFIX)) throw new Error("A Blob-lista másik prefixet adott vissza.");
+      all.push(name(blob.pathname.slice(CLOUD_PREFIX.length)));
+    }
+    if (all.length > 2000) throw new Error("A felhőtervezet-leltár meghaladja a pilot korlátját.");
+    if (!page.hasMore) break;
+    if (!page.cursor || page.cursor === providerCursor) throw new Error("A Blob-lapozás nem konzisztens.");
+    providerCursor = page.cursor;
+  }
+  all.sort();
+  if (new Set(all).size !== all.length) throw new Error("A Blob-lista ismételt objektumot adott vissza.");
+  const inventorySha = createHash("sha256").update(JSON.stringify(all)).digest("hex");
+  if (marker && marker[1] !== inventorySha) throw new Error("CLOUD_LIST_CHANGED");
+  const eligible = all.filter(id => !marker || id > marker[2]);
+  const ids = eligible.slice(0, limit);
+  const hasMore = eligible.length > ids.length;
+  return { ids, nextCursor: hasMore ? `cloud:${inventorySha}:${ids[ids.length - 1]}` : null, hasMore };
 }

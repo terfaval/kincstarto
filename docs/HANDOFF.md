@@ -1,5 +1,9 @@
 # Kincstarto - development handoff
 
+## KCL02-T02 – ellenőrzött kötegelt felhőtervezet-átvétel, helyi checkpoint (2026-12-15)
+
+A `6f312994875c7e134fbf14b453f475bbbd0cae3d` main checkoutban a T02 helyi implementációja elkészült: az online Kiadáskezelő legfeljebb három privát Yasuragi felhőtervezetet ad át oldalanként, az eredeti Blob-bájtokkal és két külön hash-azonossággal; a helyi Kiadáskezelő ellenőrzött előnézetet és explicit, Yasuragi-lock alatti kötegelt átvételt kínál. A determinisztikus natív célazonosító és a külső munkatár KCL-02 receiptje lehetővé teszi a megszakadt mentés egyeztetését. A T03 törlési kapuját nem nyitja meg. Izolált tesztek, TypeScript, build és desktop/420 px böngészős QA a ticket végén; valódi Blob és online pilot QA külön engedélyezett. Nincs push, deploy, éles konfiguráció- vagy Blob-módosítás; a párhuzamos Tamayura állományok érintetlenek.
+
 ## KCL02-T01-P02 – telefonos Yasuragi felhőműhely, helyi checkpoint (2026-12-15)
 
 A `d66de537773ee0a1106e42bfc14beb48d97a8561` main checkoutban a T01-P02 lokálisan implementálva: alapból kikapcsolt `KCL02_YASURAGI_CLOUD_DRAFTS` repo-mód mellett, külön `kcl02/yasuragi/practice-v2-drafts/v1/` privát Blob-prefix, kiadott ászanákra szűrt kit és szerveroldali függőségblokkolás. A nem támogatott online írási útvonalak letiltva. Nincs push, deploy, éles konfiguráció- vagy Blob-módosítás. Az izolált 18 fókuszteszt, a production build és a hat admin route célzott fájltrace-ellenőrzése sikeres; hitelesítés nélküli HTTP-kérések 401, a privát oldal 307 választ adott. Éles telefonos, mobil nézeti és valódi Blob QA külön tulajdonosi bekapcsolás után marad. A Tamayura és BAM párhuzamos fájlok érintetlenek.
