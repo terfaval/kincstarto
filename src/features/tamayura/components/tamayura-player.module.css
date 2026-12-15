@@ -1,0 +1,128 @@
+/* Native Tamayura: the ink-blue, softly lit glass vocabulary of the existing
+ * reader and beads. No background illustration or breathing animation in practice. */
+.shell, .previewShell {
+  --ink: #f4f7fb;
+  --muted-ink: #c3d2e3;
+  --outline: rgba(195, 220, 244, .24);
+  --glass: rgba(7, 16, 29, .72);
+  --glass-soft: rgba(120, 170, 210, .08);
+  --light: #c7e0f6;
+  --field: radial-gradient(ellipse at 50% 30%, #30485f 0%, #1a3048 46%, #0c192a 100%);
+  color-scheme: dark;
+  color: var(--ink);
+  background: var(--field);
+  min-height: 100vh;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  font-family: var(--font-body, system-ui, sans-serif);
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+}
+:global(:root[data-time-theme="night"]) .shell,
+:global(:root[data-time-theme="night"]) .previewShell {
+  --field: radial-gradient(ellipse at 50% 32%, #22354c 0%, #101f34 48%, #080f1c 100%);
+  --glass: rgba(6, 12, 23, .79);
+}
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-time-theme])) .shell,
+  :global(:root:not([data-time-theme])) .previewShell {
+    --field: radial-gradient(ellipse at 50% 32%, #22354c 0%, #101f34 48%, #080f1c 100%);
+    --glass: rgba(6, 12, 23, .79);
+  }
+}
+/* The practice owns the viewport, unlike the scrollable QA catalogue. The
+ * reading region alone may scroll for unusually long content or large text.
+ * Start, pause, choice and exit remain visible without shrinking text to fit. */
+.shell { position: fixed; inset: 0; z-index: 50; height: 100vh; height: 100dvh; min-height: 0; display: flex; flex-direction: column; overflow: auto; overscroll-behavior: contain; }
+.header { flex: none; display: flex; justify-content: space-between; align-items: center; gap: .75rem; width: min(100%, 70rem); margin-inline: auto; min-height: 44px; }
+.brand, .eyebrow { font-size: .73rem; letter-spacing: .19em; text-transform: uppercase; color: var(--muted-ink); }
+.brand { display: inline-flex; align-items: center; gap: .7rem; }
+.bead { display: inline-block; flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(226, 240, 255, .4); background: radial-gradient(circle at 34% 26%, #e8f4ff 0%, #a1c8e9 24%, #527caa 60%, #294867 100%); box-shadow: 0 0 16px rgba(120, 170, 210, .34), inset 0 0 6px rgba(235, 246, 255, .22); }
+.brand .bead { width: 12px; height: 12px; }
+.practice { flex: 1; min-height: 0; width: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: clamp(.4rem, 1.5dvh, .85rem); padding-block: clamp(.35rem, 1.4dvh, .85rem); }
+.stage { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: .5rem; min-width: 0; min-height: 0; width: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable both-edges; }
+.reading { flex: none; width: min(100%, 46rem); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem; min-height: clamp(10rem, 30dvh, 20rem); padding: clamp(.9rem, 2.4vw, 1.65rem); margin-inline: auto; border: 1px solid var(--outline); border-radius: 28px; background: radial-gradient(circle at 30% 20%, var(--glass-soft), transparent 62%), var(--glass); box-shadow: 0 24px 70px rgba(2, 4, 10, .32); }
+.reading[data-layout="dual"] { width: min(100%, 68rem); }
+.shell[data-phase="idle"] .reading { min-height: 0; width: min(100%, 51rem); }
+.center { width: min(100%, 35rem); display: grid; justify-items: center; text-align: center; gap: .9rem; margin-inline: auto; }
+.center h1, .setting h1, .previewTitle { color: var(--ink); font-family: var(--font-display, system-ui, sans-serif); font-size: clamp(1.35rem, 2.8vw, 1.85rem); line-height: 1.25; font-weight: 600; margin: 0; letter-spacing: -.025em; }
+.center p, .setting p { margin: 0; line-height: 1.48; }
+.setting { width: 100%; text-align: center; display: grid; gap: .55rem; }
+.duration { color: var(--muted-ink); font-size: .88rem; }
+.settingText { display: grid; gap: .65rem; margin-top: .35rem; text-align: left; font-size: clamp(.95rem, 1.4vw, 1.05rem); }
+.settingText > div { border-top: 1px solid var(--outline); padding-top: .65rem; }
+.settingText h2 { font-family: var(--font-body, system-ui, sans-serif); font-size: .85rem; font-weight: 500; color: var(--light); margin: 0 0 .45rem; }
+.settingText p + p { margin-top: .7rem; }
+.muted, .stageLabel { color: var(--muted-ink); }
+.stageLabel { font-size: .76rem; text-align: center; margin: 0; letter-spacing: .16em; }
+.content { display: grid; align-items: center; width: 100%; gap: 1rem; }
+.content[data-layout="dual"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+.panel { min-width: 0; text-align: center; white-space: pre-wrap; line-height: 1.48; font-size: clamp(1rem, 1.8vw, 1.32rem); padding: clamp(.35rem, 1.5vw, .9rem); font-weight: 400; }
+.panel p { margin: 0 0 .65em; }
+.panel p:last-child { margin-bottom: 0; }
+.panel[data-role="anchor"] { color: var(--light); font-size: clamp(1.12rem, 2.1vw, 1.65rem); font-weight: 400; line-height: 1.42; }
+.content[data-layout="dual"] .panel + .panel { border-inline-start: 1px solid var(--outline); }
+.panel[data-role="sequence"] { font-size: clamp(3rem, 11vw, 5.5rem); font-weight: 300; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--light); }
+.quiet { display: grid; place-items: center; min-height: 8rem; }
+.quiet .bead { width: 15px; height: 15px; }
+.pauseMark { font-size: 2rem; color: var(--muted-ink); }
+.clock { flex: none; font-variant-numeric: tabular-nums; color: var(--muted-ink); font-size: .9rem; }
+.arc { flex: none; width: 2.65rem; height: 2.65rem; color: var(--light); }
+.footer { width: min(100%, 48rem); margin-inline: auto; display: grid; gap: .5rem; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .65rem; }
+.actions:empty { display: none; }
+.utility { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem .8rem; }
+.primary, .secondary, .textButton { font: inherit; border-radius: 999px; min-height: 44px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; line-height: 1.3; max-width: 100%; padding: .65rem 1.2rem; }
+.primary { border: 1px solid rgba(218, 237, 255, .66); background: rgba(120, 170, 210, .18); color: var(--ink); font-weight: 500; min-width: 10rem; }
+.secondary { border: 1px solid var(--outline); color: var(--ink); background: rgba(8, 18, 30, .3); }
+.textButton { border: 1px solid transparent; color: var(--muted-ink); background: transparent; padding-inline: .75rem; font-size: .88rem; }
+.primary:hover, .secondary:hover, .textButton:hover { background: rgba(120, 170, 210, .22); color: var(--ink); }
+.primary:focus-visible, .secondary:focus-visible, .textButton:focus-visible, .previewLink:focus-visible { outline: 2px solid #d5eaff; outline-offset: 3px; }
+.notice { font-size: .88rem; text-align: center; color: #f0d7a8; margin: 0; line-height: 1.5; }
+/* Local QA selector: group alternate configurations under their meditation, not
+ * a grid of 21 unrelated buttons. Keep all existing deep links intact. */
+.previewInner { width: min(100%, 65rem); margin-inline: auto; padding-block: 1rem 2rem; }
+.previewHeader { display: grid; justify-items: start; gap: .65rem; margin-block: 1.4rem 1.8rem; }
+.previewHeader p { color: var(--muted-ink); margin: 0; max-width: 46rem; }
+.previewSection { margin-block: 1.6rem; }
+.previewSection h2 { color: var(--light); font-size: .84rem; font-weight: 500; font-family: var(--font-body, system-ui, sans-serif); letter-spacing: .1em; margin: 0 0 .8rem; }
+.previewGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; align-items: start; }
+.previewCard { min-width: 0; padding: 1rem 1.15rem; border: 1px solid var(--outline); border-radius: 18px; background: var(--glass); }
+.previewCard h3 { font-family: var(--font-body, system-ui, sans-serif); color: var(--ink); font-size: 1.03rem; font-weight: 500; margin: 0 0 .3rem; display: flex; align-items: center; gap: .6rem; }
+.previewCard .bead { width: 10px; height: 10px; }
+.previewLink { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 44px; text-decoration: none; color: var(--light); font-size: .92rem; padding: .6rem 0; }
+.previewLink + .previewLink { border-top: 1px solid var(--outline); }
+.previewLink:hover { color: white; text-decoration: underline; text-underline-offset: .2em; }
+.previewLink span:first-child { min-width: 0; }
+@media (max-width: 700px) and (orientation: portrait) {
+  .content[data-layout="dual"] { grid-template-columns: minmax(0, 1fr); gap: .65rem; }
+  .content[data-layout="dual"] .panel + .panel { border-inline-start: 0; border-top: 1px solid var(--outline); padding-top: 1rem; }
+  .reading { border-radius: 22px; min-height: clamp(9rem, 24dvh, 15rem); padding: .9rem; }
+  .practice { padding-block: .4rem; gap: .4rem; }
+  .panel { padding: .35rem; }
+  .actions > * { width: 100%; }
+  .previewGrid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .practice { padding-block: .25rem; gap: .35rem; }
+  .reading { padding: .85rem; min-height: 8rem; gap: .6rem; }
+  .panel { font-size: 1.05rem; padding: .5rem; }
+  .panel[data-role="anchor"] { font-size: 1.2rem; }
+  .panel[data-role="sequence"] { font-size: 3rem; }
+  .quiet { min-height: 4rem; }
+}
+
+@media (max-height: 680px) {
+  .shell { padding: max(.5rem, env(safe-area-inset-top)) max(.65rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.65rem, env(safe-area-inset-left)); }
+  .reading { min-height: 0; gap: .55rem; padding: .9rem 1.1rem; }
+  .setting { gap: .35rem; }
+  .settingText { gap: .5rem; margin-top: .25rem; }
+  .settingText > div { padding-top: .45rem; }
+  .settingText h2 { margin-bottom: .25rem; }
+  .footer { gap: .15rem; }
+}
+/* A short landscape viewport or accessibility zoom may need vertical space.
+ * Let the entire shell scroll instead of reducing the reading area to zero. */
+@media (max-height: 320px) {
+  .practice { min-height: 16rem; }
+}

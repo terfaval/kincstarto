@@ -1,0 +1,900 @@
+{
+  "schema": "tamayura.meditation.v1",
+  "identity": {
+    "id": "metta-hatarok-nelkul",
+    "language": "hu",
+    "title": "Határok nélkül",
+    "origin": "traditional",
+    "tradition": "Théraváda",
+    "method": "Mettā-bhāvanā",
+    "summary": "A jóindulat fokozatos kiterjesztése önmagunk és más élőlények felé.",
+    "accessibility": "Ülve, széken vagy párnán. Nem szükséges vizualizálni. A nehezebb személy választható."
+  },
+  "editorial": {
+    "sourceVerification": "pending",
+    "audioVerification": "pending",
+    "sourceRefs": [],
+    "reviewNotes": [
+      "Test-only tervezési fixture; nem publikálható. A forrásokat és a konkrét cue-k hallható működését még ellenőrizni kell.",
+      "A nehezebb személyre irányuló választás a szakasz előtt történik; mid-practice helyettesítés külön, később definiálandó időátadással."
+    ],
+    "essentialElements": [
+      {
+        "id": "benevolent-intention",
+        "description": "Jóindulat szándéka"
+      },
+      {
+        "id": "appropriate-recipient",
+        "description": "Megfelelő figyelmi tárgy"
+      },
+      {
+        "id": "repeated-good-wishes",
+        "description": "Jókívánságok ismétlése"
+      },
+      {
+        "id": "extension-beyond-self",
+        "description": "Önmagunkon túlra terjedő jóindulat"
+      }
+    ],
+    "adaptationNotes": [
+      "A nehezebb kapcsolat választható.",
+      "A magyar jókívánságok adaptációk.",
+      "Nem szükséges érzelmi állapotot előidézni."
+    ],
+    "prerequisites": []
+  },
+  "attention": {
+    "domains": [
+      "person",
+      "living-beings",
+      "verbal",
+      "breath"
+    ],
+    "structures": [
+      "sequential",
+      "expanding",
+      "cyclic"
+    ],
+    "operations": [
+      "recall",
+      "repeat",
+      "expand",
+      "sense"
+    ],
+    "intentions": [
+      "benevolence"
+    ],
+    "breadth": "variable",
+    "resolution": "broad",
+    "load": {
+      "attention": {
+        "level": "moderate",
+        "note": "Változó figyelmi tárgy és ismétlődő mondatok."
+      },
+      "cognitive": {
+        "level": "moderate",
+        "note": "Személyek felidézése."
+      },
+      "imaginative": {
+        "level": "low",
+        "note": "A személy vizuális megjelenítése nem kötelező."
+      },
+      "emotional": {
+        "level": "variable",
+        "note": "A választott személytől függ."
+      }
+    },
+    "coveragePairs": [
+      {
+        "domain": "person",
+        "operation": "repeat"
+      },
+      {
+        "domain": "living-beings",
+        "operation": "expand"
+      },
+      {
+        "domain": "verbal",
+        "operation": "repeat"
+      },
+      {
+        "domain": "breath",
+        "operation": "sense"
+      }
+    ]
+  },
+  "anchors": [
+    {
+      "id": "breath",
+      "label": "Természetes légzés",
+      "domain": "breath"
+    },
+    {
+      "id": "self",
+      "label": "Önmagad",
+      "domain": "person",
+      "phraseForm": "self"
+    },
+    {
+      "id": "friendly",
+      "label": "Kedves személy",
+      "domain": "person",
+      "phraseForm": "singular"
+    },
+    {
+      "id": "neutral",
+      "label": "Semleges személy",
+      "domain": "person",
+      "phraseForm": "singular"
+    },
+    {
+      "id": "difficult",
+      "label": "Nehezebb kapcsolat",
+      "domain": "person",
+      "phraseForm": "singular"
+    },
+    {
+      "id": "nearby",
+      "label": "A körülötted élők",
+      "domain": "living-beings",
+      "phraseForm": "plural"
+    },
+    {
+      "id": "all",
+      "label": "Minden élőlény",
+      "domain": "living-beings",
+      "phraseForm": "universal"
+    }
+  ],
+  "score": {
+    "entryNodeId": "setting",
+    "closureNodeId": "closure",
+    "earlyClosureNodeId": "early-closure",
+    "nodes": [
+      {
+        "id": "setting",
+        "label": "Az ülés",
+        "role": "preparation",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [
+            "comfortable-seat",
+            "natural-breathing"
+          ],
+          "intentions": [],
+          "operations": [],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Ülj kényelmesen egy párnára vagy székre, egyenes, nem merev háttal. Pihentesd a kezed az öledben, lélegezz természetesen. A gyakorlásban jókívánságokat ismétlünk önmagunk és más élőlények felé. Nem kell különleges érzéseket előidézned. A hangjelzések és a megjelenő szövegek vezetnek a következő szakaszhoz. Olvasás után engedd lejjebb a tekinteted vagy hunyd le a szemed.",
+          "short": "Helyezkedj el kényelmesen, stabilan. Lélegezz természetesen. Jókívánságokat ismétlünk; nem kell különleges érzéseket előidézned. A hangjelzések és a szövegek vezetnek tovább.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "benevolent-intention"
+          ]
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": "arrival",
+        "choices": []
+      },
+      {
+        "id": "arrival",
+        "label": "Megérkezés",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "breath",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [
+            "comfortable-seat",
+            "natural-breathing"
+          ],
+          "intentions": [],
+          "operations": [
+            "sense"
+          ],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Érzékeld a tested súlyát és a légzésed természetes mozgását. Hagyd, hogy az ülésed megállapodjon.",
+          "short": "Érzékeld a tested és a természetes légzésed.",
+          "advance": "confirm",
+          "essentialRefs": [],
+          "soundRole": "practiceStart"
+        },
+        "persistentContent": {
+          "type": "text",
+          "lines": [
+            "Érzékeld a tested súlyát és a légzésed természetes mozgását."
+          ]
+        },
+        "practice": {
+          "mode": "timed",
+          "durationKey": "arrival"
+        },
+        "events": [],
+        "next": "self",
+        "choices": []
+      },
+      {
+        "id": "self",
+        "label": "Önmagad",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "self",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [
+            "comfortable-seat",
+            "natural-breathing"
+          ],
+          "intentions": [
+            "benevolence"
+          ],
+          "operations": [
+            "recall",
+            "repeat"
+          ],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Fordítsd a figyelmedet önmagadra. Ismételd magadban a kiválasztott jókívánságokat, lassan, a saját ritmusodban. Hagyd, hogy minden mondatnak legyen ideje. Nem kell úgy érezned, hogy már teljesültek; ezek jókívánságok.",
+          "short": "Most önmagadnak kívánj jót; ismételd a mondatokat a saját ritmusodban.",
+          "advance": "guided",
+          "essentialRefs": [
+            "appropriate-recipient",
+            "repeated-good-wishes",
+            "benevolent-intention"
+          ],
+          "soundRole": "newAnchor",
+          "visibilitySeconds": 25
+        },
+        "persistentContent": {
+          "type": "phraseSet",
+          "form": "self"
+        },
+        "practice": {
+          "mode": "timed",
+          "durationKey": "self"
+        },
+        "events": [
+          {
+            "id": "self-reminder",
+            "at": {
+              "fractionOfPractice": 0.5
+            },
+            "required": false,
+            "text": "Ezek jókívánságok. Nem kell különleges érzést előidézned.",
+            "visibilitySeconds": 12,
+            "pausePracticeClock": false,
+            "advance": "auto",
+            "soundRole": "reminder"
+          }
+        ],
+        "next": "friendly",
+        "choices": []
+      },
+      {
+        "id": "friendly",
+        "label": "Kedves személy",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "friendly",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [
+            "comfortable-seat",
+            "natural-breathing"
+          ],
+          "intentions": [
+            "benevolence"
+          ],
+          "operations": [
+            "recall",
+            "repeat"
+          ],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Idézz fel egy élő embert, akinek könnyen kívánsz jót. Ahogy az előbb magad felé fordultál jóindulattal, most ugyanazzal a szándékkal fordulj felé. Ismételd neki a jókívánságokat a saját ritmusodban.",
+          "short": "Fordulj valaki felé, akinek könnyen kívánsz jót. Ismételd neki a mondatokat.",
+          "advance": "guided",
+          "essentialRefs": [
+            "appropriate-recipient",
+            "repeated-good-wishes",
+            "benevolent-intention",
+            "extension-beyond-self"
+          ],
+          "soundRole": "newAnchor",
+          "visibilitySeconds": 25
+        },
+        "persistentContent": {
+          "type": "phraseSet",
+          "form": "singular"
+        },
+        "practice": {
+          "mode": "timed",
+          "durationKey": "friendly"
+        },
+        "events": [],
+        "next": "neutral",
+        "choices": []
+      },
+      {
+        "id": "neutral",
+        "label": "Semleges személy",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "neutral",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [
+            "comfortable-seat",
+            "natural-breathing"
+          ],
+          "intentions": [
+            "benevolence"
+          ],
+          "operations": [
+            "recall",
+            "repeat"
+          ],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Gondolj valakire, akivel időnként találkozol, de akit nem ismersz közelebbről. Ő is szeretne biztonságban és békében élni. Terjeszd ki rá is a jókívánságokat.",
+          "short": "Most egy semleges személynek kívánj jót.",
+          "advance": "guided",
+          "essentialRefs": [
+            "appropriate-recipient",
+            "repeated-good-wishes",
+            "benevolent-intention"
+          ],
+          "soundRole": "newAnchor",
+          "visibilitySeconds": 25
+        },
+        "persistentContent": {
+          "type": "phraseSet",
+          "form": "singular"
+        },
+        "practice": {
+          "mode": "timed",
+          "durationKey": "neutral"
+        },
+        "events": [],
+        "next": "difficult-choice",
+        "choices": []
+      },
+      {
+        "id": "difficult-choice",
+        "label": "Választás",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [
+            "comfortable-seat",
+            "natural-breathing"
+          ],
+          "intentions": [],
+          "operations": [],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Ha megfelelő számodra, a következő szakaszban egy kisebb nézeteltéréshez kapcsolódó személynek kívánhatsz jót. Nem kell olyan embert választanod, aki súlyosan bántott. Ha ez most nehéz, térhetsz vissza a kedves személyhez.",
+          "short": "Válassz egy kevésbé könnyű kapcsolatot, vagy térj vissza a kedves személyhez.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": "difficult",
+        "choices": [
+          {
+            "label": "Nehezebb személy",
+            "target": "difficult",
+            "when": "beforePractice"
+          },
+          {
+            "label": "Inkább a kedves személy",
+            "target": "friendly-alternative",
+            "when": "beforePractice"
+          }
+        ]
+      },
+      {
+        "id": "difficult",
+        "label": "Nehezebb kapcsolat",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "difficult",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [
+            "comfortable-seat",
+            "natural-breathing"
+          ],
+          "intentions": [
+            "benevolence"
+          ],
+          "operations": [
+            "recall",
+            "repeat"
+          ],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Idézz fel egy kisebb nehézséghez kapcsolódó személyt. Nem szükséges helyeselned a tetteit, megbocsátanod vagy közeledned hozzá. Ha megfelelő számodra, neki címezd a jókívánságokat. Ha mégsem megfelelő, a gyakorlást bármikor lezárhatod.",
+          "short": "Ha megfelelő számodra, kívánj jót ennek a személynek. Ha nem, lezárhatod a gyakorlást.",
+          "advance": "guided",
+          "essentialRefs": [
+            "appropriate-recipient",
+            "repeated-good-wishes",
+            "benevolent-intention"
+          ],
+          "soundRole": "newAnchor",
+          "visibilitySeconds": 30
+        },
+        "persistentContent": {
+          "type": "phraseSet",
+          "form": "singular"
+        },
+        "practice": {
+          "mode": "timed",
+          "durationKey": "difficult"
+        },
+        "events": [],
+        "next": "nearby",
+        "choices": []
+      },
+      {
+        "id": "friendly-alternative",
+        "label": "Visszatérés a kedves személyhez",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "friendly",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [
+            "comfortable-seat",
+            "natural-breathing"
+          ],
+          "intentions": [
+            "benevolence"
+          ],
+          "operations": [
+            "recall",
+            "repeat"
+          ],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Térj vissza ahhoz az emberhez, akinek könnyen kívánsz jót. Neki címezd a mondatokat.",
+          "short": "Ismét kívánj jót a kedves személynek.",
+          "advance": "guided",
+          "essentialRefs": [
+            "appropriate-recipient",
+            "repeated-good-wishes",
+            "benevolent-intention",
+            "extension-beyond-self"
+          ],
+          "soundRole": "newAnchor",
+          "visibilitySeconds": 25
+        },
+        "persistentContent": {
+          "type": "phraseSet",
+          "form": "singular"
+        },
+        "practice": {
+          "mode": "timed",
+          "durationKey": "difficult"
+        },
+        "events": [],
+        "next": "nearby",
+        "choices": []
+      },
+      {
+        "id": "nearby",
+        "label": "A körülötted élők",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "nearby",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [
+            "comfortable-seat",
+            "natural-breathing"
+          ],
+          "intentions": [
+            "benevolence"
+          ],
+          "operations": [
+            "recall",
+            "repeat"
+          ],
+          "breadth": "broad",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Engedd, hogy a jókívánságok tágabb kört öleljenek fel: azokat is, akik a közeledben élnek, akár ismered őket, akár nem. Ismételd a mondatokat mindannyiuk felé.",
+          "short": "Terjeszd ki a jókívánságokat a körülötted élőkre.",
+          "advance": "guided",
+          "essentialRefs": [
+            "appropriate-recipient",
+            "repeated-good-wishes",
+            "benevolent-intention",
+            "extension-beyond-self"
+          ],
+          "soundRole": "newAnchor",
+          "visibilitySeconds": 25
+        },
+        "persistentContent": {
+          "type": "phraseSet",
+          "form": "plural"
+        },
+        "practice": {
+          "mode": "timed",
+          "durationKey": "nearby"
+        },
+        "events": [],
+        "next": "all",
+        "choices": []
+      },
+      {
+        "id": "all",
+        "label": "Minden élőlény",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "all",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [
+            "comfortable-seat",
+            "natural-breathing"
+          ],
+          "intentions": [
+            "benevolence"
+          ],
+          "operations": [
+            "expand",
+            "repeat"
+          ],
+          "breadth": "broad",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Most már ne válassz ki egyetlen személyt sem. A jókívánságok vonatkozzanak minden élőlényre. Maradj ennél a szándéknál.",
+          "short": "Kívánj jót minden élőlénynek.",
+          "advance": "guided",
+          "essentialRefs": [
+            "appropriate-recipient",
+            "repeated-good-wishes",
+            "benevolent-intention",
+            "extension-beyond-self"
+          ],
+          "soundRole": "newAnchor",
+          "visibilitySeconds": 25
+        },
+        "persistentContent": {
+          "type": "phraseSet",
+          "form": "universal"
+        },
+        "practice": {
+          "mode": "timed",
+          "durationKey": "all"
+        },
+        "events": [],
+        "next": "closure",
+        "choices": []
+      },
+      {
+        "id": "closure",
+        "label": "Visszatérés",
+        "role": "closure",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [],
+          "operations": [],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Engedd el a belső mondatok ismétlését. Érzékeld újra a testedet és a légzésedet. Amikor készen állsz, nyisd ki a szemed, és lassan mozdulj meg.",
+          "short": "Engedd el az ismétlést. Érzékeld a tested, majd a saját ritmusodban mozdulj meg.",
+          "advance": "confirm",
+          "essentialRefs": [],
+          "soundRole": "practiceEnd"
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": null,
+        "choices": []
+      },
+      {
+        "id": "early-closure",
+        "label": "Korábbi lezárás",
+        "role": "closure",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [],
+          "operations": [],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Engedd el a jelenlegi feladatot. Érzékeld a tested alátámasztását és a körülötted lévő teret. Amikor készen állsz, mozdulj meg.",
+          "short": "Érzékeld a tested és a környezeted. Fejezd be a gyakorlást a saját ritmusodban.",
+          "advance": "confirm",
+          "essentialRefs": [],
+          "soundRole": "practiceEnd"
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": null,
+        "choices": []
+      }
+    ]
+  },
+  "variants": {
+    "durationProfiles": [
+      {
+        "id": "short",
+        "practiceSeconds": {
+          "arrival": 60,
+          "self": 120,
+          "friendly": 120,
+          "neutral": 120,
+          "nearby": 60,
+          "all": 120
+        },
+        "omitSections": [
+          "difficult-choice",
+          "difficult",
+          "friendly-alternative"
+        ],
+        "edgeOverrides": {
+          "neutral": "nearby"
+        },
+        "expectedPracticeSeconds": 600
+      },
+      {
+        "id": "standard",
+        "practiceSeconds": {
+          "arrival": 120,
+          "self": 180,
+          "friendly": 240,
+          "neutral": 180,
+          "difficult": 180,
+          "nearby": 180,
+          "all": 120
+        },
+        "omitSections": [],
+        "edgeOverrides": {},
+        "expectedPracticeSeconds": 1200
+      },
+      {
+        "id": "extended",
+        "practiceSeconds": {
+          "arrival": 120,
+          "self": 300,
+          "friendly": 300,
+          "neutral": 300,
+          "difficult": 300,
+          "nearby": 240,
+          "all": 240
+        },
+        "omitSections": [],
+        "edgeOverrides": {},
+        "expectedPracticeSeconds": 1800
+      }
+    ],
+    "phraseSets": [
+      {
+        "id": "classic-adapted",
+        "forms": {
+          "self": [
+            "Legyek biztonságban.",
+            "Legyek mentes a rosszindulattól.",
+            "Legyek mentes a szenvedéstől.",
+            "Éljek békében és boldogságban."
+          ],
+          "singular": [
+            "Légy biztonságban.",
+            "Légy mentes a rosszindulattól.",
+            "Légy mentes a szenvedéstől.",
+            "Élj békében és boldogságban."
+          ],
+          "plural": [
+            "Legyenek biztonságban.",
+            "Legyenek mentesek a rosszindulattól.",
+            "Legyenek mentesek a szenvedéstől.",
+            "Éljenek békében és boldogságban."
+          ],
+          "universal": [
+            "Legyen minden élőlény biztonságban.",
+            "Legyen minden élőlény mentes a rosszindulattól.",
+            "Legyen minden élőlény mentes a szenvedéstől.",
+            "Éljen minden élőlény békében és boldogságban."
+          ]
+        }
+      },
+      {
+        "id": "simple",
+        "forms": {
+          "self": [
+            "Legyek boldog.",
+            "Legyek békében."
+          ],
+          "singular": [
+            "Légy boldog.",
+            "Légy békében."
+          ],
+          "plural": [
+            "Legyenek boldogok.",
+            "Legyenek békében."
+          ],
+          "universal": [
+            "Legyen minden élőlény boldog.",
+            "Éljen minden élőlény békében."
+          ]
+        }
+      }
+    ],
+    "routeOverrides": [
+      {
+        "id": "replace-with-friendly",
+        "appliesWhen": {
+          "difficultRecipient": "replace-with-friendly"
+        },
+        "omitSections": [
+          "difficult-choice",
+          "difficult"
+        ],
+        "edgeOverrides": {
+          "neutral": "friendly-alternative"
+        }
+      }
+    ]
+  },
+  "preferences": {
+    "durationProfile": {
+      "default": "standard",
+      "allowed": [
+        "short",
+        "standard",
+        "extended"
+      ]
+    },
+    "guidance": {
+      "default": "full",
+      "allowed": [
+        "full",
+        "short",
+        "independent"
+      ]
+    },
+    "display": {
+      "default": "dual",
+      "allowed": [
+        "single",
+        "dual"
+      ]
+    },
+    "phraseSet": {
+      "default": "classic-adapted",
+      "allowed": [
+        "classic-adapted",
+        "simple",
+        "custom"
+      ],
+      "customPolicy": {
+        "requiredForms": [
+          "self",
+          "singular",
+          "plural",
+          "universal"
+        ],
+        "purpose": "benevolent-wishes"
+      }
+    },
+    "difficultRecipient": {
+      "default": "replace-with-friendly",
+      "allowed": [
+        "offer-at-entry",
+        "replace-with-friendly"
+      ],
+      "appliesWhen": {
+        "durationProfile": [
+          "standard",
+          "extended"
+        ]
+      }
+    },
+    "reminders": {
+      "default": "all",
+      "allowed": [
+        "all",
+        "essential"
+      ],
+      "defaultOverrides": {
+        "guidance:independent": "essential"
+      }
+    },
+    "clock": {
+      "default": "hidden",
+      "allowed": [
+        "hidden",
+        "subtle",
+        "exact"
+      ]
+    }
+  },
+  "audio": {
+    "background": null,
+    "cueRoles": {
+      "practiceStart": {
+        "cueId": "singing-bowl-hit",
+        "repeat": 1
+      },
+      "newAnchor": {
+        "cueId": "bells",
+        "repeat": 1
+      },
+      "reminder": {
+        "cueId": "windchime",
+        "repeat": 1
+      },
+      "practiceEnd": {
+        "cueId": "singing-bowl-hit",
+        "repeat": 1
+      }
+    },
+    "verification": "pending"
+  }
+}

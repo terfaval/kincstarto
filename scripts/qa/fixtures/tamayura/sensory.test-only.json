@@ -1,0 +1,916 @@
+{
+  "schema": "tamayura.meditation.v1",
+  "identity": {
+    "id": "sensory-fixture",
+    "language": "hu",
+    "title": "Ami körülvesz",
+    "origin": "modern",
+    "tradition": "Mindfulness",
+    "method": "Tesztfixture",
+    "summary": "Technikai próba, nem publikálható.",
+    "accessibility": "Ülve, természetes légzéssel."
+  },
+  "editorial": {
+    "sourceVerification": "pending",
+    "audioVerification": "pending",
+    "sourceRefs": [],
+    "reviewNotes": [
+      "Test-only technikai fixture; szakmai review függőben."
+    ],
+    "essentialElements": [
+      {
+        "id": "sense",
+        "description": "Közvetlen érzékelés"
+      }
+    ],
+    "adaptationNotes": [],
+    "prerequisites": []
+  },
+  "attention": {
+    "domains": [
+      "sight",
+      "sound",
+      "touch",
+      "breath"
+    ],
+    "structures": [
+      "sequential"
+    ],
+    "operations": [
+      "sense"
+    ],
+    "intentions": [
+      "presence"
+    ],
+    "breadth": "variable",
+    "resolution": "variable",
+    "load": {
+      "attention": {
+        "level": "low",
+        "note": "Technikai tesztbesorolás."
+      },
+      "cognitive": {
+        "level": "low",
+        "note": "Technikai tesztbesorolás."
+      },
+      "imaginative": {
+        "level": "low",
+        "note": "Technikai tesztbesorolás."
+      },
+      "emotional": {
+        "level": "low",
+        "note": "Technikai tesztbesorolás."
+      }
+    },
+    "coveragePairs": [
+      {
+        "domain": "sight",
+        "operation": "sense"
+      },
+      {
+        "domain": "sound",
+        "operation": "sense"
+      },
+      {
+        "domain": "touch",
+        "operation": "sense"
+      },
+      {
+        "domain": "breath",
+        "operation": "sense"
+      }
+    ]
+  },
+  "anchors": [
+    {
+      "id": "sight",
+      "label": "Látvány",
+      "domain": "sight"
+    },
+    {
+      "id": "sound",
+      "label": "Hangok",
+      "domain": "sound"
+    },
+    {
+      "id": "touch",
+      "label": "Testérzetek",
+      "domain": "touch"
+    },
+    {
+      "id": "breath",
+      "label": "Légzés",
+      "domain": "breath"
+    }
+  ],
+  "score": {
+    "entryNodeId": "setting",
+    "closureNodeId": "closure",
+    "earlyClosureNodeId": "early-closure",
+    "nodes": [
+      {
+        "id": "setting",
+        "label": "Megérkezés",
+        "role": "preparation",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Ülj biztonságos helyen; hagyd nyitva a szemed.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": "arrival",
+        "choices": []
+      },
+      {
+        "id": "arrival",
+        "label": "Megérkezés",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [
+            "sense"
+          ],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Érzékeld a helyet, ahol ülsz.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "sense"
+          ]
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationKey": "arrival"
+        },
+        "events": [],
+        "next": "sight",
+        "choices": []
+      },
+      {
+        "id": "sight",
+        "label": "Látvány",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "sight",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [
+            "sense"
+          ],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Figyelj meg egy színt vagy formát.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "sense"
+          ]
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationKey": "sight"
+        },
+        "events": [],
+        "next": "sound",
+        "choices": []
+      },
+      {
+        "id": "sound",
+        "label": "Hangok",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "sound",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [
+            "sense"
+          ],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Figyeld a körülötted lévő hangokat.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "sense"
+          ]
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationKey": "sound"
+        },
+        "events": [],
+        "next": "touch",
+        "choices": []
+      },
+      {
+        "id": "touch",
+        "label": "Testérzetek",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "touch",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [
+            "sense"
+          ],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Érzékeld a tested megtámasztottságát.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "sense"
+          ]
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationKey": "touch"
+        },
+        "events": [],
+        "next": "breath",
+        "choices": []
+      },
+      {
+        "id": "breath",
+        "label": "Légzés",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "breath",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [
+            "sense"
+          ],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Vedd észre természetes légzésedet.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "sense"
+          ]
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationKey": "breath"
+        },
+        "events": [],
+        "next": "integration",
+        "choices": []
+      },
+      {
+        "id": "integration",
+        "label": "Nyitott mező",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [
+            "sense"
+          ],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Engedd, hogy az imént megfigyelt érzékelési területek természetesen jelen legyenek.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "sense"
+          ]
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationKey": "integration"
+        },
+        "events": [],
+        "next": "closure",
+        "choices": []
+      },
+      {
+        "id": "single-integration",
+        "label": "Egyetlen horgony",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [
+            "sense"
+          ],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Maradj annál az érzékelési területnél, amelyet az imént megfigyeltél.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "sense"
+          ]
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationKey": "single-integration"
+        },
+        "events": [],
+        "next": "closure",
+        "choices": []
+      },
+      {
+        "id": "closure",
+        "label": "Lezárás",
+        "role": "closure",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Érzékeld a környezeted, majd lassan mozdulj meg.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": null,
+        "choices": []
+      },
+      {
+        "id": "early-closure",
+        "label": "Korábbi lezárás",
+        "role": "closure",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [],
+          "breadth": "local",
+          "resolution": "broad"
+        },
+        "intro": {
+          "full": "Engedd el a feladatot és fejezd be a gyakorlást.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": null,
+        "choices": []
+      }
+    ]
+  },
+  "variants": {
+    "durationProfiles": [
+      {
+        "id": "standard",
+        "practiceSeconds": {
+          "arrival": 60,
+          "sight": 60,
+          "sound": 60,
+          "touch": 60,
+          "breath": 60,
+          "integration": 120,
+          "single-integration": 120
+        },
+        "omitSections": [],
+        "edgeOverrides": {}
+      }
+    ],
+    "phraseSets": [],
+    "routeOverrides": [
+      {
+        "id": "sight",
+        "appliesWhen": {
+          "senses": "sight"
+        },
+        "omitSections": [
+          "sound",
+          "touch",
+          "breath",
+          "integration"
+        ],
+        "edgeOverrides": {
+          "arrival": "sight",
+          "sight": "single-integration",
+          "single-integration": "closure"
+        }
+      },
+      {
+        "id": "sound",
+        "appliesWhen": {
+          "senses": "sound"
+        },
+        "omitSections": [
+          "sight",
+          "touch",
+          "breath",
+          "integration"
+        ],
+        "edgeOverrides": {
+          "arrival": "sound",
+          "sound": "single-integration",
+          "single-integration": "closure"
+        }
+      },
+      {
+        "id": "touch",
+        "appliesWhen": {
+          "senses": "touch"
+        },
+        "omitSections": [
+          "sight",
+          "sound",
+          "breath",
+          "integration"
+        ],
+        "edgeOverrides": {
+          "arrival": "touch",
+          "touch": "single-integration",
+          "single-integration": "closure"
+        }
+      },
+      {
+        "id": "breath",
+        "appliesWhen": {
+          "senses": "breath"
+        },
+        "omitSections": [
+          "sight",
+          "sound",
+          "touch",
+          "integration"
+        ],
+        "edgeOverrides": {
+          "arrival": "breath",
+          "breath": "single-integration",
+          "single-integration": "closure"
+        }
+      },
+      {
+        "id": "sight-sound",
+        "appliesWhen": {
+          "senses": "sight-sound"
+        },
+        "omitSections": [
+          "touch",
+          "breath",
+          "single-integration"
+        ],
+        "edgeOverrides": {
+          "arrival": "sight",
+          "sight": "sound",
+          "sound": "integration",
+          "integration": "closure"
+        }
+      },
+      {
+        "id": "sight-touch",
+        "appliesWhen": {
+          "senses": "sight-touch"
+        },
+        "omitSections": [
+          "sound",
+          "breath",
+          "single-integration"
+        ],
+        "edgeOverrides": {
+          "arrival": "sight",
+          "sight": "touch",
+          "touch": "integration",
+          "integration": "closure"
+        }
+      },
+      {
+        "id": "sight-breath",
+        "appliesWhen": {
+          "senses": "sight-breath"
+        },
+        "omitSections": [
+          "sound",
+          "touch",
+          "single-integration"
+        ],
+        "edgeOverrides": {
+          "arrival": "sight",
+          "sight": "breath",
+          "breath": "integration",
+          "integration": "closure"
+        }
+      },
+      {
+        "id": "sound-touch",
+        "appliesWhen": {
+          "senses": "sound-touch"
+        },
+        "omitSections": [
+          "sight",
+          "breath",
+          "single-integration"
+        ],
+        "edgeOverrides": {
+          "arrival": "sound",
+          "sound": "touch",
+          "touch": "integration",
+          "integration": "closure"
+        }
+      },
+      {
+        "id": "sound-breath",
+        "appliesWhen": {
+          "senses": "sound-breath"
+        },
+        "omitSections": [
+          "sight",
+          "touch",
+          "single-integration"
+        ],
+        "edgeOverrides": {
+          "arrival": "sound",
+          "sound": "breath",
+          "breath": "integration",
+          "integration": "closure"
+        }
+      },
+      {
+        "id": "touch-breath",
+        "appliesWhen": {
+          "senses": "touch-breath"
+        },
+        "omitSections": [
+          "sight",
+          "sound",
+          "single-integration"
+        ],
+        "edgeOverrides": {
+          "arrival": "touch",
+          "touch": "breath",
+          "breath": "integration",
+          "integration": "closure"
+        }
+      },
+      {
+        "id": "sight-sound-touch",
+        "appliesWhen": {
+          "senses": "sight-sound-touch"
+        },
+        "omitSections": [
+          "breath",
+          "single-integration"
+        ],
+        "edgeOverrides": {
+          "arrival": "sight",
+          "sight": "sound",
+          "sound": "touch",
+          "touch": "integration",
+          "integration": "closure"
+        }
+      },
+      {
+        "id": "sight-sound-breath",
+        "appliesWhen": {
+          "senses": "sight-sound-breath"
+        },
+        "omitSections": [
+          "touch",
+          "single-integration"
+        ],
+        "edgeOverrides": {
+          "arrival": "sight",
+          "sight": "sound",
+          "sound": "breath",
+          "breath": "integration",
+          "integration": "closure"
+        }
+      },
+      {
+        "id": "sight-touch-breath",
+        "appliesWhen": {
+          "senses": "sight-touch-breath"
+        },
+        "omitSections": [
+          "sound",
+          "single-integration"
+        ],
+        "edgeOverrides": {
+          "arrival": "sight",
+          "sight": "touch",
+          "touch": "breath",
+          "breath": "integration",
+          "integration": "closure"
+        }
+      },
+      {
+        "id": "sound-touch-breath",
+        "appliesWhen": {
+          "senses": "sound-touch-breath"
+        },
+        "omitSections": [
+          "sight",
+          "single-integration"
+        ],
+        "edgeOverrides": {
+          "arrival": "sound",
+          "sound": "touch",
+          "touch": "breath",
+          "breath": "integration",
+          "integration": "closure"
+        }
+      },
+      {
+        "id": "sight-sound-touch-breath",
+        "appliesWhen": {
+          "senses": "sight-sound-touch-breath"
+        },
+        "omitSections": [
+          "single-integration"
+        ],
+        "edgeOverrides": {
+          "arrival": "sight",
+          "sight": "sound",
+          "sound": "touch",
+          "touch": "breath",
+          "breath": "integration",
+          "integration": "closure"
+        }
+      }
+    ],
+    "selectionGroups": [
+      {
+        "id": "senses",
+        "kind": "subset",
+        "preferenceKey": "senses",
+        "members": [
+          "sight",
+          "sound",
+          "touch",
+          "breath"
+        ],
+        "minimumSelected": 1,
+        "maximumSelected": 4,
+        "options": [
+          {
+            "id": "sight",
+            "label": "Látvány",
+            "selectedNodeIds": [
+              "sight"
+            ],
+            "integrationNodeId": "single-integration"
+          },
+          {
+            "id": "sound",
+            "label": "Hangok",
+            "selectedNodeIds": [
+              "sound"
+            ],
+            "integrationNodeId": "single-integration"
+          },
+          {
+            "id": "touch",
+            "label": "Testérzetek",
+            "selectedNodeIds": [
+              "touch"
+            ],
+            "integrationNodeId": "single-integration"
+          },
+          {
+            "id": "breath",
+            "label": "Légzés",
+            "selectedNodeIds": [
+              "breath"
+            ],
+            "integrationNodeId": "single-integration"
+          },
+          {
+            "id": "sight-sound",
+            "label": "Látvány + Hangok",
+            "selectedNodeIds": [
+              "sight",
+              "sound"
+            ]
+          },
+          {
+            "id": "sight-touch",
+            "label": "Látvány + Testérzetek",
+            "selectedNodeIds": [
+              "sight",
+              "touch"
+            ]
+          },
+          {
+            "id": "sight-breath",
+            "label": "Látvány + Légzés",
+            "selectedNodeIds": [
+              "sight",
+              "breath"
+            ]
+          },
+          {
+            "id": "sound-touch",
+            "label": "Hangok + Testérzetek",
+            "selectedNodeIds": [
+              "sound",
+              "touch"
+            ]
+          },
+          {
+            "id": "sound-breath",
+            "label": "Hangok + Légzés",
+            "selectedNodeIds": [
+              "sound",
+              "breath"
+            ]
+          },
+          {
+            "id": "touch-breath",
+            "label": "Testérzetek + Légzés",
+            "selectedNodeIds": [
+              "touch",
+              "breath"
+            ]
+          },
+          {
+            "id": "sight-sound-touch",
+            "label": "Látvány + Hangok + Testérzetek",
+            "selectedNodeIds": [
+              "sight",
+              "sound",
+              "touch"
+            ]
+          },
+          {
+            "id": "sight-sound-breath",
+            "label": "Látvány + Hangok + Légzés",
+            "selectedNodeIds": [
+              "sight",
+              "sound",
+              "breath"
+            ]
+          },
+          {
+            "id": "sight-touch-breath",
+            "label": "Látvány + Testérzetek + Légzés",
+            "selectedNodeIds": [
+              "sight",
+              "touch",
+              "breath"
+            ]
+          },
+          {
+            "id": "sound-touch-breath",
+            "label": "Hangok + Testérzetek + Légzés",
+            "selectedNodeIds": [
+              "sound",
+              "touch",
+              "breath"
+            ]
+          },
+          {
+            "id": "sight-sound-touch-breath",
+            "label": "Látvány + Hangok + Testérzetek + Légzés",
+            "selectedNodeIds": [
+              "sight",
+              "sound",
+              "touch",
+              "breath"
+            ]
+          }
+        ],
+        "integrationNodeId": "integration"
+      }
+    ]
+  },
+  "preferences": {
+    "durationProfile": {
+      "default": "standard",
+      "allowed": [
+        "standard"
+      ]
+    },
+    "guidance": {
+      "default": "full",
+      "allowed": [
+        "full",
+        "short",
+        "independent"
+      ]
+    },
+    "reminders": {
+      "default": "all",
+      "allowed": [
+        "all",
+        "essential"
+      ],
+      "defaultOverrides": {
+        "guidance:independent": "essential"
+      }
+    },
+    "clock": {
+      "default": "hidden",
+      "allowed": [
+        "hidden",
+        "exact"
+      ]
+    },
+    "senses": {
+      "default": "sight-sound-touch-breath",
+      "allowed": [
+        "sight",
+        "sound",
+        "touch",
+        "breath",
+        "sight-sound",
+        "sight-touch",
+        "sight-breath",
+        "sound-touch",
+        "sound-breath",
+        "touch-breath",
+        "sight-sound-touch",
+        "sight-sound-breath",
+        "sight-touch-breath",
+        "sound-touch-breath",
+        "sight-sound-touch-breath"
+      ]
+    }
+  },
+  "audio": {
+    "background": null,
+    "cueRoles": {},
+    "verification": "pending"
+  }
+}

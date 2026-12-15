@@ -1,0 +1,388 @@
+{
+  "schema": "tamayura.meditation.v1",
+  "identity": {
+    "id": "japa-fixture",
+    "language": "hu",
+    "title": "A név csendje",
+    "origin": "traditional",
+    "tradition": "Hindu",
+    "method": "Nāma-japa",
+    "summary": "Test-only technikai próba, nem publikálható.",
+    "accessibility": "A szakmai és hozzáférhetőségi ellenőrzés még szükséges."
+  },
+  "editorial": {
+    "sourceVerification": "pending",
+    "audioVerification": "pending",
+    "sourceRefs": [],
+    "reviewNotes": [
+      "Test-only technikai fixture; nem elfogadott gyakorlás."
+    ],
+    "essentialElements": [
+      {
+        "id": "repeat",
+        "description": "Isteni név ismétlése saját ritmusban"
+      }
+    ],
+    "adaptationNotes": [
+      "A mala kezelésének pontos hagyományi instrukciója későbbi szakmai ellenőrzés tárgya."
+    ],
+    "prerequisites": []
+  },
+  "attention": {
+    "domains": [
+      "mantra"
+    ],
+    "structures": [
+      "cyclic",
+      "stable"
+    ],
+    "operations": [
+      "repeat",
+      "return"
+    ],
+    "intentions": [
+      "devotion"
+    ],
+    "breadth": "variable",
+    "resolution": "variable",
+    "load": {
+      "attention": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      },
+      "cognitive": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      },
+      "imaginative": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      },
+      "emotional": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      }
+    },
+    "coveragePairs": [
+      {
+        "domain": "mantra",
+        "operation": "repeat"
+      }
+    ]
+  },
+  "anchors": [
+    {
+      "id": "name",
+      "label": "Isteni név",
+      "domain": "mantra",
+      "phraseForm": "mantra"
+    }
+  ],
+  "score": {
+    "entryNodeId": "setting",
+    "closureNodeId": "closure",
+    "earlyClosureNodeId": "early-closure",
+    "nodes": [
+      {
+        "id": "setting",
+        "label": "Setting",
+        "role": "preparation",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "devotion"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Ülj kényelmesen. A név odaadó ismétlése a gyakorlat tárgya, nem kell erőltetni a légzést.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": "voiced",
+        "choices": []
+      },
+      {
+        "id": "voiced",
+        "label": "Halk ismétlés",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "name",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "devotion"
+          ],
+          "operations": [
+            "repeat"
+          ],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Ismételd halkan a választott nevet a saját tempódban.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "repeat"
+          ],
+          "soundRole": "practiceStart"
+        },
+        "persistentContent": {
+          "type": "phraseSet",
+          "form": "mantra"
+        },
+        "practice": {
+          "mode": "timed",
+          "durationSeconds": 120
+        },
+        "events": [],
+        "next": "mental",
+        "choices": []
+      },
+      {
+        "id": "mental",
+        "label": "Belső ismétlés",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "name",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "devotion"
+          ],
+          "operations": [
+            "repeat"
+          ],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Most folytasd magadban, a saját ritmusodban.",
+          "advance": "confirm",
+          "essentialRefs": [],
+          "soundRole": "newAnchor"
+        },
+        "persistentContent": {
+          "type": "phraseSet",
+          "form": "mantra"
+        },
+        "practice": {
+          "mode": "timed",
+          "durationSeconds": 180
+        },
+        "events": [],
+        "next": "mala",
+        "choices": []
+      },
+      {
+        "id": "mala",
+        "label": "Saját tempójú kör",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "name",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "devotion"
+          ],
+          "operations": [
+            "repeat",
+            "return"
+          ],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Ha málát használsz, egy teljes kört végezz a saját ritmusodban. Egyébként maradj a név ismétlésénél, ameddig szeretnél.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": {
+          "type": "phraseSet",
+          "form": "mantra"
+        },
+        "practice": {
+          "mode": "selfPaced",
+          "advanceLabel": "Befejeztem a kört"
+        },
+        "events": [],
+        "next": "closure",
+        "choices": []
+      },
+      {
+        "id": "closure",
+        "label": "Lezárás",
+        "role": "closure",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "devotion"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Engedd el a feladatot. Érzékeld a környezeted, lassan mozdulj meg.",
+          "advance": "confirm",
+          "essentialRefs": [],
+          "soundRole": "practiceEnd"
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": null,
+        "choices": []
+      },
+      {
+        "id": "early-closure",
+        "label": "Korábbi lezárás",
+        "role": "closure",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "devotion"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Hagyd abba a gyakorlást, térj vissza a környezetedhez.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": null,
+        "choices": []
+      }
+    ]
+  },
+  "variants": {
+    "durationProfiles": [
+      {
+        "id": "standard",
+        "practiceSeconds": {},
+        "omitSections": [],
+        "edgeOverrides": {},
+        "expectedPracticeSeconds": 300
+      }
+    ],
+    "phraseSets": [
+      {
+        "id": "rama",
+        "forms": {
+          "mantra": [
+            "Rāma"
+          ]
+        }
+      },
+      {
+        "id": "hari",
+        "forms": {
+          "mantra": [
+            "Hari"
+          ]
+        }
+      }
+    ],
+    "routeOverrides": []
+  },
+  "preferences": {
+    "durationProfile": {
+      "default": "standard",
+      "allowed": [
+        "standard"
+      ]
+    },
+    "guidance": {
+      "default": "full",
+      "allowed": [
+        "full",
+        "short",
+        "independent"
+      ]
+    },
+    "reminders": {
+      "default": "all",
+      "allowed": [
+        "all",
+        "essential"
+      ],
+      "defaultOverrides": {
+        "guidance:independent": "essential"
+      }
+    },
+    "clock": {
+      "default": "hidden",
+      "allowed": [
+        "hidden",
+        "exact"
+      ]
+    },
+    "display": {
+      "default": "dual",
+      "allowed": [
+        "dual",
+        "single"
+      ]
+    },
+    "phraseSet": {
+      "default": "rama",
+      "allowed": [
+        "rama",
+        "hari"
+      ]
+    }
+  },
+  "audio": {
+    "background": null,
+    "cueRoles": {
+      "practiceStart": {
+        "cueId": "bells",
+        "repeat": 1
+      },
+      "newAnchor": {
+        "cueId": "windchime",
+        "repeat": 1
+      },
+      "reminder": {
+        "cueId": "singing-bowl-hit",
+        "repeat": 1
+      },
+      "practiceEnd": {
+        "cueId": "bells",
+        "repeat": 1
+      }
+    },
+    "verification": "pending"
+  }
+}

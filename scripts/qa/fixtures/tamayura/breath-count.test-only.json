@@ -1,0 +1,542 @@
+{
+  "schema": "tamayura.meditation.v1",
+  "identity": {
+    "id": "breath-count-fixture",
+    "language": "hu",
+    "title": "Egytől tízig",
+    "origin": "traditional",
+    "tradition": "Zen",
+    "method": "Sūsokukan",
+    "summary": "Test-only technikai próba, nem publikálható.",
+    "accessibility": "A szakmai és hozzáférhetőségi ellenőrzés még szükséges."
+  },
+  "editorial": {
+    "sourceVerification": "pending",
+    "audioVerification": "pending",
+    "sourceRefs": [],
+    "reviewNotes": [
+      "Test-only technikai fixture; nem elfogadott gyakorlás."
+    ],
+    "essentialElements": [
+      {
+        "id": "count",
+        "description": "Kilégzéshez kapcsolt számolás és visszatérés"
+      }
+    ],
+    "adaptationNotes": [
+      "A hat másodperc csak technikai példa; nincs légzésérzékelés vagy előírt ritmus."
+    ],
+    "prerequisites": []
+  },
+  "attention": {
+    "domains": [
+      "breath",
+      "body"
+    ],
+    "structures": [
+      "cyclic",
+      "stable"
+    ],
+    "operations": [
+      "repeat",
+      "return",
+      "sustain"
+    ],
+    "intentions": [
+      "collect"
+    ],
+    "breadth": "variable",
+    "resolution": "variable",
+    "load": {
+      "attention": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      },
+      "cognitive": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      },
+      "imaginative": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      },
+      "emotional": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      }
+    },
+    "coveragePairs": [
+      {
+        "domain": "breath",
+        "operation": "repeat"
+      }
+    ]
+  },
+  "anchors": [
+    {
+      "id": "breath",
+      "label": "Természetes légzés",
+      "domain": "breath"
+    },
+    {
+      "id": "posture",
+      "label": "Ülőhelyzet",
+      "domain": "body"
+    }
+  ],
+  "score": {
+    "entryNodeId": "setting",
+    "closureNodeId": "closure",
+    "earlyClosureNodeId": "early-closure",
+    "nodes": [
+      {
+        "id": "setting",
+        "label": "Setting",
+        "role": "preparation",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "collect"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Ülj stabilan, engedd le a tekinteted, lélegezz természetesen. Minden teljes lélegzetvételhez tartozik egy szám, kilégzéskor egytől tízig. Ha elveszíted a fonalat, kezdd újra egynél.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "count"
+          ],
+          "short": "Ülj stabilan; természetes kilégzésenként számolj egytől tízig, elkalandozáskor kezdd újra."
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": "guided-count",
+        "choices": []
+      },
+      {
+        "id": "guided-count",
+        "label": "Kísért számolás",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "breath",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "collect"
+          ],
+          "operations": [
+            "repeat",
+            "return"
+          ],
+          "breadth": "variable",
+          "resolution": "variable",
+          "support": "full-operation"
+        },
+        "intro": {
+          "full": "A kilégzéseket számold egytől tízig, majd kezdd újra. Ha elveszíted a fonalat, térj vissza egyhez. A megjelenő számok csak közelítő támaszok: ne igazítsd hozzájuk a légzésed.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "count"
+          ],
+          "soundRole": "practiceStart"
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "sequence",
+          "items": [
+            {
+              "text": "1",
+              "seconds": 6
+            },
+            {
+              "text": "2",
+              "seconds": 6
+            },
+            {
+              "text": "3",
+              "seconds": 6
+            },
+            {
+              "text": "4",
+              "seconds": 6
+            },
+            {
+              "text": "5",
+              "seconds": 6
+            },
+            {
+              "text": "6",
+              "seconds": 6
+            },
+            {
+              "text": "7",
+              "seconds": 6
+            },
+            {
+              "text": "8",
+              "seconds": 6
+            },
+            {
+              "text": "9",
+              "seconds": 6
+            },
+            {
+              "text": "10",
+              "seconds": 6
+            }
+          ],
+          "repeatCount": 1
+        },
+        "events": [],
+        "next": "initiation",
+        "choices": []
+      },
+      {
+        "id": "initiation",
+        "label": "Indítási támasz",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "breath",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "collect"
+          ],
+          "operations": [
+            "repeat"
+          ],
+          "breadth": "variable",
+          "resolution": "variable",
+          "support": "initiation"
+        },
+        "intro": {
+          "full": "Most számold a lélegzetvételeidet a saját ritmusodban.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationSeconds": 120
+        },
+        "events": [],
+        "next": "independent",
+        "choices": []
+      },
+      {
+        "id": "independent",
+        "label": "Önálló számolás",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "breath",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "collect"
+          ],
+          "operations": [
+            "repeat",
+            "return"
+          ],
+          "breadth": "variable",
+          "resolution": "variable",
+          "support": "independent"
+        },
+        "intro": null,
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationSeconds": 540
+        },
+        "events": [
+          {
+            "id": "count-return",
+            "at": {
+              "seconds": 180
+            },
+            "required": false,
+            "text": "Ha elveszítetted a fonalat, kezdd újra.",
+            "visibilitySeconds": 8,
+            "pausePracticeClock": false,
+            "advance": "auto",
+            "soundRole": "reminder"
+          }
+        ],
+        "next": "closure",
+        "choices": []
+      },
+      {
+        "id": "initiation-long",
+        "label": "Indítási támasz",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "breath",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "collect"
+          ],
+          "operations": [
+            "repeat"
+          ],
+          "breadth": "variable",
+          "resolution": "variable",
+          "support": "initiation"
+        },
+        "intro": {
+          "full": "Most számold a lélegzetvételeidet a saját ritmusodban.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationSeconds": 180
+        },
+        "events": [],
+        "next": "independent",
+        "choices": []
+      },
+      {
+        "id": "independent-long",
+        "label": "Önálló számolás",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "breath",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "collect"
+          ],
+          "operations": [
+            "repeat",
+            "return"
+          ],
+          "breadth": "variable",
+          "resolution": "variable",
+          "support": "independent"
+        },
+        "intro": null,
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationSeconds": 720
+        },
+        "events": [
+          {
+            "id": "count-return-long",
+            "at": {
+              "seconds": 180
+            },
+            "required": false,
+            "text": "Ha elveszítetted a fonalat, kezdd újra.",
+            "visibilitySeconds": 8,
+            "pausePracticeClock": false,
+            "advance": "auto",
+            "soundRole": "reminder"
+          }
+        ],
+        "next": "closure",
+        "choices": []
+      },
+      {
+        "id": "closure",
+        "label": "Lezárás",
+        "role": "closure",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "collect"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Engedd el a feladatot. Érzékeld a környezeted, lassan mozdulj meg.",
+          "advance": "confirm",
+          "essentialRefs": [],
+          "soundRole": "practiceEnd"
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": null,
+        "choices": []
+      },
+      {
+        "id": "early-closure",
+        "label": "Korábbi lezárás",
+        "role": "closure",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "collect"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Hagyd abba a gyakorlást, térj vissza a környezetedhez.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": null,
+        "choices": []
+      }
+    ]
+  },
+  "variants": {
+    "durationProfiles": [
+      {
+        "id": "standard",
+        "practiceSeconds": {},
+        "omitSections": [],
+        "edgeOverrides": {},
+        "expectedPracticeSeconds": 720
+      }
+    ],
+    "phraseSets": [],
+    "routeOverrides": [
+      {
+        "id": "guided",
+        "appliesWhen": {
+          "countSupport": "guided"
+        },
+        "omitSections": [
+          "initiation-long",
+          "independent-long"
+        ],
+        "edgeOverrides": {}
+      },
+      {
+        "id": "initiation",
+        "appliesWhen": {
+          "countSupport": "initiation"
+        },
+        "omitSections": [
+          "guided-count",
+          "initiation",
+          "independent-long"
+        ],
+        "edgeOverrides": {
+          "setting": "initiation-long"
+        }
+      },
+      {
+        "id": "independent",
+        "appliesWhen": {
+          "countSupport": "independent"
+        },
+        "omitSections": [
+          "guided-count",
+          "initiation",
+          "initiation-long",
+          "independent"
+        ],
+        "edgeOverrides": {
+          "setting": "independent-long"
+        }
+      }
+    ]
+  },
+  "preferences": {
+    "durationProfile": {
+      "default": "standard",
+      "allowed": [
+        "standard"
+      ]
+    },
+    "guidance": {
+      "default": "full",
+      "allowed": [
+        "full",
+        "short",
+        "independent"
+      ]
+    },
+    "reminders": {
+      "default": "all",
+      "allowed": [
+        "all",
+        "essential"
+      ],
+      "defaultOverrides": {
+        "guidance:independent": "essential"
+      }
+    },
+    "clock": {
+      "default": "hidden",
+      "allowed": [
+        "hidden",
+        "exact"
+      ]
+    },
+    "countSupport": {
+      "default": "guided",
+      "allowed": [
+        "guided",
+        "initiation",
+        "independent"
+      ]
+    }
+  },
+  "audio": {
+    "background": null,
+    "cueRoles": {
+      "practiceStart": {
+        "cueId": "bells",
+        "repeat": 1
+      },
+      "newAnchor": {
+        "cueId": "windchime",
+        "repeat": 1
+      },
+      "reminder": {
+        "cueId": "singing-bowl-hit",
+        "repeat": 1
+      },
+      "practiceEnd": {
+        "cueId": "bells",
+        "repeat": 1
+      }
+    },
+    "verification": "pending"
+  }
+}

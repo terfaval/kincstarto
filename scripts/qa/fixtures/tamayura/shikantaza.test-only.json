@@ -1,0 +1,280 @@
+{
+  "schema": "tamayura.meditation.v1",
+  "identity": {
+    "id": "shikantaza-fixture",
+    "language": "hu",
+    "title": "Csak ülni",
+    "origin": "traditional",
+    "tradition": "Sōtō zen",
+    "method": "Shikantaza",
+    "summary": "Test-only technikai próba, nem publikálható.",
+    "accessibility": "A szakmai és hozzáférhetőségi ellenőrzés még szükséges."
+  },
+  "editorial": {
+    "sourceVerification": "pending",
+    "audioVerification": "pending",
+    "sourceRefs": [],
+    "reviewNotes": [
+      "Test-only technikai fixture; nem elfogadott gyakorlás."
+    ],
+    "essentialElements": [
+      {
+        "id": "sit",
+        "description": "Nem tárgyközpontú éber ülés"
+      }
+    ],
+    "adaptationNotes": [],
+    "prerequisites": []
+  },
+  "attention": {
+    "domains": [
+      "body",
+      "open-field"
+    ],
+    "structures": [
+      "open",
+      "stable"
+    ],
+    "operations": [
+      "sense",
+      "release"
+    ],
+    "intentions": [
+      "presence"
+    ],
+    "breadth": "variable",
+    "resolution": "variable",
+    "load": {
+      "attention": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      },
+      "cognitive": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      },
+      "imaginative": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      },
+      "emotional": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      }
+    },
+    "coveragePairs": [
+      {
+        "domain": "body",
+        "operation": "sense"
+      }
+    ]
+  },
+  "anchors": [],
+  "score": {
+    "entryNodeId": "setting",
+    "closureNodeId": "closure",
+    "earlyClosureNodeId": "early-closure",
+    "nodes": [
+      {
+        "id": "setting",
+        "label": "Setting",
+        "role": "preparation",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Ülj stabilan, a kezeket pihentesd az öledben, a tekinteted legyen lejjebb, lélegezz természetesen.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": "sit",
+        "choices": []
+      },
+      {
+        "id": "sit",
+        "label": "Puszta ülés",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [
+            "upright",
+            "natural-breath"
+          ],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [
+            "release"
+          ],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Ne jelölj ki külön figyelmi tárgyat. A gondolatokat ne kövesd és ne próbáld eltüntetni.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "sit"
+          ],
+          "short": "Csak ülj, éberen, külön tárgy nélkül.",
+          "independent": "Éber ülés, külön tárgy nélkül."
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationSeconds": 900
+        },
+        "events": [
+          {
+            "id": "alert",
+            "at": {
+              "seconds": 300
+            },
+            "required": false,
+            "text": "Maradj éberen ülve.",
+            "visibilitySeconds": 8,
+            "pausePracticeClock": false,
+            "advance": "auto",
+            "soundRole": "reminder"
+          }
+        ],
+        "next": "closure",
+        "choices": []
+      },
+      {
+        "id": "closure",
+        "label": "Lezárás",
+        "role": "closure",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Engedd el a feladatot. Érzékeld a környezeted, lassan mozdulj meg.",
+          "advance": "confirm",
+          "essentialRefs": [],
+          "soundRole": "practiceEnd"
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": null,
+        "choices": []
+      },
+      {
+        "id": "early-closure",
+        "label": "Korábbi lezárás",
+        "role": "closure",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Hagyd abba a gyakorlást, térj vissza a környezetedhez.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": null,
+        "choices": []
+      }
+    ]
+  },
+  "variants": {
+    "durationProfiles": [
+      {
+        "id": "standard",
+        "practiceSeconds": {},
+        "omitSections": [],
+        "edgeOverrides": {},
+        "expectedPracticeSeconds": 900
+      }
+    ],
+    "phraseSets": [],
+    "routeOverrides": []
+  },
+  "preferences": {
+    "durationProfile": {
+      "default": "standard",
+      "allowed": [
+        "standard"
+      ]
+    },
+    "guidance": {
+      "default": "full",
+      "allowed": [
+        "full",
+        "short",
+        "independent"
+      ]
+    },
+    "reminders": {
+      "default": "all",
+      "allowed": [
+        "all",
+        "essential"
+      ],
+      "defaultOverrides": {
+        "guidance:independent": "essential"
+      }
+    },
+    "clock": {
+      "default": "hidden",
+      "allowed": [
+        "hidden",
+        "exact"
+      ]
+    }
+  },
+  "audio": {
+    "background": null,
+    "cueRoles": {
+      "practiceStart": {
+        "cueId": "bells",
+        "repeat": 1
+      },
+      "newAnchor": {
+        "cueId": "windchime",
+        "repeat": 1
+      },
+      "reminder": {
+        "cueId": "singing-bowl-hit",
+        "repeat": 1
+      },
+      "practiceEnd": {
+        "cueId": "bells",
+        "repeat": 1
+      }
+    },
+    "verification": "pending"
+  }
+}

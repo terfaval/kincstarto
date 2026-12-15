@@ -1,0 +1,426 @@
+{
+  "schema": "tamayura.meditation.v1",
+  "identity": {
+    "id": "defusion-fixture",
+    "language": "hu",
+    "title": "Ami továbbúszik",
+    "origin": "modern",
+    "tradition": "Modern világi",
+    "method": "ACT-inspired defúzió",
+    "summary": "Test-only technikai próba, nem publikálható.",
+    "accessibility": "A szakmai és hozzáférhetőségi ellenőrzés még szükséges."
+  },
+  "editorial": {
+    "sourceVerification": "pending",
+    "audioVerification": "pending",
+    "sourceRefs": [],
+    "reviewNotes": [
+      "Test-only technikai fixture; nem elfogadott gyakorlás."
+    ],
+    "essentialElements": [
+      {
+        "id": "notice",
+        "description": "Gondolat észrevétele és nem követése"
+      }
+    ],
+    "adaptationNotes": [
+      "A képi és fogalmi támasz ugyanazon gyakorlat hozzáférhető változata; a verbális út külön jelölt rokon megközelítés, nem azonos technika."
+    ],
+    "prerequisites": []
+  },
+  "attention": {
+    "domains": [
+      "imagery",
+      "thought",
+      "verbal"
+    ],
+    "structures": [
+      "stable",
+      "alternating"
+    ],
+    "operations": [
+      "sense",
+      "release"
+    ],
+    "intentions": [
+      "presence"
+    ],
+    "breadth": "variable",
+    "resolution": "variable",
+    "load": {
+      "attention": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      },
+      "cognitive": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      },
+      "imaginative": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      },
+      "emotional": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      }
+    },
+    "coveragePairs": [
+      {
+        "domain": "imagery",
+        "operation": "sense"
+      }
+    ]
+  },
+  "anchors": [
+    {
+      "id": "stream",
+      "label": "Képzeletbeli patak",
+      "domain": "imagery"
+    },
+    {
+      "id": "thought",
+      "label": "Gondolat",
+      "domain": "thought"
+    },
+    {
+      "id": "name",
+      "label": "Verbális megnevezés",
+      "domain": "verbal"
+    }
+  ],
+  "score": {
+    "entryNodeId": "setting",
+    "closureNodeId": "closure",
+    "earlyClosureNodeId": "early-closure",
+    "nodes": [
+      {
+        "id": "setting",
+        "label": "Setting",
+        "role": "preparation",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Helyezkedj el kényelmesen. Ez nem terápia; ha kellemetlenné válik, fejezd be.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": "visual",
+        "choices": []
+      },
+      {
+        "id": "visual",
+        "label": "Képi támasz",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "stream",
+              "role": "primary"
+            },
+            {
+              "anchorRef": "thought",
+              "role": "secondary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [
+            "sense",
+            "release"
+          ],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Képzelj el egy patakot. A felmerülő gondolatot helyezd egy levélre; nem kell eltüntetned.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "notice"
+          ]
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationSeconds": 480
+        },
+        "events": [],
+        "next": "conceptual",
+        "choices": []
+      },
+      {
+        "id": "conceptual",
+        "label": "Fogalmi támasz",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "stream",
+              "role": "primary"
+            },
+            {
+              "anchorRef": "thought",
+              "role": "secondary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [
+            "sense",
+            "release"
+          ],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Nem szükséges éles kép. Elég a továbbúszó levél gondolata; nem kell eltüntetned a gondolatot.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "notice"
+          ]
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationSeconds": 480
+        },
+        "events": [],
+        "next": "verbal",
+        "choices": []
+      },
+      {
+        "id": "verbal",
+        "label": "Külön verbális változat",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "name",
+              "role": "primary"
+            },
+            {
+              "anchorRef": "thought",
+              "role": "secondary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [
+            "sense",
+            "release"
+          ],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Ha felmerül egy gondolat, nevezd meg magadban: Észreveszem, hogy gondolok valamire. Nem kell eltüntetned.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "notice"
+          ]
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationSeconds": 480
+        },
+        "events": [],
+        "next": "closure",
+        "choices": []
+      },
+      {
+        "id": "closure",
+        "label": "Lezárás",
+        "role": "closure",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Engedd el a feladatot. Érzékeld a környezeted, lassan mozdulj meg.",
+          "advance": "confirm",
+          "essentialRefs": [],
+          "soundRole": "practiceEnd"
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": null,
+        "choices": []
+      },
+      {
+        "id": "early-closure",
+        "label": "Korábbi lezárás",
+        "role": "closure",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "presence"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Hagyd abba a gyakorlást, térj vissza a környezetedhez.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": null,
+        "choices": []
+      }
+    ]
+  },
+  "variants": {
+    "durationProfiles": [
+      {
+        "id": "standard",
+        "practiceSeconds": {},
+        "omitSections": [],
+        "edgeOverrides": {},
+        "expectedPracticeSeconds": 480
+      }
+    ],
+    "phraseSets": [],
+    "routeOverrides": [
+      {
+        "id": "visual",
+        "appliesWhen": {
+          "approach": "visual"
+        },
+        "omitSections": [
+          "conceptual",
+          "verbal"
+        ],
+        "edgeOverrides": {
+          "setting": "visual",
+          "visual": "closure"
+        }
+      },
+      {
+        "id": "conceptual",
+        "appliesWhen": {
+          "approach": "conceptual"
+        },
+        "omitSections": [
+          "visual",
+          "verbal"
+        ],
+        "edgeOverrides": {
+          "setting": "conceptual",
+          "conceptual": "closure"
+        }
+      },
+      {
+        "id": "verbal",
+        "appliesWhen": {
+          "approach": "verbal"
+        },
+        "omitSections": [
+          "visual",
+          "conceptual"
+        ],
+        "edgeOverrides": {
+          "setting": "verbal",
+          "verbal": "closure"
+        }
+      }
+    ]
+  },
+  "preferences": {
+    "durationProfile": {
+      "default": "standard",
+      "allowed": [
+        "standard"
+      ]
+    },
+    "guidance": {
+      "default": "full",
+      "allowed": [
+        "full",
+        "short",
+        "independent"
+      ]
+    },
+    "reminders": {
+      "default": "all",
+      "allowed": [
+        "all",
+        "essential"
+      ],
+      "defaultOverrides": {
+        "guidance:independent": "essential"
+      }
+    },
+    "clock": {
+      "default": "hidden",
+      "allowed": [
+        "hidden",
+        "exact"
+      ]
+    },
+    "approach": {
+      "default": "visual",
+      "allowed": [
+        "visual",
+        "conceptual",
+        "verbal"
+      ]
+    }
+  },
+  "audio": {
+    "background": null,
+    "cueRoles": {
+      "practiceStart": {
+        "cueId": "bells",
+        "repeat": 1
+      },
+      "newAnchor": {
+        "cueId": "windchime",
+        "repeat": 1
+      },
+      "reminder": {
+        "cueId": "singing-bowl-hit",
+        "repeat": 1
+      },
+      "practiceEnd": {
+        "cueId": "bells",
+        "repeat": 1
+      }
+    },
+    "verification": "pending"
+  }
+}

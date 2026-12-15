@@ -1,0 +1,510 @@
+{
+  "schema": "tamayura.meditation.v1",
+  "identity": {
+    "id": "wang-fixture",
+    "language": "hu",
+    "title": "A fény visszatükröződése",
+    "origin": "traditional",
+    "tradition": "Taoista",
+    "method": "Wang Csung-jang nyomán",
+    "summary": "Test-only technikai próba, nem publikálható.",
+    "accessibility": "A szakmai és hozzáférhetőségi ellenőrzés még szükséges."
+  },
+  "editorial": {
+    "sourceVerification": "pending",
+    "audioVerification": "pending",
+    "sourceRefs": [],
+    "reviewNotes": [
+      "Test-only technikai fixture; nem elfogadott gyakorlás."
+    ],
+    "essentialElements": [
+      {
+        "id": "setting",
+        "description": "Testi és érzékszervi előkészítés"
+      },
+      {
+        "id": "focus",
+        "description": "Alsó tan-tien és fény"
+      }
+    ],
+    "adaptationNotes": [
+      "A pontos Taj Csi-kéztartás és a hagyományi forrás ellenőrzése függőben. A ce órája nem kötelező."
+    ],
+    "prerequisites": []
+  },
+  "attention": {
+    "domains": [
+      "body",
+      "breath",
+      "sight",
+      "sound",
+      "imagery"
+    ],
+    "structures": [
+      "layered",
+      "sequential"
+    ],
+    "operations": [
+      "sense",
+      "sustain",
+      "release"
+    ],
+    "intentions": [
+      "collect"
+    ],
+    "breadth": "variable",
+    "resolution": "variable",
+    "load": {
+      "attention": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      },
+      "cognitive": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      },
+      "imaginative": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      },
+      "emotional": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      }
+    },
+    "coveragePairs": [
+      {
+        "domain": "body",
+        "operation": "sense"
+      }
+    ]
+  },
+  "anchors": [
+    {
+      "id": "posture",
+      "label": "Gerinc és ülés",
+      "domain": "body"
+    },
+    {
+      "id": "hands",
+      "label": "Kéztartás",
+      "domain": "body"
+    },
+    {
+      "id": "breath",
+      "label": "Természetes légzés",
+      "domain": "breath"
+    },
+    {
+      "id": "gaze",
+      "label": "Tekintet",
+      "domain": "sight"
+    },
+    {
+      "id": "sounds",
+      "label": "Külső hangok",
+      "domain": "sound"
+    },
+    {
+      "id": "tantien",
+      "label": "Alsó tan-tien",
+      "domain": "body"
+    },
+    {
+      "id": "light",
+      "label": "Fény visszatükröződése",
+      "domain": "imagery"
+    }
+  ],
+  "score": {
+    "entryNodeId": "setting",
+    "closureNodeId": "closure",
+    "earlyClosureNodeId": "early-closure",
+    "nodes": [
+      {
+        "id": "setting",
+        "label": "Setting",
+        "role": "preparation",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "collect"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Ülj stabilan, ruhád legyen kényelmes. A pontos Taj Csi-kéztartás szakmai ellenőrzése még függőben van.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": "body",
+        "choices": []
+      },
+      {
+        "id": "body",
+        "label": "Testi setting",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "posture",
+              "role": "primary"
+            },
+            {
+              "anchorRef": "hands",
+              "role": "maintained-condition"
+            },
+            {
+              "anchorRef": "breath",
+              "role": "background"
+            }
+          ],
+          "maintainedConditions": [
+            "upright",
+            "hands",
+            "tongue"
+          ],
+          "intentions": [
+            "collect"
+          ],
+          "operations": [
+            "sense"
+          ],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "A hátad egyenes, a kezed az öledben, nyelved lazán a szájpadlásnál. Lélegezz természetesen.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "setting"
+          ]
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationSeconds": 60
+        },
+        "events": [],
+        "next": "senses",
+        "choices": []
+      },
+      {
+        "id": "senses",
+        "label": "Érzékszervi setting",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "gaze",
+              "role": "primary"
+            },
+            {
+              "anchorRef": "sounds",
+              "role": "background"
+            },
+            {
+              "anchorRef": "breath",
+              "role": "background"
+            }
+          ],
+          "maintainedConditions": [
+            "upright",
+            "hands",
+            "tongue",
+            "half-open-eyes"
+          ],
+          "intentions": [
+            "collect"
+          ],
+          "operations": [
+            "sense"
+          ],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Engedd le félig a szemhéjadat; a külső hangokat ne kövesd.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationSeconds": 120
+        },
+        "events": [],
+        "next": "tantien",
+        "choices": []
+      },
+      {
+        "id": "tantien",
+        "label": "Alsó tan-tien",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "tantien",
+              "role": "primary"
+            },
+            {
+              "anchorRef": "breath",
+              "role": "background"
+            }
+          ],
+          "maintainedConditions": [
+            "upright",
+            "hands",
+            "tongue",
+            "half-open-eyes"
+          ],
+          "intentions": [
+            "collect"
+          ],
+          "operations": [
+            "sustain"
+          ],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Időzz az alhas belső terénél, különleges érzetet nem kell keresned.",
+          "advance": "confirm",
+          "essentialRefs": [],
+          "soundRole": "newAnchor"
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationSeconds": 180
+        },
+        "events": [],
+        "next": "reflection",
+        "choices": []
+      },
+      {
+        "id": "reflection",
+        "label": "Fény visszatükröződése",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "tantien",
+              "role": "primary"
+            },
+            {
+              "anchorRef": "light",
+              "role": "secondary"
+            },
+            {
+              "anchorRef": "breath",
+              "role": "background"
+            },
+            {
+              "anchorRef": "posture",
+              "role": "maintained-condition"
+            },
+            {
+              "anchorRef": "hands",
+              "role": "maintained-condition"
+            },
+            {
+              "anchorRef": "gaze",
+              "role": "maintained-condition"
+            },
+            {
+              "anchorRef": "sounds",
+              "role": "background"
+            }
+          ],
+          "maintainedConditions": [
+            "upright",
+            "hands",
+            "tongue",
+            "half-open-eyes"
+          ],
+          "intentions": [
+            "collect"
+          ],
+          "operations": [
+            "sustain",
+            "release"
+          ],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Mintha az előtted lévő fény az alsó tan-tienben tükröződne. Ne erőltesd a képzetet.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "focus"
+          ]
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationSeconds": 540
+        },
+        "events": [
+          {
+            "id": "setting-check",
+            "at": {
+              "seconds": 180
+            },
+            "required": false,
+            "text": "Ellenőrizd a tartást, a kezet, a nyelvet és a szemhéjat, majd térj vissza a tan-tienhez.",
+            "visibilitySeconds": 8,
+            "pausePracticeClock": false,
+            "advance": "auto",
+            "soundRole": "reminder"
+          },
+          {
+            "id": "natural-breath",
+            "at": {
+              "seconds": 360
+            },
+            "required": false,
+            "text": "Lélegezz természetesen.",
+            "visibilitySeconds": 8,
+            "pausePracticeClock": false,
+            "advance": "auto",
+            "soundRole": "reminder"
+          }
+        ],
+        "next": "closure",
+        "choices": []
+      },
+      {
+        "id": "closure",
+        "label": "Lezárás",
+        "role": "closure",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "collect"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Engedd el a feladatot. Érzékeld a környezeted, lassan mozdulj meg.",
+          "advance": "confirm",
+          "essentialRefs": [],
+          "soundRole": "practiceEnd"
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": null,
+        "choices": []
+      },
+      {
+        "id": "early-closure",
+        "label": "Korábbi lezárás",
+        "role": "closure",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "collect"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Hagyd abba a gyakorlást, térj vissza a környezetedhez.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": null,
+        "choices": []
+      }
+    ]
+  },
+  "variants": {
+    "durationProfiles": [
+      {
+        "id": "standard",
+        "practiceSeconds": {},
+        "omitSections": [],
+        "edgeOverrides": {},
+        "expectedPracticeSeconds": 900
+      }
+    ],
+    "phraseSets": [],
+    "routeOverrides": []
+  },
+  "preferences": {
+    "durationProfile": {
+      "default": "standard",
+      "allowed": [
+        "standard"
+      ]
+    },
+    "guidance": {
+      "default": "full",
+      "allowed": [
+        "full",
+        "short",
+        "independent"
+      ]
+    },
+    "reminders": {
+      "default": "all",
+      "allowed": [
+        "all",
+        "essential"
+      ],
+      "defaultOverrides": {
+        "guidance:independent": "essential"
+      }
+    },
+    "clock": {
+      "default": "hidden",
+      "allowed": [
+        "hidden",
+        "exact"
+      ]
+    }
+  },
+  "audio": {
+    "background": null,
+    "cueRoles": {
+      "practiceStart": {
+        "cueId": "bells",
+        "repeat": 1
+      },
+      "newAnchor": {
+        "cueId": "windchime",
+        "repeat": 1
+      },
+      "reminder": {
+        "cueId": "singing-bowl-hit",
+        "repeat": 1
+      },
+      "practiceEnd": {
+        "cueId": "bells",
+        "repeat": 1
+      }
+    },
+    "verification": "pending"
+  }
+}

@@ -1,0 +1,319 @@
+{
+  "schema": "tamayura.meditation.v1",
+  "identity": {
+    "id": "zuowang-fixture",
+    "language": "hu",
+    "title": "A dolgok elengedése",
+    "origin": "traditional",
+    "tradition": "Taoista",
+    "method": "Zuowang – bevezető adaptáció",
+    "summary": "Test-only technikai próba, nem publikálható.",
+    "accessibility": "A szakmai és hozzáférhetőségi ellenőrzés még szükséges."
+  },
+  "editorial": {
+    "sourceVerification": "pending",
+    "audioVerification": "pending",
+    "sourceRefs": [],
+    "reviewNotes": [
+      "Test-only technikai fixture; nem elfogadott gyakorlás."
+    ],
+    "essentialElements": [
+      {
+        "id": "release",
+        "description": "A szándékos horgony elengedése"
+      }
+    ],
+    "adaptationNotes": [
+      "Bevezető adaptáció, nem a teljes történeti út."
+    ],
+    "prerequisites": []
+  },
+  "attention": {
+    "domains": [
+      "breath",
+      "open-field"
+    ],
+    "structures": [
+      "dissolving",
+      "open"
+    ],
+    "operations": [
+      "sense",
+      "release"
+    ],
+    "intentions": [
+      "release"
+    ],
+    "breadth": "variable",
+    "resolution": "variable",
+    "load": {
+      "attention": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      },
+      "cognitive": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      },
+      "imaginative": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      },
+      "emotional": {
+        "level": "variable",
+        "note": "Technikai próba, nem személyes képességmérés."
+      }
+    },
+    "coveragePairs": [
+      {
+        "domain": "breath",
+        "operation": "sense"
+      }
+    ]
+  },
+  "anchors": [
+    {
+      "id": "breath",
+      "label": "Természetes légzés",
+      "domain": "breath"
+    }
+  ],
+  "score": {
+    "entryNodeId": "setting",
+    "closureNodeId": "closure",
+    "earlyClosureNodeId": "early-closure",
+    "nodes": [
+      {
+        "id": "setting",
+        "label": "Setting",
+        "role": "preparation",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "release"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Helyezkedj el nyugodtan, stabilan ülve.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": "breath",
+        "choices": []
+      },
+      {
+        "id": "breath",
+        "label": "Átmeneti támasz",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "breath",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "release"
+          ],
+          "operations": [
+            "sense"
+          ],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Figyeld a természetes légzésedet.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationSeconds": 300
+        },
+        "events": [],
+        "next": "release",
+        "choices": []
+      },
+      {
+        "id": "release",
+        "label": "A horgony elengedése",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "release"
+          ],
+          "operations": [
+            "release"
+          ],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Már a légzést sem kell külön követned. A felmerülő gondolatokat ne folytasd szándékosan.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "release"
+          ],
+          "soundRole": "newAnchor"
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationSeconds": 900
+        },
+        "events": [
+          {
+            "id": "release-expectation",
+            "at": {
+              "seconds": 300
+            },
+            "required": false,
+            "text": "A különleges állapotra való várakozást sem kell fenntartanod.",
+            "visibilitySeconds": 8,
+            "pausePracticeClock": false,
+            "advance": "auto",
+            "soundRole": "reminder"
+          }
+        ],
+        "next": "closure",
+        "choices": []
+      },
+      {
+        "id": "closure",
+        "label": "Lezárás",
+        "role": "closure",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "release"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Engedd el a feladatot. Érzékeld a környezeted, lassan mozdulj meg.",
+          "advance": "confirm",
+          "essentialRefs": [],
+          "soundRole": "practiceEnd"
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": null,
+        "choices": []
+      },
+      {
+        "id": "early-closure",
+        "label": "Korábbi lezárás",
+        "role": "closure",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "release"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Hagyd abba a gyakorlást, térj vissza a környezetedhez.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": null,
+        "choices": []
+      }
+    ]
+  },
+  "variants": {
+    "durationProfiles": [
+      {
+        "id": "standard",
+        "practiceSeconds": {},
+        "omitSections": [],
+        "edgeOverrides": {},
+        "expectedPracticeSeconds": 1200
+      }
+    ],
+    "phraseSets": [],
+    "routeOverrides": []
+  },
+  "preferences": {
+    "durationProfile": {
+      "default": "standard",
+      "allowed": [
+        "standard"
+      ]
+    },
+    "guidance": {
+      "default": "full",
+      "allowed": [
+        "full",
+        "short",
+        "independent"
+      ]
+    },
+    "reminders": {
+      "default": "all",
+      "allowed": [
+        "all",
+        "essential"
+      ],
+      "defaultOverrides": {
+        "guidance:independent": "essential"
+      }
+    },
+    "clock": {
+      "default": "hidden",
+      "allowed": [
+        "hidden",
+        "exact"
+      ]
+    }
+  },
+  "audio": {
+    "background": null,
+    "cueRoles": {
+      "practiceStart": {
+        "cueId": "bells",
+        "repeat": 1
+      },
+      "newAnchor": {
+        "cueId": "windchime",
+        "repeat": 1
+      },
+      "reminder": {
+        "cueId": "singing-bowl-hit",
+        "repeat": 1
+      },
+      "practiceEnd": {
+        "cueId": "bells",
+        "repeat": 1
+      }
+    },
+    "verification": "pending"
+  }
+}

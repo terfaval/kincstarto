@@ -1,0 +1,585 @@
+{
+  "schema": "tamayura.meditation.v1",
+  "identity": {
+    "id": "impermanence-fixture",
+    "language": "hu",
+    "title": "Semmi sem marad ugyanaz",
+    "origin": "traditional",
+    "tradition": "Tibeti buddhizmus",
+    "method": "Analitikus mulandóság-meditáció (technikai próba)",
+    "summary": "Technikai próba, nem publikálható.",
+    "accessibility": "Ülve; hétköznapi, nem megrázó példával."
+  },
+  "editorial": {
+    "sourceVerification": "pending",
+    "audioVerification": "pending",
+    "sourceRefs": [],
+    "reviewNotes": [
+      "Test-only technikai fixture; szakmai review függőben."
+    ],
+    "essentialElements": [
+      {
+        "id": "inquiry",
+        "description": "Vizsgálódás a változásról"
+      },
+      {
+        "id": "stabilize",
+        "description": "Csendes időzés a megértésnél"
+      }
+    ],
+    "adaptationNotes": [
+      "A visszatérés előre kibontott, legfeljebb két alternatív példával. Nem szakmailag elfogadott gyakorlás."
+    ],
+    "prerequisites": []
+  },
+  "attention": {
+    "domains": [
+      "concept"
+    ],
+    "structures": [
+      "alternating"
+    ],
+    "operations": [
+      "investigate",
+      "stabilize"
+    ],
+    "intentions": [
+      "insight"
+    ],
+    "breadth": "variable",
+    "resolution": "variable",
+    "load": {
+      "attention": {
+        "level": "low",
+        "note": "Technikai tesztbesorolás."
+      },
+      "cognitive": {
+        "level": "low",
+        "note": "Technikai tesztbesorolás."
+      },
+      "imaginative": {
+        "level": "low",
+        "note": "Technikai tesztbesorolás."
+      },
+      "emotional": {
+        "level": "low",
+        "note": "Technikai tesztbesorolás."
+      }
+    },
+    "coveragePairs": [
+      {
+        "domain": "concept",
+        "operation": "investigate"
+      },
+      {
+        "domain": "concept",
+        "operation": "stabilize"
+      }
+    ]
+  },
+  "anchors": [
+    {
+      "id": "change",
+      "label": "Változás",
+      "domain": "concept"
+    }
+  ],
+  "score": {
+    "entryNodeId": "setting",
+    "closureNodeId": "closure",
+    "earlyClosureNodeId": "early-closure",
+    "nodes": [
+      {
+        "id": "setting",
+        "label": "Megérkezés",
+        "role": "preparation",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "insight"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Ülj stabilan, lélegezz természetesen.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": "question",
+        "choices": []
+      },
+      {
+        "id": "question-context",
+        "label": "Körülmények",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "change",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "insight"
+          ],
+          "operations": [
+            "investigate"
+          ],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Gondolj egy hétköznapi dolog feltételeire.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "inquiry"
+          ]
+        },
+        "persistentContent": {
+          "type": "text",
+          "lines": [
+            "Mitől függ, hogy ez a dolog ilyen marad?"
+          ]
+        },
+        "practice": {
+          "mode": "selfPaced",
+          "advanceLabel": "Tovább"
+        },
+        "events": [],
+        "next": "question",
+        "choices": []
+      },
+      {
+        "id": "question",
+        "label": "Kérdés",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "change",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "insight"
+          ],
+          "operations": [
+            "investigate"
+          ],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Idézz fel egy egyszerű változást.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "inquiry"
+          ]
+        },
+        "persistentContent": {
+          "type": "text",
+          "lines": [
+            "Mi változott azóta?"
+          ]
+        },
+        "practice": {
+          "mode": "selfPaced",
+          "advanceLabel": "Tovább"
+        },
+        "events": [],
+        "next": "stabilization",
+        "choices": [
+          {
+            "label": "Tovább",
+            "target": "stabilization",
+            "when": "afterPractice"
+          },
+          {
+            "label": "Másik támpontot kérek",
+            "target": "alternative",
+            "when": "afterPractice"
+          }
+        ]
+      },
+      {
+        "id": "alternative",
+        "label": "Másik támpont",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "change",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "insight"
+          ],
+          "operations": [
+            "investigate"
+          ],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Ha nehéz felidézni valamit, nézz egy tárgyra.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": {
+          "type": "text",
+          "lines": [
+            "Miben változott egy hétköznapi tárgy?"
+          ]
+        },
+        "practice": {
+          "mode": "selfPaced",
+          "advanceLabel": "Tovább"
+        },
+        "events": [],
+        "next": "stabilization",
+        "choices": [
+          {
+            "label": "Tovább",
+            "target": "stabilization",
+            "when": "afterPractice"
+          },
+          {
+            "label": "Vissza a kérdéshez",
+            "target": "question-return",
+            "when": "afterPractice"
+          }
+        ]
+      },
+      {
+        "id": "question-return",
+        "label": "Visszatérés",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "change",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "insight"
+          ],
+          "operations": [
+            "investigate"
+          ],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Térj vissza az eredeti kérdéshez.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": {
+          "type": "text",
+          "lines": [
+            "Mi változott azóta?"
+          ]
+        },
+        "practice": {
+          "mode": "selfPaced",
+          "advanceLabel": "Tovább"
+        },
+        "events": [],
+        "next": "stabilization",
+        "choices": [
+          {
+            "label": "Tovább",
+            "target": "stabilization",
+            "when": "afterPractice"
+          },
+          {
+            "label": "Még egy egyszerűbb példa",
+            "target": "alternative-last",
+            "when": "afterPractice"
+          }
+        ]
+      },
+      {
+        "id": "alternative-last",
+        "label": "Utolsó alternatíva",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "change",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "insight"
+          ],
+          "operations": [
+            "investigate"
+          ],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Gondolj egy növény változására.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": {
+          "type": "text",
+          "lines": [
+            "Mi változik rajta?"
+          ]
+        },
+        "practice": {
+          "mode": "selfPaced",
+          "advanceLabel": "Tovább"
+        },
+        "events": [],
+        "next": "stabilization",
+        "choices": []
+      },
+      {
+        "id": "stabilization",
+        "label": "Csendes időzés",
+        "role": "practice",
+        "attentionState": {
+          "anchors": [
+            {
+              "anchorRef": "change",
+              "role": "primary"
+            }
+          ],
+          "maintainedConditions": [],
+          "intentions": [
+            "insight"
+          ],
+          "operations": [
+            "stabilize"
+          ],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Időzz el annál, amit megértettél; nem kell új példát keresned.",
+          "advance": "confirm",
+          "essentialRefs": [
+            "stabilize"
+          ]
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "timed",
+          "durationSeconds": 120
+        },
+        "events": [],
+        "next": "closure",
+        "choices": []
+      },
+      {
+        "id": "closure",
+        "label": "Lezárás",
+        "role": "closure",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "insight"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Engedd el a vizsgálódást, érezd a tested.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": null,
+        "choices": []
+      },
+      {
+        "id": "early-closure",
+        "label": "Korábbi lezárás",
+        "role": "closure",
+        "attentionState": {
+          "anchors": [],
+          "maintainedConditions": [],
+          "intentions": [
+            "insight"
+          ],
+          "operations": [],
+          "breadth": "variable",
+          "resolution": "variable"
+        },
+        "intro": {
+          "full": "Hagyd abba a vizsgálódást és térj vissza a környezetedhez.",
+          "advance": "confirm",
+          "essentialRefs": []
+        },
+        "persistentContent": null,
+        "practice": {
+          "mode": "none"
+        },
+        "events": [],
+        "next": null,
+        "choices": []
+      }
+    ]
+  },
+  "variants": {
+    "durationProfiles": [
+      {
+        "id": "standard",
+        "practiceSeconds": {},
+        "omitSections": [],
+        "edgeOverrides": {},
+        "expectedPracticeSeconds": 120
+      }
+    ],
+    "phraseSets": [],
+    "routeOverrides": [
+      {
+        "id": "change",
+        "appliesWhen": {
+          "questions": "change"
+        },
+        "omitSections": [
+          "question-context"
+        ],
+        "edgeOverrides": {
+          "setting": "question"
+        }
+      },
+      {
+        "id": "context",
+        "appliesWhen": {
+          "questions": "context"
+        },
+        "omitSections": [
+          "question",
+          "alternative",
+          "question-return",
+          "alternative-last"
+        ],
+        "edgeOverrides": {
+          "setting": "question-context",
+          "question-context": "stabilization"
+        }
+      },
+      {
+        "id": "both",
+        "appliesWhen": {
+          "questions": "both"
+        },
+        "omitSections": [],
+        "edgeOverrides": {
+          "setting": "question-context"
+        }
+      }
+    ],
+    "selectionGroups": [
+      {
+        "id": "questions",
+        "kind": "subset",
+        "preferenceKey": "questions",
+        "members": [
+          "question-context",
+          "question"
+        ],
+        "minimumSelected": 1,
+        "maximumSelected": 2,
+        "options": [
+          {
+            "id": "change",
+            "label": "Változás",
+            "selectedNodeIds": [
+              "question"
+            ]
+          },
+          {
+            "id": "context",
+            "label": "Körülmények",
+            "selectedNodeIds": [
+              "question-context"
+            ]
+          },
+          {
+            "id": "both",
+            "label": "Mindkettő",
+            "selectedNodeIds": [
+              "question-context",
+              "question"
+            ]
+          }
+        ],
+        "integrationNodeId": "stabilization"
+      }
+    ]
+  },
+  "preferences": {
+    "durationProfile": {
+      "default": "standard",
+      "allowed": [
+        "standard"
+      ]
+    },
+    "guidance": {
+      "default": "full",
+      "allowed": [
+        "full",
+        "short",
+        "independent"
+      ]
+    },
+    "reminders": {
+      "default": "all",
+      "allowed": [
+        "all",
+        "essential"
+      ],
+      "defaultOverrides": {
+        "guidance:independent": "essential"
+      }
+    },
+    "clock": {
+      "default": "hidden",
+      "allowed": [
+        "hidden",
+        "exact"
+      ]
+    },
+    "questions": {
+      "default": "change",
+      "allowed": [
+        "change",
+        "context",
+        "both"
+      ]
+    }
+  },
+  "audio": {
+    "background": null,
+    "cueRoles": {},
+    "verification": "pending"
+  }
+}
