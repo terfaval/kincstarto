@@ -39,9 +39,10 @@ export default async function YasuragiCataloguePage() {
     try { practices = orderPublicPractices(await listCurrentPublicPractices(), phase); }
     catch { unavailable = true; }
   }
-  // Only the featured row needs media resolution; use the same gated readers as the detail page.
-  const featured = practices[0];
-  if (featured) {
+  // Resolve each card through the same gated readers, in bounded batches.
+  for (let start = 0; start < practices.length; start += 6) {
+    await Promise.all(practices.slice(start, start + 6).map(async (featured, offset) => {
+    const index = start + offset;
     try {
       const v2 = mode === "local" && isAdmin ? await readLocalKclAcceptedV2(featured.practiceId)
         : v2Ids.has(featured.practiceId) ? await readRepoKclV2Practice(process.cwd(), featured.practiceId) : null;
@@ -49,13 +50,14 @@ export default async function YasuragiCataloguePage() {
         const report = inspectPracticeV2(v2.script, { poses: v2.poses }).report;
         const ids = [...(v2.script.catalogue.featuredPoseIds ?? []), ...report.requiredPoseIds, ...report.optionalPoseIds];
         const pose = ids.map(id => Object.hasOwn(v2.poses, id) ? v2.poses[id] : undefined).find(p => p?.imageUrl.startsWith("/") && !p.imageUrl.startsWith("//"));
-        if (pose) practices[0] = { ...featured, heroPose: { name: pose.name, imageUrl: pose.imageUrl } };
+        if (pose) practices[index] = { ...featured, heroPose: { name: pose.name, imageUrl: pose.imageUrl } };
       } else if (mode !== "local" && !v2Ids.has(featured.practiceId)) {
         const release = mode === "repo" ? await readRepoKclV1Practice(process.cwd(), featured.practiceId) : await readCurrentPublicPractice(featured.practiceId);
         const pose = release?.releaseId === featured.releaseId ? Object.values(release.poses).find(p => p.imageUrl.startsWith("/") && !p.imageUrl.startsWith("//")) : undefined;
-        if (pose) practices[0] = { ...featured, heroPose: { name: pose.name, imageUrl: pose.imageUrl } };
+        if (pose) practices[index] = { ...featured, heroPose: { name: pose.name, imageUrl: pose.imageUrl } };
       }
-    } catch { /* Optional hero media must not make the catalogue unavailable. */ }
+    } catch { /* Optional card media must not make the catalogue unavailable. */ }
+    }));
   }
   return <>
     <YasuragiCatalogue practices={practices} phase={phase} isAdmin={isAdmin} showGuide unavailable={unavailable} partialUnavailable={partialUnavailable}/>

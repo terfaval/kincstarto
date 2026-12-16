@@ -12,3 +12,14 @@ test("P04: authored cover and unframed pose, no ambient duplication", () => {
  assert.doesNotMatch(css, /background-image: var\(--y-brand-image\)/);
  assert.match(css, /\.heroPose[^}]*object-fit: contain/);
 });
+
+test("P05: each card uses gated pose media and desktop shortcuts overlap", () => {
+ const page = read("src/app/yasuragi/page.tsx");
+ const ui = read("src/features/yasuragi/components/YasuragiCatalogue.tsx");
+ const media = read("src/features/yasuragi/components/YasuragiPracticeMedia.tsx");
+ const css = read("src/features/yasuragi/styles/YasuragiCatalogue.module.css");
+ assert.match(page, /practices\.slice\(start, start \+ 6\)/);
+ assert.match(ui, /coverPose=\{practice.heroPose\}/);
+ assert.match(media, /failedPose !== poseUrl/);
+ assert.match(css, /margin-top: -42px/);
+});

@@ -11,9 +11,10 @@ type Props = {
   title: string;
   durationSec: number;
   actions: ReactNode;
-  /** Approved public summaries have no cover/pose fields yet; never derive them from private drafts. */
+  /** Public media must be resolved at the approved read boundary. */
   mode: "public" | "private";
   coverUrl?: string | null;
+  coverPose?: { name: string; imageUrl: string };
   statusLabel?: string;
   accent?: 0 | 1 | 2 | 3;
   featuredPoseIds?: readonly string[];
@@ -24,7 +25,7 @@ type Props = {
 
 /** One strictly presentation-only card for approved public summaries and protected v2 drafts. */
 export default function YasuragiPracticeCard({
-  title, durationSec, actions, mode, coverUrl = null, statusLabel, accent = 0,
+  title, durationSec, actions, mode, coverUrl = null, statusLabel, accent = 0, coverPose,
   featuredPoseIds, poses = {}, posePreviewsUnavailable = false, detail,
 }: Props) {
   const duration = mode === "private"
@@ -32,7 +33,7 @@ export default function YasuragiPracticeCard({
     : `${Math.round(durationSec / 60)} perc`;
   return <article className={`${styles.card} ${mode === "public" ? styles.publicCard : styles.privateCard}`}>
     <YasuragiCoverMedia coverUrl={coverUrl} title={title} statusLabel={statusLabel}
-      decorative={!coverUrl && mode === "public"} artVariant={accent} />
+      coverPose={coverPose} decorative={!coverUrl && mode === "public"} artVariant={accent} />
     <div className={styles.body}>
       <h3 className={styles.title}>{title}</h3>
       <span className={styles.duration}><Clock3 size={16} aria-hidden="true" /> {mode === "private" ? "Becsült idő: " : ""}{duration}</span>

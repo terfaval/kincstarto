@@ -124,3 +124,14 @@
 .quickCard { box-shadow: none; }
 .catalogueSection { border: 0; background: transparent; padding: 12px 0; }
 @media (max-width: 740px) { :global([data-catalogue-hero="true"]) .hero { min-height: 0; padding: 88px 12px 16px; } .heroPose { grid-column: 1; height: 220px; } }
+
+/* P05: shortcuts bridge the painting and paper without covering hero content. */
+.quickCard { min-height: 84px; padding: 14px 16px; }
+.quickCard strong { font-size: clamp(16px,1.55vw,22px); }
+.quickCard:disabled { opacity: 1; background: color-mix(in srgb,var(--y-panel) 92%,var(--y-soft)); color: var(--y-dim); }
+@media (min-width: 741px) {
+  :global([data-catalogue-hero="true"]) .hero { padding-bottom: 66px; }
+  :global([data-catalogue-hero="true"]) .hero + .quickSelect { margin-top: -42px; margin-bottom: 24px; }
+  .quickCard { box-shadow: 0 8px 18px rgba(34,36,23,.12); }
+}
+@media (max-width: 740px) { .quickCard { min-height: 76px; } }

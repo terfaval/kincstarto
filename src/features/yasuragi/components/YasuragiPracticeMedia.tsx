@@ -5,17 +5,21 @@ import styles from "../styles/YasuragiPracticeMedia.module.css";
 
 type PoseVisual = { id: string; name: string; imageUrl: string | null };
 /** Presentation-only: callers must resolve cover permissions on their own boundary. */
-export function YasuragiCoverMedia({ coverUrl, title, statusLabel, decorative = false, artVariant = 0 }: {
+export function YasuragiCoverMedia({ coverUrl, title, statusLabel, coverPose, decorative = false, artVariant = 0 }: {
   coverUrl: string | null; title: string; statusLabel?: string;
+  coverPose?: { name: string; imageUrl: string };
   decorative?: boolean; artVariant?: 0 | 1 | 2 | 3;
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [failedPose, setFailedPose] = useState<string | null>(null);
+  const poseUrl = coverPose?.imageUrl;
   const available = Boolean(coverUrl && failedUrl !== coverUrl);
   return <div className={`${styles.cover} ${decorative ? styles.decorative : ""} ${styles[`accent${artVariant}`]}`}>
     <span className={styles.coverPlaceholder} aria-hidden="true" />
     {available ? <img key={coverUrl} className={styles.coverImage} src={coverUrl!} alt="" loading="lazy" onError={() => setFailedUrl(coverUrl)} /> :
       decorative && !coverUrl ? <span className={styles.decorativeEmblem} aria-hidden="true" /> :
       <span className={styles.coverFallback} role="status">{coverUrl ? "Borító nem elérhető" : "Még nincs borító"}</span>}
+    {coverPose && poseUrl && poseUrl.startsWith("/") && !poseUrl.startsWith("//") && failedPose !== poseUrl && <img className={styles.coverPose} src={poseUrl} alt={coverPose.name} loading="lazy" onError={() => setFailedPose(poseUrl)} />}
     {statusLabel && <span className={styles.coverStatus}>{statusLabel}</span>}
     <span className={styles.srOnly}>{available ? "Borító" : "Egyedi borító még nincs"}: {title}</span>
   </div>;

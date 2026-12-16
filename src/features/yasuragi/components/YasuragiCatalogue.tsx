@@ -109,7 +109,7 @@ export default function YasuragiCatalogue({ practices, phase, isAdmin, unavailab
         </div>
         {filtered.length === 0 ? <div className={styles.noResults} role="status"><strong>Most nincs találat.</strong><p>Próbálj rövidebb keresést, vagy töröld a szűrőket.</p></div> :
           <ul className={styles.cards}>{filtered.map((practice) => <li data-guide-anchor="yasuragi-card" key={practice.practiceId} className={styles.cardSlot}>
-            <YasuragiPracticeCard title={practice.title} durationSec={practice.durationSec} coverUrl={practice.coverUrl ?? null}
+            <YasuragiPracticeCard title={practice.title} durationSec={practice.durationSec} coverUrl={practice.coverUrl ?? null} coverPose={practice.heroPose}
               mode="public" accent={visualVariant(practice.practiceId)} statusLabel={preview ? "Privát látványpróba" : undefined}
               actions={preview ? <span className={styles.previewCardAction}>Szemléltető minta</span> : <Link href={`/yasuragi/${encodeURIComponent(practice.practiceId)}`} className={styles.cardLink}>Megnézem <ArrowRight size={16} aria-hidden="true"/></Link>}/>
           </li>)}</ul>}
