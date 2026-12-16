@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read = p => readFileSync(new URL('../'+p, import.meta.url),'utf8');
+const editor = read('src/features/yasuragi/components/YasuragiV2VisualEditor.tsx');
+const css = read('src/features/yasuragi/styles/YasuragiV2VisualEditor.module.css');
+const page = read('src/app/admin/yasuragi/practices/v2/edit/[draftId]/page.tsx');
+test('dashboard uses same mounted editor and native report',()=>{assert.match(editor,/hidden=\{studioView !== "editor"\}/);assert.match(css,/\.workspace\[hidden\]\{display:none!important\}/);assert.match(editor,/report\?\.durationEstimate/);assert.match(editor,/setSelected\(item.id\); setStudioView\("editor"\)/);});
+test('protected saved preview and version navigation retain dirty guard',()=>{assert.match(page,/isAdminRequest/);assert.match(page,/cloudDraftsRequired\(\)/);assert.match(editor,/navAway\(`\/admin\/yasuragi\/practices\/v2\/preview/);assert.match(editor,/navAway\(practiceWorkspaceHref\(savedId \|\| draftId\)\)/);});
+test('cover deep link opens editor and mobile layout exists',()=>{assert.match(editor,/window.location.hash === "#practice-cover"\) setStudioView\("editor"\)/);assert.match(css,/@media\(max-width:420px\)/);});

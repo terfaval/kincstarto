@@ -6,7 +6,7 @@ import { YasuragiAdminFrame } from "@/features/yasuragi/components/YasuragiSurfa
 import { cloudDraftsRequired } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 
 export const metadata: Metadata = {
-  title: "V2 vizuális szerkesztő | Yasuragi Műhely",
+  title: "Practice Studio | Yasuragi",
   robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";
@@ -21,5 +21,5 @@ export default async function YasuragiV2EditPage({ params }: Props) {
   if (cloudDraftsRequired()) notFound();
   const { draftId } = await params;
   if (!DRAFT_ID.test(draftId)) notFound();
-  return <YasuragiAdminFrame backHref="/admin/yasuragi/practices/v2" backLabel="Vissza a Yasuragi Műhelyhez"><YasuragiV2VisualEditor draftId={draftId} /></YasuragiAdminFrame>;
+  return <YasuragiAdminFrame backHref="/admin/yasuragi/practices/v2" backLabel="Vissza a tervezetekhez"><YasuragiV2VisualEditor draftId={draftId} /></YasuragiAdminFrame>;
 }

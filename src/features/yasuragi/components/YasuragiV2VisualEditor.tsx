@@ -332,6 +332,7 @@ function SelfPacedComposer({ node, disabled, onCreate, onCancel }: {
 
 export default function YasuragiV2VisualEditor({ draftId }: { draftId: string }) {
   const [editor, setEditor] = useState<V2EditorHistory | null>(null);
+  const [studioView, setStudioView] = useState<"overview" | "editor">("overview");
   const script = editor?.script ?? null;
   const selected = editor?.selected ?? "catalogue";
   const setSelected = (selection: string | ((previous: string) => string)) => {
@@ -432,8 +433,11 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
   }, [draftId]);
 
   useEffect(() => {
-    if (!loading && window.location.hash === "#practice-cover") document.getElementById("practice-cover")?.scrollIntoView({ block: "start" });
+    if (!loading && window.location.hash === "#practice-cover") setStudioView("editor");
   }, [loading]);
+  useEffect(() => {
+    if (!loading && studioView === "editor" && window.location.hash === "#practice-cover") document.getElementById("practice-cover")?.scrollIntoView({ block: "start" });
+  }, [loading, studioView]);
 
   async function loadFullCatalogue() {
     if (busy || catalogueLoading) return;
@@ -733,7 +737,7 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
     <div onClickCapture={guardNavLinks}><YasuragiWorkshopNav format="v2" compact /></div>
     <header className={styles.header}>
       <div className={styles.headerIdentity}>
-        <span className={styles.eyebrow}>V2 · VIZUÁLIS SZERKESZTŐ</span>
+        <span className={styles.eyebrow}>YASURAGI · PRACTICE STUDIO</span>
         <h1 title={script.title}>{script.title}</h1>
         <details className={styles.sourceDetails}><summary>Tervezet adatai</summary>
           <span>Gyakorlás: {script.practiceId}</span><span>Kiinduló verzió: {draftId}</span>
@@ -759,7 +763,29 @@ export default function YasuragiV2VisualEditor({ draftId }: { draftId: string })
       {report.errors.length > 0 && <ul>{report.errors.slice(0, 12).map((item, i) => <li key={`${item.path}-${i}`}>{item.path}: {item.message}</li>)}</ul>}
       {report.warnings.length > 0 && <details><summary>Figyelmeztetések ({report.warnings.length})</summary><ul>{report.warnings.map((item, i) => <li key={`${item.path}-${i}`}>{item.path}: {item.message}</li>)}</ul></details>}
     </section>}
-    <div className={styles.workspace}>
+    <nav className={styles.studioNav} aria-label="Practice Studio nézetek">
+      <button type="button" aria-pressed={studioView === "overview"} onClick={() => setStudioView("overview")}>Áttekintés</button>
+      <button type="button" aria-pressed={studioView === "editor"} onClick={() => setStudioView("editor")}>Idővonal és szerkesztés</button>
+      <button type="button" onClick={() => { setSelected("catalogue"); setStudioView("editor"); }}>Alapadatok és borító</button>
+      <button type="button" onClick={() => navAway(practiceWorkspaceHref(savedId || draftId))}>Verziók és függőségek</button>
+      <button type="button" onClick={() => navAway(`/admin/yasuragi/practices/v2/preview/${encodeURIComponent(savedId || draftId)}`)}>Mentett verzió lejátszása</button>
+    </nav>
+    {studioView === "overview" && <section className={styles.studioOverview} aria-label="Gyakorlás áttekintése">
+      <div className={styles.studioHero}>
+        {coverPrivatePreviewUrl(script.catalogue.coverAssetId) && <img src={coverPrivatePreviewUrl(script.catalogue.coverAssetId)!} alt={`Borító: ${script.title}`} />}
+        <div><span className={styles.eyebrow}>PRIVÁT MUNKAPÉLDÁNY</span><h2>{script.title}</h2><p>{script.catalogue.summaryShort}</p><button className={styles.primary} type="button" onClick={() => setStudioView("editor")}>Szerkesztés folytatása</button></div>
+      </div>
+      <div className={styles.studioFacts}>
+        <div><small>Egységek összesen</small><strong>{script.nodes.length}</strong></div>
+        <div><small>Becsült tipikus idő</small><strong>{report?.durationEstimate ? SECOND(report.durationEstimate.typicalSec) : "Nincs ellenőrizve"}</strong></div>
+        <div><small>Aktív útvonalak</small><strong>{report?.availableRouteCount ?? "—"}</strong></div>
+        <div><small>Szerkezeti állapot</small><strong>{report ? report.ok ? "Rendben" : "Ellenőrizendő" : "Nincs friss jelentés"}</strong></div>
+      </div>
+      <section className={styles.studioRoute}><h3>Alapfolytatás</h3><p className={styles.hint}>Sorrendi áttekintés, nem időarányos idővonal. A választások és alternatív ágak a szerkesztőben érhetők el.</p>
+        <div>{route?.path.map(item => <button type="button" key={item.id} onClick={() => { setSelected(item.id); setStudioView("editor"); }}><strong>{item.name}</strong><small>{labels[item.type]}</small></button>)}</div>
+      </section>
+    </section>}
+    <div className={styles.workspace} hidden={studioView !== "editor"}>
       <aside ref={timelineRef} className={styles.timeline} aria-label="Gyakorlási idővonal">
         <div className={styles.panelHeader}><h2>Gyakorlási útvonal</h2><small>Alapfolytatás</small></div>
         <button type="button" className={`${styles.unit} ${selected === "catalogue" ? styles.active : ""}`} aria-current={selected === "catalogue" ? "step" : undefined} onClick={() => setSelected("catalogue")}><span>Alapadatok</span><small>Cím · intenzitás · ismertető{changeSummary?.catalogue && <em className={styles.editorChangeMark}> · Módosítva</em>}</small></button>
