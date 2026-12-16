@@ -15,22 +15,32 @@ import {
   type CustomCueId,
   type CustomMeditationCollection,
   type CustomMeditationDraft,
-  type CustomMeditationStage,
 } from "../lib/custom-meditation-types";
+import {
+  editorFromFreeSession, editorFromLegacyPreset, FREE_BACKGROUND_ASSET_ID, freeSessionFromEditor,
+  type FreeEditorDraft, type FreeEditorStage, type FreeEditorOptions,
+} from "../../tamayura/lib/free-session-editor";
+import type { FreeSession } from "../../tamayura/lib/free-session-core";
 import styles from "../styles/custom-meditations.module.css";
 
 type Props = {
   collection: CustomMeditationCollection;
   error: string | null;
+  onClose: () => void;
+} & ({
+  mode: "saved";
   onSave: (draft: CustomMeditationDraft, existingId?: string) => boolean;
   onRemove: (id: string) => boolean;
   onSetDefault: (id: string) => boolean;
-  onClose: () => void;
   onStartRequested: (id?: string) => void;
   createImmediately?: boolean;
-};
+} | {
+  mode: "session";
+  initial: FreeSession;
+  onPrepare: (config: FreeSession) => string | null;
+});
 
-type Editor = { id?: string; draft: CustomMeditationDraft };
+type Editor = { id?: string; draft: FreeEditorDraft };
 
 type StageForm = {
   id: string;
@@ -39,11 +49,12 @@ type StageForm = {
   seconds: string;
   cueId: CustomCueId | "";
   repeats: string;
+  persistentText: string;
 };
 
 const freshDraft = (): CustomMeditationDraft => ({ title: "", stages: [newCustomStage(1)] });
 
-function toStageForm(stage: CustomMeditationStage): StageForm {
+function toStageForm(stage: FreeEditorStage): StageForm {
   return {
     id: stage.id,
     title: stage.title,
@@ -51,10 +62,11 @@ function toStageForm(stage: CustomMeditationStage): StageForm {
     seconds: String(stage.durationSec % 60),
     cueId: stage.cueId ?? "",
     repeats: String(stage.repeats),
+    persistentText: stage.persistentText ?? "",
   };
 }
 
-function validatedStage(form: StageForm): CustomMeditationStage | null {
+function validatedStage(form: StageForm): FreeEditorStage | null {
   const minutes = Number(form.minutes);
   const seconds = Number(form.seconds);
   const repeats = Number(form.repeats);
@@ -70,13 +82,20 @@ function validatedStage(form: StageForm): CustomMeditationStage | null {
     durationSec,
     cueId: form.cueId || null,
     repeats: form.cueId ? repeats : 1,
+    ...(form.persistentText.trim() ? { persistentText: form.persistentText.trim() } : {}),
   };
 }
 
-export default function CustomMeditationsDialog({
-  collection, error, onSave, onRemove, onSetDefault, onClose, onStartRequested, createImmediately = false,
-}: Props) {
-  const [editor, setEditor] = useState<Editor | null>(() => createImmediately ? { draft: freshDraft() } : null);
+export default function CustomMeditationsDialog(props: Props) {
+  const { collection, error, onClose } = props;
+  const sessionOnly = props.mode === "session";
+  const [editor, setEditor] = useState<Editor | null>(() => props.mode === "session"
+    ? { draft: editorFromFreeSession(props.initial).draft }
+    : props.createImmediately ? { draft: freshDraft() } : null);
+  const [sessionOptions, setSessionOptions] = useState<FreeEditorOptions>(() => props.mode === "session"
+    ? editorFromFreeSession(props.initial).options
+    : { openingCue: true, backgroundAssetId: null, clock: "hidden" });
+  const [legacyPickerOpen, setLegacyPickerOpen] = useState(false);
   const [stageForm, setStageForm] = useState<StageForm | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -134,15 +153,20 @@ export default function CustomMeditationsDialog({
     document.body.style.overflow = "hidden";
     dialogRef.current?.focus();
     return () => {
-      previewAudioRef.current?.pause();
+      const audio = previewAudioRef.current;
       previewAudioRef.current = null;
+      if (audio) {
+        audio.onended = null;
+        audio.onerror = null;
+        audio.pause();
+      }
       document.body.style.overflow = oldOverflow;
       previousFocus.current?.focus();
     };
   }, []);
 
   const confirmDiscard = () => {
-    if (!editor) return true;
+    if (!editor || sessionOnly) return true;
     return window.confirm("Elveted a még nem mentett módosításokat?");
   };
 
@@ -158,6 +182,8 @@ export default function CustomMeditationsDialog({
       stopCuePreview();
       setStageForm(null);
       setMessage(null);
+    } else if (sessionOnly) {
+      close();
     } else if (confirmDiscard()) {
       setEditor(null);
       setMessage(null);
@@ -173,6 +199,9 @@ export default function CustomMeditationsDialog({
           stopCuePreview();
           setStageForm(null);
           setMessage(null);
+        } else if (sessionOnly) {
+          stopCuePreview();
+          onClose();
         } else if (editor) {
           if (window.confirm("Elveted a még nem mentett módosításokat?")) {
             setEditor(null);
@@ -182,8 +211,8 @@ export default function CustomMeditationsDialog({
       }
       if (event.key === "Tab" && dialogRef.current) {
         const elements = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex="0"]'
-        ));
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex="0"]'
+        )).filter((element) => element.getClientRects().length > 0);
         if (!elements.length) return;
         const first = elements[0];
         const last = elements[elements.length - 1];
@@ -198,9 +227,10 @@ export default function CustomMeditationsDialog({
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [editor, stageForm, onClose]);
+  }, [editor, stageForm, onClose, sessionOnly]);
 
   const editPreset = (id: string) => {
+    if (sessionOnly) return;
     const preset = collection.presets.find((item) => item.id === id);
     if (!preset) return;
     setEditor({ id: preset.id, draft: { title: preset.title, stages: preset.stages.map((stage) => ({ ...stage })) } });
@@ -208,6 +238,7 @@ export default function CustomMeditationsDialog({
   };
 
   const copyPreset = (id: string) => {
+    if (sessionOnly) return;
     const preset = collection.presets.find((item) => item.id === id);
     if (!preset) return;
     setEditor({ draft: {
@@ -218,9 +249,10 @@ export default function CustomMeditationsDialog({
   };
 
   const removePreset = (id: string) => {
+    if (props.mode !== "saved") return;
     const preset = collection.presets.find((item) => item.id === id);
     if (!preset || !window.confirm(`Törlöd ezt a gyakorlást: „${preset.title}”?`)) return;
-    if (!onRemove(id)) setMessage("A törlés nem sikerült.");
+    if (!props.onRemove(id)) setMessage("A törlés nem sikerült.");
   };
 
   const saveEditor = () => {
@@ -229,7 +261,13 @@ export default function CustomMeditationsDialog({
       setMessage("Adj nevet a gyakorlásnak.");
       return;
     }
-    if (onSave(editor.draft, editor.id)) {
+    if (props.mode === "session") {
+      stopCuePreview();
+      const problem = props.onPrepare(freeSessionFromEditor(editor.draft, sessionOptions));
+      if (problem) setMessage(problem);
+      return;
+    }
+    if (props.onSave(editor.draft, editor.id)) {
       setEditor(null);
       setMessage("A gyakorlás elmentve.");
     } else {
@@ -237,7 +275,29 @@ export default function CustomMeditationsDialog({
     }
   };
 
-  const openStage = (stage: CustomMeditationStage) => {
+  const resetSession = () => {
+    if (props.mode !== "session") return;
+    const { draft, options } = editorFromFreeSession(props.initial);
+    stopCuePreview();
+    setEditor({ draft });
+    setSessionOptions(options);
+    setLegacyPickerOpen(false);
+    setMessage(null);
+  };
+
+  const loadLegacySession = (id: string) => {
+    if (!sessionOnly) return;
+    const preset = collection.presets.find((item) => item.id === id);
+    if (!preset) return;
+    const { draft, options } = editorFromLegacyPreset(preset);
+    stopCuePreview();
+    setEditor({ draft });
+    setSessionOptions(options);
+    setLegacyPickerOpen(false);
+    setMessage(null);
+  };
+
+  const openStage = (stage: FreeEditorStage) => {
     stopCuePreview();
     setStageForm(toStageForm(stage));
     setMessage(null);
@@ -252,7 +312,9 @@ export default function CustomMeditationsDialog({
     }
     setEditor({ ...editor, draft: {
       ...editor.draft,
-      stages: editor.draft.stages.map((item) => item.id === stage.id ? stage : item),
+      stages: editor.draft.stages.some((item) => item.id === stage.id)
+        ? editor.draft.stages.map((item) => item.id === stage.id ? stage : item)
+        : [...editor.draft.stages, stage],
     } });
     stopCuePreview();
     setStageForm(null);
@@ -262,7 +324,7 @@ export default function CustomMeditationsDialog({
   const addStage = () => {
     if (!editor || editor.draft.stages.length >= MAX_STAGES) return;
     const stage = newCustomStage(editor.draft.stages.length + 1);
-    setEditor({ ...editor, draft: { ...editor.draft, stages: [...editor.draft.stages, stage] } });
+    if (!sessionOnly) setEditor({ ...editor, draft: { ...editor.draft, stages: [...editor.draft.stages, stage] } });
     openStage(stage);
   };
 
@@ -280,7 +342,7 @@ export default function CustomMeditationsDialog({
     setEditor({ ...editor, draft: { ...editor.draft, stages: editor.draft.stages.filter((stage) => stage.id !== id) } });
   };
 
-  const title = stageForm ? "Szakasz beállítása" : editor ? (editor.id ? "Meditáció szerkesztése" : "Új meditáció") : "Saját meditációk";
+  const title = stageForm ? "Szakasz beállítása" : sessionOnly ? "Szabad meditáció beállítása" : editor ? (editor.id ? "Meditáció szerkesztése" : "Új meditáció") : "Saját meditációk";
 
   return (
     <div className={styles.backdrop} onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
@@ -344,7 +406,18 @@ export default function CustomMeditationsDialog({
                   </select>
                 </label>
               )}
-              <p className={styles.helper}>A meditációs hangtárból választhatsz. A jelzések legfeljebb 7 másodpercig szólnak. Az ismétlések egymás után következnek, ezért több ütés hosszabb lezárást eredményezhet.</p>
+              {sessionOnly ? (
+                <>
+                  <details className={styles.sessionDetails}>
+                    <summary>Szöveg vagy mantra{stageForm.persistentText.trim() ? " · beállítva" : ""}</summary>
+                    <label className={styles.field}>
+                      <span>A szakasz alatt látható szöveg (opcionális)</span>
+                      <textarea rows={3} maxLength={4000} value={stageForm.persistentText} onChange={(event) => setStageForm({ ...stageForm, persistentText: event.target.value })} />
+                    </label>
+                  </details>
+                  {stageForm.cueId && <p className={styles.helper}>A hangok teljes hosszban szólnak. A köztes jelzés közben a következő szakasz ideje már telik.</p>}
+                </>
+              ) : <p className={styles.helper}>A meditációs hangtárból választhatsz. A jelzések legfeljebb 7 másodpercig szólnak. Az ismétlések egymás után következnek, ezért több ütés hosszabb lezárást eredményezhet.</p>}
             </div>
           ) : editor ? (
             <div className={styles.editorSection}>
@@ -358,7 +431,7 @@ export default function CustomMeditationsDialog({
               </div>
               <div className={styles.presetList}>
                 {editor.draft.stages.map((stage, index) => (
-                  <div key={stage.id} className={styles.stageItem}>
+                  <div key={stage.id} className={styles.stageItem} data-session-only={sessionOnly || undefined}>
                     <button type="button" className={styles.stageMain} onClick={() => openStage(stage)} aria-label={`${stage.title} beállítása`}>
                       <span className={styles.number}>{String(index + 1).padStart(2, "0")}</span>
                       <span className={styles.stageText}>
@@ -367,20 +440,59 @@ export default function CustomMeditationsDialog({
                       </span>
                       <span aria-hidden="true">›</span>
                     </button>
-                    <div className={styles.stageActions}>
+                    {(!sessionOnly || editor.draft.stages.length > 1) && <div className={styles.stageActions}>
                       <button type="button" disabled={index === 0} onClick={() => moveStage(index, -1)} aria-label={`${stage.title} előrébb`}>↑</button>
                       <button type="button" disabled={index === editor.draft.stages.length - 1} onClick={() => moveStage(index, 1)} aria-label={`${stage.title} hátrébb`}>↓</button>
                       <button type="button" disabled={editor.draft.stages.length === 1} onClick={() => deleteStage(stage.id)} aria-label={`${stage.title} törlése`}>×</button>
-                    </div>
+                    </div>}
                   </div>
                 ))}
               </div>
               <button type="button" className={styles.addButton} onClick={addStage} disabled={editor.draft.stages.length >= MAX_STAGES}>
                 + Szakasz hozzáadása
               </button>
-              <p className={styles.helper}>A szakaszok egymás után következnek. Indításkor külön nyitóhang szól. Ez nem része az időzített szakaszoknak.</p>
+              {sessionOnly ? (
+                <>
+                  <details className={styles.sessionDetails}>
+                    <summary>Hang és időjelzés</summary>
+                    <div className={styles.sessionOptions}>
+                      <label className={styles.field}>
+                        <span>Nyitóhang</span>
+                        <select value={sessionOptions.openingCue ? "yes" : "no"} onChange={(event) => setSessionOptions({ ...sessionOptions, openingCue: event.target.value === "yes" })}>
+                          <option value="yes">Bekapcsolva</option><option value="no">Kikapcsolva</option>
+                        </select>
+                      </label>
+                      <label className={styles.field}>
+                        <span>Hangalap</span>
+                        <select value={sessionOptions.backgroundAssetId ?? ""} onChange={(event) => setSessionOptions({ ...sessionOptions, backgroundAssetId: event.target.value || null })}>
+                          <option value="">Csend</option><option value={FREE_BACKGROUND_ASSET_ID}>Mély, nyugodt hangalap</option>
+                        </select>
+                      </label>
+                      <label className={styles.field}>
+                        <span>Szakaszidő jelzése</span>
+                        <select value={sessionOptions.clock} onChange={(event) => setSessionOptions({ ...sessionOptions, clock: event.target.value as FreeEditorOptions["clock"] })}>
+                          <option value="hidden">Rejtett</option><option value="subtle">Finom jelzés</option><option value="exact">Pontos hátralévő idő</option>
+                        </select>
+                      </label>
+                    </div>
+                  </details>
+                  <div className={styles.sessionLinks}>
+                    <button type="button" className={styles.secondaryButton} onClick={resetSession}>Alapbeállítás visszaállítása</button>
+                    {collection.presets.length > 0 && <button type="button" className={styles.secondaryButton} aria-expanded={legacyPickerOpen} onClick={() => setLegacyPickerOpen((open) => !open)}>Korábban mentett gyakorlás</button>}
+                  </div>
+                  {legacyPickerOpen && <div className={styles.presetList}>
+                    {collection.presets.map((preset) => (
+                      <div key={preset.id} className={styles.presetItem}>
+                        <div className={styles.presetInfo}><strong>{preset.title}</strong><span>{formatCustomDuration(durationOfPreset(preset))} · {preset.stages.length} szakasz</span>{collection.defaultId === preset.id && <small className={styles.defaultLabel}>Korábbi alapértelmezett</small>}</div>
+                        <div className={styles.presetActions}><button type="button" onClick={() => loadLegacySession(preset.id)}>Betöltés erre a gyakorlásra</button></div>
+                      </div>
+                    ))}
+                  </div>}
+                  <p className={styles.helper}>A módosítások csak erre a gyakorlásra érvényesek; nem mentjük őket. Az összesített idő a gyakorlási időt mutatja.</p>
+                </>
+              ) : <p className={styles.helper}>A szakaszok egymás után következnek. Indításkor külön nyitóhang szól. Ez nem része az időzített szakaszoknak.</p>}
             </div>
-          ) : (
+          ) : props.mode === "saved" ? (
             <div className={styles.editorSection}>
               {collection.presets.length === 0 ? (
                 <p className={styles.emptyState}>Még nincs saját gyakorlásod.</p>
@@ -394,8 +506,8 @@ export default function CustomMeditationsDialog({
                         {collection.defaultId === preset.id && <small className={styles.defaultLabel}>Alapértelmezett</small>}
                       </div>
                       <div className={styles.presetActions}>
-                        <button type="button" onClick={() => onStartRequested(preset.id)}>Indítás</button>
-                        {collection.defaultId !== preset.id && <button type="button" onClick={() => onSetDefault(preset.id)}>Legyen alapértelmezett</button>}
+                        <button type="button" onClick={() => props.onStartRequested(preset.id)}>Indítás</button>
+                        {collection.defaultId !== preset.id && <button type="button" onClick={() => props.onSetDefault(preset.id)}>Legyen alapértelmezett</button>}
                         <button type="button" onClick={() => editPreset(preset.id)}>Szerkesztés</button>
                         <button type="button" onClick={() => copyPreset(preset.id)} disabled={collection.presets.length >= MAX_PRESETS}>Másolás</button>
                         <button type="button" onClick={() => removePreset(preset.id)} className={styles.deleteButton}>Törlés</button>
@@ -409,7 +521,7 @@ export default function CustomMeditationsDialog({
               </button>
               <p className={styles.helper}>A saját gyakorlásaidat ez a böngésző tárolja. Más eszközön nem jelennek meg. Lejátszás közben hagyd nyitva az oldalt.</p>
             </div>
-          )}
+          ) : null}
           {(message || error) && <p className={styles.feedback} role="status">{message || error}</p>}
         </div>
 
@@ -417,19 +529,19 @@ export default function CustomMeditationsDialog({
           {stageForm ? (
             <>
               <button type="button" className={styles.secondaryButton} onClick={goBack}>Mégse</button>
-              <button type="button" className={styles.primaryButton} onClick={saveStage}>Szakasz mentése</button>
+              <button type="button" className={styles.primaryButton} onClick={saveStage}>{sessionOnly ? "Alkalmazás" : "Szakasz mentése"}</button>
             </>
           ) : editor ? (
             <>
-              <button type="button" className={styles.secondaryButton} onClick={goBack}>Vissza</button>
-              <button type="button" className={styles.primaryButton} onClick={saveEditor}>Gyakorlás mentése</button>
+              <button type="button" className={styles.secondaryButton} onClick={goBack}>{sessionOnly ? "Mégse" : "Vissza"}</button>
+              <button type="button" className={styles.primaryButton} onClick={saveEditor}>{sessionOnly ? "Tovább a gyakorláshoz" : "Gyakorlás mentése"}</button>
             </>
-          ) : (
+          ) : props.mode === "saved" ? (
             <>
               <button type="button" className={styles.secondaryButton} onClick={onClose}>Bezárás</button>
-              {collection.presets.length > 0 && <button type="button" className={styles.primaryButton} onClick={() => onStartRequested()}>Alapértelmezett gyakorlás indítása</button>}
+              {collection.presets.length > 0 && <button type="button" className={styles.primaryButton} onClick={() => props.onStartRequested()}>Alapértelmezett gyakorlás indítása</button>}
             </>
-          )}
+          ) : null}
         </div>
       </div>
     </div>

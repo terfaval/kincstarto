@@ -12,6 +12,6 @@ export default async function MeditationPage() {
   const meditations = await loadMeditations();
   const audioMap = await loadMeditationAudioMap();
   return (
-    <MeditationSpace meditations={meditations} audioMap={audioMap} isAdmin={false} showGuide />
+    <MeditationSpace meditations={meditations} audioMap={audioMap} isAdmin={false} showGuide publicFreeSession />
   );
 }

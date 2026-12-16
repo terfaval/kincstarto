@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import type { PlaybackPlan, PlaybackAudioCatalogue } from "../lib/playback-plan-core";
 import type { PlayerView } from "../lib/player-machine";
@@ -16,7 +16,11 @@ function Clock({ clock }: { clock: NonNullable<PlayerView["clock"]> }) {
     <circle cx="26" cy="26" r="22" pathLength="100" fill="none" stroke="currentColor" strokeWidth="1.7" strokeDasharray={`${fraction * 100} 100`} transform="rotate(-90 26 26)" />
   </svg>;
 }
-function ReturnLink({ href, label }: { href: string; label?: string }) { return <Link prefetch={false} href={href} className={styles.secondary}>{label ?? "Vissza a próbákhoz"}</Link>; }
+function ReturnLink({ href, label, onReturn }: { href: string; label?: string; onReturn?: () => void }) {
+  return onReturn
+    ? <button type="button" className={styles.secondary} onClick={onReturn}>{label ?? "Vissza Tamayurába"}</button>
+    : <Link prefetch={false} href={href} className={styles.secondary}>{label ?? "Vissza a próbákhoz"}</Link>;
+}
 function QuietBead() { return <span className={styles.bead} aria-hidden="true" />; }
 function timedLabel(plan: PlaybackPlan) {
   const { minNominalTimedSeconds: min, maxNominalTimedSeconds: max, hasSelfPaced } = plan.durationSummary;
@@ -30,19 +34,21 @@ function timedLabel(plan: PlaybackPlan) {
 
 /** Reusable, plan-only player. Parent must key by session when replacing a plan.
  * No catalogue access, storage, timers, or method-specific transitions in React. */
-export default function TamayuraPlayer({ plan, catalogue, returnHref }: { plan: PlaybackPlan; catalogue: PlaybackAudioCatalogue; returnHref: string }) {
+export default function TamayuraPlayer({ plan, catalogue, returnHref, onReturn }: { plan: PlaybackPlan; catalogue: PlaybackAudioCatalogue; returnHref: string; onReturn?: () => void }) {
   const [store] = useState(() => createPlayerViewStore(() => createBrowserPlayback(plan, catalogue)));
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
-  if (snapshot.status !== "ready") return <main className={styles.shell} data-phase="loading"><div className={styles.practice}><div className={styles.reading}><div className={styles.center}><QuietBead /><h1>{plan.title}</h1><p role="status">{snapshot.status === "error" ? snapshot.message : "A lejátszó előkészítése…"}</p><ReturnLink href={returnHref} /></div></div></div></main>;
+  const shellRef = useRef<HTMLElement>(null);
+  useEffect(() => { shellRef.current?.focus(); }, []);
+  if (snapshot.status !== "ready") return <main ref={shellRef} tabIndex={-1} className={styles.shell} data-phase="loading"><div className={styles.practice}><div className={styles.reading}><div className={styles.center}><QuietBead /><h1>{plan.title}</h1><p role="status">{snapshot.status === "error" ? snapshot.message : "A lejátszó előkészítése…"}</p><ReturnLink href={returnHref} onReturn={onReturn} /></div></div></div></main>;
   const v = snapshot.view;
   const done = v.phase === "finished" || v.phase === "exited";
   const idle = v.phase === "idle";
   const controls = !done && !idle;
   const command = store.command;
-  return <main className={styles.shell} data-phase={v.phase} data-paused={v.paused}>
+  return <main ref={shellRef} tabIndex={-1} className={styles.shell} data-phase={v.phase} data-paused={v.paused}>
     <header className={styles.header}>
       <span className={styles.brand}><QuietBead /> Tamayura</span>
-      {controls ? <button className={styles.textButton} type="button" onClick={() => command({ type: "exit", run: v.run })}>Kilépés</button> : idle ? <ReturnLink href={returnHref} label="Vissza" /> : null}
+      {controls ? <button className={styles.textButton} type="button" onClick={() => command({ type: "exit", run: v.run })}>Kilépés</button> : idle ? <ReturnLink href={returnHref} onReturn={onReturn} label="Vissza" /> : null}
     </header>
     <div className={styles.practice}>
     <section key={`${v.run}:${v.token}:${v.panels.map((panel) => panel.role).join("-")}`} className={styles.stage} aria-label="Meditáció">
@@ -68,7 +74,7 @@ export default function TamayuraPlayer({ plan, catalogue, returnHref }: { plan: 
       {v.phase !== "exited" && v.audioWarning && <p className={styles.notice} role="status">Egy hang vagy hangalap nem volt elérhető.</p>}
       <div className={styles.actions}>
         {idle && v.canStart && <button className={styles.primary} onClick={() => command({ type: "start", token: v.token })}>Készen állok</button>}
-        {done && <ReturnLink href={returnHref} />}
+        {done && <ReturnLink href={returnHref} onReturn={onReturn} />}
         {v.canResume && <button className={styles.primary} onClick={() => command({ type: "resume", token: v.token })}>Folytatás</button>}
         {!v.paused && v.confirm && <button className={styles.primary} onClick={() => command({ type: "confirm", token: v.token })}>{v.phase === "closure" ? "Befejezem" : "Tovább"}</button>}
         {!v.paused && v.advanceLabel && <button className={styles.primary} onClick={() => command({ type: "advance", token: v.token })}>{v.advanceLabel}</button>}

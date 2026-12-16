@@ -10,7 +10,7 @@ import {
   type CustomMeditationDraft,
   type CustomMeditationPreset,
   type CustomMeditationStage,
-} from "./custom-meditation-types";
+} from "./custom-meditation-types.ts";
 
 export const CUSTOM_MEDITATIONS_STORAGE_KEY = "kincstarto.customMeditations.v1";
 
@@ -35,7 +35,7 @@ function resolveStoredCue(value: unknown): CustomCueId | null | undefined {
   if (value === null) return null;
   if (typeof value !== "string") return undefined;
   const current = CUSTOM_CUES.find((cue) => cue.id === value);
-  return current ? current.id : LEGACY_CUE_MAP[value];
+  return current ? current.id : Object.prototype.hasOwnProperty.call(LEGACY_CUE_MAP, value) ? LEGACY_CUE_MAP[value] : undefined;
 }
 
 function parseStage(raw: unknown): CustomMeditationStage | null {

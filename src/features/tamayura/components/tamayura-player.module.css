@@ -126,3 +126,5 @@
 @media (max-height: 320px) {
   .practice { min-height: 16rem; }
 }
+
+.shell:focus { outline: none; }

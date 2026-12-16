@@ -9,7 +9,7 @@ import {
 } from "../lib/custom-meditation-storage";
 import { MAX_PRESETS, newCustomId, type CustomMeditationCollection, type CustomMeditationDraft } from "../lib/custom-meditation-types";
 
-export function useCustomMeditations() {
+export function useCustomMeditations(readOnly = false) {
   const [collection, setCollection] = useState<CustomMeditationCollection>(EMPTY_CUSTOM_MEDITATIONS);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +27,7 @@ export function useCustomMeditations() {
   }, []);
 
   const commit = useCallback((next: CustomMeditationCollection): boolean => {
-    if (!ready || unsafeStorage) return false;
+    if (readOnly || !ready || unsafeStorage) return false;
     try {
       storeCustomMeditations(next);
       setCollection(next);
@@ -37,7 +37,7 @@ export function useCustomMeditations() {
       setError("A mentés nem sikerült. Ellenőrizd a böngésző tárhelybeállításait.");
       return false;
     }
-  }, [ready, unsafeStorage]);
+  }, [readOnly, ready, unsafeStorage]);
 
   const save = useCallback((draft: CustomMeditationDraft, existingId?: string): boolean => {
     const validated = validateCustomMeditationDraft(draft);
