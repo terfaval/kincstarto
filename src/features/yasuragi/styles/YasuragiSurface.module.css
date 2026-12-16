@@ -149,3 +149,5 @@
 .root[data-catalogue-hero="true"] > .wrap { max-width: none; padding-inline: 0; }
 .root[data-catalogue-hero="true"] > :global(nav[data-room-navigation="yasuragi"]) { z-index: 2; }
 .root[data-catalogue-hero="true"] .footer { margin-inline: clamp(12px,3vw,44px); }
+
+.root[data-catalogue-hero="true"][data-yasuragi-admin-workspace="true"] { padding-top:0; padding-inline:0; }

@@ -8,7 +8,7 @@ type Props = { children: ReactNode; guide?: ReactNode; guideScopeRef?: RefObject
 
 /** Shared public/admin presentation shell. Admin rights change the controls, never the public dataset. */
 export default function YasuragiSurface({ children, guide, guideScopeRef, isAdmin, publicNavigation = false, backHref, backLabel, showOtherSpaces = true, preview = false, previewTheme, rootElement: Root = "main", adminWorkspace = false, catalogueHero = false }: Props) {
-  const brand = <Link href="/yasuragi" className={styles.brand} aria-label="Yasuragi – gyakorlások">
+  const brand = <Link href={adminWorkspace ? "/admin/yasuragi" : "/yasuragi"} className={styles.brand} aria-label="Yasuragi – gyakorlások">
     <span className={styles.brandIcon} aria-hidden="true" />
     <span className={styles.brandText}><strong>Yasuragi</strong><small>Jóga a mindennapi egyensúlyért</small></span>
   </Link>;

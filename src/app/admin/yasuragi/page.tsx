@@ -1,5 +1,8 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { isAdminRequest } from "@/lib/adminAuth";
+import YasuragiV2DraftAdmin from "@/features/yasuragi/components/YasuragiV2DraftAdmin";
+import YasuragiSurface from "@/features/yasuragi/components/YasuragiSurface";
+import { cloudDraftsEnabled, cloudDraftsRequired } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 import type { Metadata } from "next";
 import Link from "next/link";
 import YasuragiPrototype from "@/features/yasuragi/components/YasuragiPrototype";
@@ -9,14 +12,19 @@ import type { PracticeScript } from "@/features/yasuragi/lib/practice-types";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-export const metadata: Metadata = { title: "Yasuragi – belső lejátszópróba" };
+export const metadata: Metadata = { title: "Yasuragi – adminisztráció" };
 export const dynamic = "force-dynamic";
 
 type PageProps = { searchParams: Promise<{ draft?: string; fixture?: string }> };
 export default async function YasuragiPrototypePage({ searchParams }: PageProps) {
   if (!(await isAdminRequest())) redirect("/login");
   const { draft, fixture } = await searchParams;
-  if (!draft && fixture !== "1") redirect("/admin/yasuragi/workshop");
+  if (!draft && fixture !== "1") {
+    if (cloudDraftsRequired() && !cloudDraftsEnabled()) notFound();
+    return <YasuragiSurface isAdmin adminWorkspace catalogueHero rootElement="div" showOtherSpaces={false} backHref="/admin" backLabel="Vissza az adminisztrációhoz">
+      <YasuragiV2DraftAdmin cloudPilot={cloudDraftsEnabled()} catalogueLanding />
+    </YasuragiSurface>;
+  }
   let script: PracticeScript;
   let title = "Földön dolgozás";
   if (draft) {

@@ -122,3 +122,21 @@
 @media(max-width: 540px) { .practiceList { grid-template-columns: 1fr; } .header { padding: 14px; } }
 
 .page .header h1, .page .panel h2, .page .player h2, .page .report h3 { color: var(--text); }
+
+/* T02b: catalogue landing uses the public hero geometry and shared cards. */
+.landing { display:block; padding:0; background:transparent; border-radius:0; }
+.landing > aside[hidden] { display:none; }
+.landing .catalogueMain { margin: 18px clamp(12px,3vw,44px) 0; }
+.landing .header { padding: 12px 0; background:transparent; }
+.landing .panel { background:transparent; border:0; padding:0; }
+.landingLinks { display:flex; flex-wrap:wrap; gap:8px; }
+.landingLinks a { margin-top:0; min-height:44px; }
+.landing .practiceActions button { min-height:44px; }
+@media(max-width:420px) { .landing .catalogueMain { margin-inline:12px; } }
+
+.landing .header[hidden] { display:none; }
+.landing .panel { box-shadow:none; border-radius:0; }
+.landing .catalogueMain { margin-top:0; }
+.landing .panel input[type=search] { max-width:none; border:0; background:transparent; padding:0; }
+.landingUtility { display:flex; gap:16px; flex-wrap:wrap; margin:8px 0 16px; font-size:12px; }
+.landingUtility a { color:var(--y-green); }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
+import { ArrowRight, Plus, Wrench, Search, ExternalLink, SlidersHorizontal } from "lucide-react";
 import type { V2Practice } from "../lib/practice-v2-types";
 import type { V2AuthoringPreflight } from "../lib/practice-v2-authoring-bridge";
 import type { SavedV2AuthoringProject, V2AuthoringProjectSummary } from "../lib/practice-v2-authoring-project";
@@ -19,6 +20,7 @@ import YasuragiPracticeCard from "./YasuragiPracticeCard";
 import { groupV2PracticeDrafts } from "../lib/practice-v2-workshop-groups";
 import { prepareLocalV2Trial, TrialPreparationError } from "../lib/practice-v2-trial-launch";
 import { coverPrivatePreviewUrl } from "../lib/practice-cover-id";
+import catalogueStyles from "../styles/YasuragiCatalogue.module.css";
 import styles from "../styles/YasuragiV2DraftAdmin.module.css";
 
 const API = "/api/admin/yasuragi/practices/v2";
@@ -57,7 +59,7 @@ type KclAcceptance = { sha: string; draftId: string; sourceSha: string; current:
 const minutes = (seconds: number) => `${(seconds / 60).toFixed(1).replace(".", ",")} perc`;
 
 /** Y1c: draft-only technical preview, NOT the public timer/player. */
-export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot = false }: { initialDraftId?: string | null; cloudPilot?: boolean }) {
+export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot = false, catalogueLanding = false }: { initialDraftId?: string | null; cloudPilot?: boolean; catalogueLanding?: boolean }) {
   const initialRouteOpened = useRef(false);
   const [screen, setScreen] = useState<"list" | "import" | "work">(initialDraftId ? "work" : "list");
   const [taskTarget, setTaskTarget] = useState<{ draftId: string; title: string } | null>(null);
@@ -71,6 +73,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot
   const [poses, setPoses] = useState<Record<string, PosePhoto>>({});
   const [items, setItems] = useState<PracticeV2DraftSummary[]>([]);
   const [practiceSearch, setPracticeSearch] = useState("");
+  const [catalogueFilter, setCatalogueFilter] = useState("all");
   const [featuredPoses, setFeaturedPoses] = useState<Record<string, PosePhoto>>({});
   const [posePreviewsUnavailable, setPosePreviewsUnavailable] = useState(false);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -395,12 +398,36 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot
     });
   }
 
-  return <main className={styles.page}>
-    <aside className={styles.catalogueSidebar}><YasuragiWorkshopNav format="v2" cloudPilot={cloudPilot} /></aside>
+  function coverPose(item: PracticeV2DraftSummary) {
+    const pose = item.featuredPoseIds.map(id => featuredPoses[id]).find(p => Boolean(p?.imageUrl));
+    return pose?.imageUrl ? { name: pose.name, imageUrl: pose.imageUrl } : undefined;
+  }
+  const featured = groupV2PracticeDrafts(items, cursor !== null)[0]?.latest;
+  const featuredCover = featured && !cloudPilot ? coverPrivatePreviewUrl(featured.coverAssetId) : null;
+  const featuredPose = featured ? coverPose(featured) : undefined;
+  const [failedHeroImages, setFailedHeroImages] = useState<string[]>([]);
+
+  return <main className={`${styles.page} ${catalogueLanding ? styles.landing : ""}`}>
+    {catalogueLanding && <section className={catalogueStyles.hero} aria-label="Privát gyakorláskatalógus">
+      <div className={catalogueStyles.heroScene} aria-hidden="true">{featuredCover && !failedHeroImages.includes(featuredCover) && <img src={featuredCover} alt="" onError={() => setFailedHeroImages(previous => [...previous, featuredCover])}/>}</div>
+      <div className={catalogueStyles.heroContent}>
+        <div className={catalogueStyles.intro}><span className={catalogueStyles.eyebrow}>Yasuragi · Admin</span><h1>Gyakorlások</h1><p>Gondozd és próbáld ki a privát gyakorlásokat.</p></div>
+        {featured && <div className={catalogueStyles.recommendation}><span className={catalogueStyles.heroTag}>Legfrissebb betöltött tervezet</span><h2>{featured.title}</h2><div className={catalogueStyles.recommendationMeta}>
+          <button className={catalogueStyles.cardLink} type="button" disabled={busy || localSelectionAvailable === null} onClick={() => { void tryPractice(featured); }}>Kipróbálás</button>
+          {!cloudPilot && <Link className={catalogueStyles.cardLink} href={`/admin/yasuragi/practices/v2/edit/${encodeURIComponent(featured.draftId)}`}>Szerkesztés</Link>}
+        </div></div>}
+      </div>
+      {featuredPose && !failedHeroImages.includes(featuredPose.imageUrl) && <img className={catalogueStyles.heroPose} src={featuredPose.imageUrl} alt={featuredPose.name} onError={() => setFailedHeroImages(previous => [...previous, featuredPose.imageUrl])}/>}
+    </section>}
+    {catalogueLanding && <section className={catalogueStyles.quickSelect} aria-label="Admin műveletek">
+      <button className={catalogueStyles.quickCard} disabled={busy} onClick={() => startAuthoring(null)}><span className={catalogueStyles.quickIcon}><Plus size={25}/></span><span><strong>Új gyakorlás</strong><small>Startup / Result</small></span><ArrowRight size={17}/></button>
+      <Link className={catalogueStyles.quickCard} href="/admin/yasuragi/workshop"><span className={catalogueStyles.quickIcon}><Wrench size={25}/></span><span><strong>Műhely</strong><small>Ászanák és eszközök</small></span><ArrowRight size={17}/></Link>
+      <Link className={catalogueStyles.quickCard} href="/yasuragi"><span className={catalogueStyles.quickIcon}><ExternalLink size={25}/></span><span><strong>Publikus katalógus</strong><small>Látogatói nézet</small></span><ArrowRight size={17}/></Link>
+    </section>}
+    <aside hidden={catalogueLanding} className={styles.catalogueSidebar}><YasuragiWorkshopNav format="v2" cloudPilot={cloudPilot} /></aside>
     <div className={styles.catalogueMain}>
-    <header className={styles.header}>
-      <span className={styles.eyebrow}>YASURAGI · MŰHELY</span>
-      <h1>Gyakorlások</h1>
+    <header className={styles.header} hidden={catalogueLanding && screen === "list"}>
+      {catalogueLanding ? <div className={styles.landingLinks}><Link className={styles.previewLink} href="/admin/yasuragi/workshop">Műhely</Link><Link className={styles.previewLink} href="/admin/yasuragi/ui-preview">UI-próba</Link><Link className={styles.previewLink} href="/yasuragi">Publikus katalógus</Link></div> : <><span className={styles.eyebrow}>YASURAGI · MŰHELY</span><h1>Gyakorlások</h1></>}
       <p>{cloudPilot ? "Privát telefonos pilot: kiadott ászanákból új v2 gyakorlás, előellenőrzés és lejátszópróba. A helyi elfogadás külön történik." : "Válassz gyakorlást a gondozáshoz, vagy indíts új alkotói feladatot. A kipróbálás és az elfogadás a kiválasztott verzióhoz tartozik."}</p>
       <div className={styles.workspaceTabs} aria-label="Gyakorlásműhely nézetei">
         <button type="button" aria-pressed={screen === "list"} disabled={busy} onClick={() => setScreen("list")}>Gyakorláskínálat</button>
@@ -477,22 +504,29 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot
         </details>}
       </section>
       <section className={styles.panel} hidden={screen !== "list"}>
-        <div className={styles.row}><h2>Mentett gyakorlások</h2><button type="button" disabled={listBusy} onClick={() => { void loadList(); }}>Frissítés</button></div>
+        {catalogueLanding ? <>
+          <div className={catalogueStyles.sectionHeading}><div><p className={catalogueStyles.eyebrow}>Yasuragi · Admin</p><h2>Gyakorlás-katalógus</h2></div><button className={catalogueStyles.cardLink} disabled={listBusy} onClick={() => { void loadList(); }}>Frissítés</button></div>
+          <div className={catalogueStyles.controls}><label className={catalogueStyles.searchBox}><Search size={20}/><span className={catalogueStyles.visuallyHidden}>Gyakorlás keresése</span><input type="search" value={practiceSearch} onChange={event => setPracticeSearch(event.target.value)} placeholder="Gyakorlás keresése…" /></label><label className={catalogueStyles.selectBox}><SlidersHorizontal size={19}/><span className={catalogueStyles.visuallyHidden}>Időtartam</span><select value={catalogueFilter} onChange={event => setCatalogueFilter(event.target.value)}><option value="all">Bármennyi idő</option><option value="short">Legfeljebb 15 perc</option><option value="medium">16–30 perc</option><option value="long">30 perc felett</option></select></label></div>
+          <div className={styles.landingUtility}><Link href="/admin/yasuragi/practices/v2">Verziók és GPT-feladatok</Link><Link href="/admin/yasuragi/ui-preview">UI-próba</Link></div>
+          {error && <p role="alert">{error}</p>}{listError && <p role="alert">{listError}</p>}
+        </> : <>        <div className={styles.row}><h2>Mentett gyakorlások</h2><button type="button" disabled={listBusy} onClick={() => { void loadList(); }}>Frissítés</button></div>
         <div className={styles.actions}><button type="button" disabled={busy} onClick={() => startAuthoring(null)}>+ Új gyakorlás GPT-vel</button></div>
         {error && <p className={styles.error} role="alert">{error}</p>}
         {listError && <p className={styles.error} role="alert">{listError}</p>}
         <p className={styles.hint}>Privát v2 tervezetek. A borítók és a kiemelt ászanák az Authoring JSON-ból érkeznek; egyik sem jelent publikációt.</p>
         <label>Keresés a betöltött gyakorlások és verziók között <input type="search" value={practiceSearch} onChange={event => setPracticeSearch(event.target.value)} placeholder="Cím, verzió vagy gyakorlásazonosító" /></label>
+</>}
         {cursor && <p className={styles.hint}>A lista további lapokat tartalmaz. A verziótörténet és a legfrissebb jelölés a betöltött tételekre vonatkozik; a teljes történethez töltsd be a további tervezeteket.</p>}
-        <div className={styles.practiceList}>{practiceGroups.map(group => {
+        <div className={catalogueLanding ? catalogueStyles.cards : styles.practiceList}>{practiceGroups.filter(group => !catalogueLanding || catalogueFilter === "all" || (catalogueFilter === "short" ? group.latest.typicalDurationSec <= 900 : catalogueFilter === "medium" ? group.latest.typicalDurationSec > 900 && group.latest.typicalDurationSec <= 1800 : group.latest.typicalDurationSec > 1800)).map(group => {
           const item = group.latest;
           const selected = accepted?.entries[group.practiceId];
           const receipt = acceptances[group.practiceId];
           return <YasuragiPracticeCard key={group.practiceId}
-            mode="private" title={item.title} durationSec={item.typicalDurationSec}
+            mode="private" compact={catalogueLanding} title={item.title} durationSec={item.typicalDurationSec}
             coverUrl={cloudPilot ? null : coverPrivatePreviewUrl(item.coverAssetId)} statusLabel="Privát gyakorlás"
-            featuredPoseIds={item.featuredPoseIds} poses={featuredPoses} posePreviewsUnavailable={posePreviewsUnavailable}
-            detail={<details className={styles.technicalDetails}><summary>Verziók és technikai adatok</summary>
+            coverPose={catalogueLanding ? coverPose(item) : undefined}
+            featuredPoseIds={catalogueLanding ? undefined : item.featuredPoseIds} poses={featuredPoses} posePreviewsUnavailable={posePreviewsUnavailable}
+            detail={catalogueLanding ? undefined : <details className={styles.technicalDetails}><summary>Verziók és technikai adatok</summary>
               <small>{group.practiceId} · {group.historyComplete ? "Legfrissebb szerzői tervezet" : "Legfrissebb betöltött tervezet"}: {item.version}</small>
               <small>{new Date(item.createdAt).toLocaleString("hu-HU")} · {item.draftId} · SHA {item.sha256.slice(0, 12)}</small>
               {localSelectionAvailable && <small>Kipróbálásra kijelölve: {selected ? `${selected.draftId} · SHA ${selected.sourceSha.slice(0, 12)}` : "nincs"}</small>}
@@ -516,7 +550,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot
                 </li>)}</ul>
               </details>
             </details>}
-            actions={<div className={styles.practiceActions}>
+            actions={catalogueLanding ? <><button className={catalogueStyles.cardLink} disabled={busy || localSelectionAvailable === null} onClick={() => { void tryPractice(item); }}>Kipróbálás</button>{!cloudPilot ? <Link className={catalogueStyles.cardLink} href={`/admin/yasuragi/practices/v2/edit/${encodeURIComponent(item.draftId)}`}>Szerkesztés <ArrowRight size={16}/></Link> : <button className={catalogueStyles.cardLink} disabled={busy} onClick={() => { void openDraft(item.draftId); }}>Megnyitás</button>}</> : <div className={styles.practiceActions}>
               <button type="button" disabled={busy} onClick={() => { void openDraft(item.draftId); }}>Megnyitás</button>
               <button type="button" disabled={busy || localSelectionAvailable === null} onClick={() => { void tryPractice(item); }}>Kipróbálás</button>
               <button type="button" disabled={busy} onClick={() => startAuthoring({ draftId: item.draftId, title: item.title })}>GPT-vel átdolgozom</button>

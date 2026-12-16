@@ -21,17 +21,18 @@ type Props = {
   poses?: Readonly<Record<string, PoseVisual>>;
   posePreviewsUnavailable?: boolean;
   detail?: ReactNode;
+  compact?: boolean;
 };
 
 /** One strictly presentation-only card for approved public summaries and protected v2 drafts. */
 export default function YasuragiPracticeCard({
   title, durationSec, actions, mode, coverUrl = null, statusLabel, accent = 0, coverPose,
-  featuredPoseIds, poses = {}, posePreviewsUnavailable = false, detail,
+  featuredPoseIds, poses = {}, posePreviewsUnavailable = false, detail, compact = false,
 }: Props) {
   const duration = mode === "private"
     ? `${(durationSec / 60).toFixed(1).replace(".", ",")} perc`
     : `${Math.round(durationSec / 60)} perc`;
-  return <article className={`${styles.card} ${mode === "public" ? styles.publicCard : styles.privateCard}`}>
+  return <article className={`${styles.card} ${mode === "public" || compact ? styles.publicCard : styles.privateCard}`}>
     <YasuragiCoverMedia coverUrl={coverUrl} title={title} statusLabel={statusLabel}
       coverPose={coverPose} decorative={!coverUrl && mode === "public"} artVariant={accent} />
     <div className={styles.body}>

@@ -135,3 +135,7 @@
   .quickCard { box-shadow: 0 8px 18px rgba(34,36,23,.12); }
 }
 @media (max-width: 740px) { .quickCard { min-height: 76px; } }
+
+.quickCard { text-decoration:none; }
+button.cardLink { border:0; background:transparent; cursor:pointer; padding:0; font-family:inherit; }
+button.cardLink:disabled { opacity:.5; cursor:not-allowed; }
