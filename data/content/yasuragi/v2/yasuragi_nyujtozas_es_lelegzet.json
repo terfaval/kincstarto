@@ -1,0 +1,561 @@
+{
+  "format": "kcl.yasuragi.public-v2.v2",
+  "practiceId": "yasuragi_nyujtozas_es_lelegzet",
+  "script": {
+    "format": "yasuragi.practice.v2",
+    "status": "draft",
+    "version": "0.3-draft",
+    "practiceId": "yasuragi_nyujtozas_es_lelegzet",
+    "title": "Nyújtózás és lélegzet",
+    "locale": "hu-HU",
+    "catalogue": {
+      "summaryShort": "Kíméletes gerincmozgások és előrenyújtózás, majd nyugodt megpihenés. Fedezd fel a mellkas, a vállöv és a bordák mozgását a saját légzésritmusodban. Négykézláb és térdelve végzett szakaszokat is tartalmaz.",
+      "intensity": "gentle",
+      "primaryTimeOfDay": "anytime",
+      "focusTags": [
+        "mellkasnyitás",
+        "vállövi nyújtózás",
+        "gerincmobilitás",
+        "légzésfigyelem"
+      ],
+      "equipmentKeys": [
+        "jógaszőnyeg",
+        "takaró"
+      ],
+      "featuredPoseIds": [
+        "pose_easy_pose",
+        "pose_tabletop_pose",
+        "pose_cow_pose",
+        "pose_cat_pose",
+        "pose_puppy_pose",
+        "pose_childs_pose"
+      ],
+      "coverAssetId": "yc_e63e2d02232a590da36753cca4812033a7b5837526c4683e05b0749c273ef0cc_png"
+    },
+    "entry": {
+      "type": "direct",
+      "nextNodeId": "arrival"
+    },
+    "endNodeId": "END",
+    "nodes": [
+      {
+        "id": "arrival",
+        "type": "hold",
+        "name": "Megérkezés",
+        "poseId": "pose_easy_pose",
+        "timing": {
+          "mode": "fixed",
+          "durationSec": 60
+        },
+        "guidance": {
+          "t": {
+            "full": "Terítsd ki a szőnyegedet, és készíts a közelbe összehajtott takarót a fejedhez, szükség esetén még egyet a térdedhez. Ülj le lazán keresztezett lábakkal. Ma a mellkas és a vállak körüli mozgást fedezzük fel, erőltetés nélkül. Fájdalom, zsibbadás vagy szédülés esetén állj meg.",
+            "mini": "Szőnyeg, opcionális takarók. Ülj kényelmesen. Fájdalom, zsibbadás vagy szédülés esetén állj meg."
+          },
+          "tFollowups": [
+            {
+              "id": "arrive_breath",
+              "atLocalSec": 22,
+              "text": {
+                "full": "Pihentesd a kezed a combodon. Figyeld meg, hol érzed most leginkább a légzésed mozgását: a mellkasodnál, oldalt a bordáknál vagy a hasadnál. Nem kell változtatnod rajta.",
+                "mini": "Pihenjen a kéz a combon. Hol érzed a légzés mozgását?"
+              }
+            },
+            {
+              "id": "arrive_next",
+              "atLocalSec": 43,
+              "text": {
+                "full": "Engedd, hogy a következő néhány légzés természetes ritmusban teljen. Hamarosan a kezekre és a térdekre helyezkedünk, és a medencétől indítva átmozgatjuk a hátat.",
+                "mini": "Lélegezz természetesen. Mindjárt négykézláb folytatjuk."
+              }
+            }
+          ],
+          "cues": [],
+          "equipment": [
+            {
+              "catalogKey": "jógaszőnyeg",
+              "tip": "Szükséges a stabil, tapadó gyakorlófelülethez. Terítsd ki úgy, hogy előre is legyen hely a karoknak."
+            },
+            {
+              "catalogKey": "takaró",
+              "tip": "Opcionális. Egy tömören összehajtott takaró a homlok alá, egy másik laposan a térdek alá, ha szükséges. A tenyerek alatt maradjon tapadó felület."
+            }
+          ]
+        },
+        "nextNodeId": "seat_to_support"
+      },
+      {
+        "id": "seat_to_support",
+        "type": "sequence",
+        "name": "Négykézlábra érkezés",
+        "presentation": "transition",
+        "poseIds": [
+          "pose_easy_pose",
+          "pose_tabletop_pose"
+        ],
+        "timing": {
+          "mode": "fixed",
+          "durationSec": 20
+        },
+        "guidance": {
+          "t": {
+            "full": "Bontsd ki a lábkeresztezést. A kezeidre támaszkodva fordulj a térdeidre. Helyezd a tenyereidet a vállad, a térdeidet a csípőd alá. Párnázd a térdedet szükség szerint. Fájdalmas támasznál állj meg.",
+            "mini": "Bontsd a keresztezést, fordulj négykézlábra. Kéz a váll, térd a csípő alatt. Párnázd a térdet szükség szerint. Fájdalmas támasznál állj meg."
+          },
+          "cues": [],
+          "equipment": [
+            {
+              "catalogKey": "takaró",
+              "tip": "Opcionálisan egy laposan összehajtott takaró mindkét térd alá; a tenyerek a szőnyegen maradnak."
+            }
+          ]
+        },
+        "nextNodeId": "support"
+      },
+      {
+        "id": "support",
+        "type": "hold",
+        "name": "Négy támasz",
+        "poseId": "pose_tabletop_pose",
+        "timing": {
+          "mode": "fixed",
+          "durationSec": 20
+        },
+        "guidance": {
+          "t": {
+            "full": "Terítsd szét az ujjaidat, és érezd a tenyerek és a térdek érintkezését. Finoman told el a talajt. Hagyd a fejed a hátad vonalában, a tekinteted a szőnyegen. A következő mozdulatot a medencéből indítjuk.",
+            "mini": "Érezd a négy támaszt. Finoman told el a talajt, nézz lefelé. Mindjárt a medencét mozdítjuk."
+          },
+          "tFollowups": [],
+          "cues": [],
+          "equipment": [
+            {
+              "catalogKey": "takaró",
+              "tip": "Opcionálisan egy laposan összehajtott takaró mindkét térd alá; a tenyerek a szőnyegen maradnak."
+            }
+          ]
+        },
+        "nextNodeId": "spinal_wave"
+      },
+      {
+        "id": "spinal_wave",
+        "type": "sequence",
+        "name": "A gerinc hulláma",
+        "presentation": "standard",
+        "poseIds": [
+          "pose_tabletop_pose",
+          "pose_cow_pose",
+          "pose_cat_pose"
+        ],
+        "timing": {
+          "mode": "fixed",
+          "durationSec": 90
+        },
+        "guidance": {
+          "t": {
+            "full": "Indulj a medencéből. Belégzésre billentsd az ülőcsontokat felfelé, engedd a mellkast előre. Kilégzésre billentsd vissza a medencét, told el a talajt és domborítsd a hátat. Ismételd lassan, kis ívben. A nyakad kövesse a mozdulatot; ne erőltesd a derekad.",
+            "mini": "Belégzés: medencebillentés, mellkas előre. Kilégzés: domborítsd a hátad. Ismételd kis, kényelmes ívben."
+          },
+          "tFollowups": [
+            {
+              "id": "wave_rhythm",
+              "atLocalSec": 24,
+              "text": {
+                "full": "Folytasd a két irány közötti mozgást. Nem kell a légzéshez igazítanod a tempót, ha így sietned kellene. Egy hosszabb mozdulat több légzésen át is tarthat.",
+                "mini": "Folytasd lassan. Mozdulj a saját légzésritmusodban."
+              }
+            },
+            {
+              "id": "wave_compare",
+              "atLocalSec": 53,
+              "text": {
+                "full": "Ismételd még néhányszor. Vedd észre, hogyan változik a mellkas és a tenyerek viszonya a homorításból a domborításba érve. Maradj annál a mozgásnál, amelyben kényelmes a nyakad és a derekad.",
+                "mini": "Ismételd még néhányszor. Figyeld a mellkas és a tenyerek kapcsolatát."
+              }
+            },
+            {
+              "id": "wave_neutral",
+              "atLocalSec": 75,
+              "text": {
+                "full": "Fejezd be a következő mozdulatot, majd engedd vissza a medencéd és a hátad kényelmes középhelyzetbe. Maradj a négy támaszon; innen előrefelé nyújtózunk tovább.",
+                "mini": "Fejezd be a mozdulatot, térj vissza négykézlábra. Innen előrenyújtózunk."
+              }
+            }
+          ],
+          "cues": [
+            {
+              "id": "wave_ribs",
+              "atLocalSec": 38,
+              "latestStartLocalSec": 40,
+              "minVisibleSec": 12,
+              "maxVisibleSec": 15,
+              "text": {
+                "full": "A domborításban a hátad felőli bordák mozgását is megfigyelheted. A homorításban változik-e, hol érzed a légzést?",
+                "mini": "Hol érzed a légzést a két különböző ívben?"
+              },
+              "attentionSound": true
+            }
+          ]
+        },
+        "nextNodeId": "support_to_puppy"
+      },
+      {
+        "id": "support_to_puppy",
+        "type": "sequence",
+        "name": "Előrenyújtózásba érkezés",
+        "presentation": "transition",
+        "poseIds": [
+          "pose_tabletop_pose",
+          "pose_puppy_pose"
+        ],
+        "timing": {
+          "mode": "fixed",
+          "durationSec": 20
+        },
+        "guidance": {
+          "t": {
+            "full": "Sétálj előre a tenyereiddel, miközben a medencéd nagyjából a térdeid fölött marad. Engedd a mellkasod kényelmes mélységig, és támaszd meg a homlokod a szőnyegen vagy a takarón. Kellemetlen váll- vagy derékterhelésnél térj vissza négykézlábra.",
+            "mini": "Sétálj előre a kezekkel, a medence a térdek fölött. Homlok stabil támaszon. Váll- vagy derékpanasznál térj vissza négykézlábra."
+          },
+          "cues": [],
+          "equipment": [
+            {
+              "catalogKey": "takaró",
+              "tip": "Ha a homlok nem ér kényelmesen le, támaszd meg megfelelő magasságú, stabilan összehajtott takaróval. Ha nincs megfelelő támasz, ne erőltesd a tartást."
+            }
+          ]
+        },
+        "nextNodeId": "puppy"
+      },
+      {
+        "id": "puppy",
+        "type": "hold",
+        "name": "Előrenyújtózás",
+        "poseId": "pose_puppy_pose",
+        "timing": {
+          "mode": "self_paced",
+          "typicalActiveSec": 65,
+          "maxActiveSec": 90,
+          "exit": {
+            "durationSec": 25,
+            "text": {
+              "full": "Támaszkodj a tenyereidre, és emeld el a homlokod. Közelítsd egymáshoz a nagylábujjaidat, nyisd a térdeidet kényelmes szélességbe, majd engedd a medencédet a sarkaid felé. Pihentesd a homlokod stabil támaszon, és ne erőltesd a térdhajlítást.",
+              "mini": "Emeld el a homlokod. Nagylábujjak közel, térdek kényelmesen szét. Medence a sarkak felé, homlok támaszon. Ne erőltesd a térded."
+            },
+            "steps": [
+              {
+                "id": "puppy_to_child",
+                "durationSec": 25,
+                "poseIds": [
+                  "pose_puppy_pose",
+                  "pose_childs_pose"
+                ],
+                "text": {
+                  "full": "Támaszkodj a tenyereidre, és emeld el a homlokod. Közelítsd egymáshoz a nagylábujjaidat, nyisd a térdeidet kényelmes szélességbe, majd engedd a medencédet a sarkaid felé. Pihentesd a homlokod stabil támaszon, és ne erőltesd a térdhajlítást.",
+                  "mini": "Emeld el a homlokod. Nagylábujjak közel, térdek kényelmesen szét. Medence a sarkak felé, homlok támaszon. Ne erőltesd a térded."
+                }
+              }
+            ]
+          }
+        },
+        "guidance": {
+          "t": {
+            "full": "Időzz el ebben a nyújtózásban. A térdek és a tenyerek megtartanak, a homlok pihenhet. A mellkasnak nem kell elérnie a talajt. Maradj kényelmes mélységben; fájdalom vagy szorító érzet esetén térj vissza a négy támaszra, és ne erőltesd.",
+            "mini": "Időzz kényelmes nyújtózásban, a homlok támaszon. Váll- vagy derékpanasznál térj vissza négykézlábra."
+          },
+          "tFollowups": [
+            {
+              "id": "puppy_length",
+              "atLocalSec": 22,
+              "text": {
+                "full": "Hagyd a légzést a saját ritmusában. Figyeld meg a karok előrenyújtózását és a térdek támaszát. Nem kell közelebb engedned a mellkasod a talajhoz. A négykézláb helyzetben is megpihenhetsz.",
+                "mini": "Lélegezz természetesen. Nem kell mélyebbre menned; négykézláb is megpihenhetsz."
+              }
+            },
+            {
+              "id": "puppy_settle",
+              "atLocalSec": 46,
+              "text": {
+                "full": "Maradj még néhány légzésig a számodra kényelmes helyzetben. A következő mozdulatban a medencénket hátraengedjük, és megpihenünk.",
+                "mini": "Időzz kényelmesen. Innen hátrafelé engedjük a medencét a pihenéshez."
+              }
+            }
+          ],
+          "cues": [
+            {
+              "id": "puppy_sense",
+              "atLocalSec": 32,
+              "latestStartLocalSec": 34,
+              "minVisibleSec": 11,
+              "maxVisibleSec": 14,
+              "text": {
+                "full": "Hol veszed észre a nyújtózást: a mellkasodnál, a hónaljad körül vagy a válladnál? A nyúlásérzet nem feltétele a gyakorlásnak.",
+                "mini": "Hol érzel nyújtózást? Nem kell keresned erősebb érzetet."
+              },
+              "attentionSound": true
+            }
+          ],
+          "equipment": [
+            {
+              "catalogKey": "takaró",
+              "tip": "Ha a homlok nem ér kényelmesen le, támaszd meg megfelelő magasságú, stabilan összehajtott takaróval. Ha nincs megfelelő támasz, ne erőltesd a tartást."
+            }
+          ]
+        },
+        "nextNodeId": "rest"
+      },
+      {
+        "id": "rest",
+        "type": "hold",
+        "name": "Megpihenés",
+        "poseId": "pose_childs_pose",
+        "timing": {
+          "mode": "self_paced",
+          "typicalActiveSec": 90,
+          "maxActiveSec": 120,
+          "exit": {
+            "durationSec": 30,
+            "text": {
+              "full": "Hozd közelebb a tenyereidet, emeld el a homlokod, és támaszkodj fel négykézlábra. Kéztámasszal engedd a medencédet az egyik oldalra, hozd előre a lábaidat, és ülj kényelmesen keresztbe tett lábakkal. Ne erőltesd a térdedet. Pihentesd a kezeidet a combodon.",
+              "mini": "Emelkedj négykézlábra. Kéztámasszal ülj oldalra, hozd előre a lábad, keresztezd lazán. Ne erőltesd a térded."
+            },
+            "steps": [
+              {
+                "id": "rest_to_seat",
+                "durationSec": 30,
+                "poseIds": [
+                  "pose_childs_pose",
+                  "pose_tabletop_pose",
+                  "pose_easy_pose"
+                ],
+                "text": {
+                  "full": "Hozd közelebb a tenyereidet, emeld el a homlokod, és támaszkodj fel négykézlábra. Kéztámasszal engedd a medencédet az egyik oldalra, hozd előre a lábaidat, és ülj kényelmesen keresztbe tett lábakkal. Ne erőltesd a térdedet. Pihentesd a kezeidet a combodon.",
+                  "mini": "Emelkedj négykézlábra. Kéztámasszal ülj oldalra, hozd előre a lábad, keresztezd lazán. Ne erőltesd a térded."
+                }
+              }
+            ]
+          }
+        },
+        "guidance": {
+          "t": {
+            "full": "Engedd megpihenni a törzsedet a combjaidon vagy közöttük. A homlokod kapjon biztos támaszt, a karok maradhatnak elöl. Nem kell elérned a sarkaidat. Térd- vagy bokafájdalomnál bontsd a tartást.",
+            "mini": "Pihenjen a homlok, a karok maradhatnak elöl. Nem kell elérni a sarkakat. Térd- vagy bokafájdalomnál bontsd a tartást."
+          },
+          "tFollowups": [
+            {
+              "id": "rest_breath",
+              "atLocalSec": 24,
+              "text": {
+                "full": "Most nem kell újabb mozdulatot keresned. Hagyd a fejedet a támaszon pihenni; vedd észre, hogyan változik a hátad és a bordáid formája, ahogy lélegzel.",
+                "mini": "Pihenjen a fejed. Figyeld a hátad és a bordáid finom mozgását."
+              }
+            },
+            {
+              "id": "rest_quiet",
+              "atLocalSec": 56,
+              "text": {
+                "full": "Időzz még néhány nyugodt légzésig. Innen majd négykézláb helyzeten át térünk vissza ülésbe, és ott fejezzük be a gyakorlást.",
+                "mini": "Időzz még néhány légzésig. Innen kényelmes ülésben zárjuk a gyakorlást."
+              }
+            }
+          ],
+          "cues": [
+            {
+              "id": "rest_contact",
+              "atLocalSec": 40,
+              "latestStartLocalSec": 42,
+              "minVisibleSec": 13,
+              "maxVisibleSec": 16,
+              "text": {
+                "full": "Érezd, hogy mennyi súlyt vehet át tőled a homlokod alatti támasz. Nem kell semmit hozzátenned a légzésedhez.",
+                "mini": "Figyeld a homlok támaszát. Hagyd a légzésed természetesnek."
+              },
+              "attentionSound": false
+            }
+          ],
+          "equipment": [
+            {
+              "catalogKey": "takaró",
+              "tip": "Ha a homlok nem ér kényelmesen le, támaszd meg megfelelő magasságú, stabilan összehajtott takaróval. Ha nincs megfelelő támasz, ne erőltesd a tartást."
+            }
+          ]
+        },
+        "nextNodeId": "landing"
+      },
+      {
+        "id": "landing",
+        "type": "hold",
+        "name": "Visszaérkezés",
+        "poseId": "pose_easy_pose",
+        "timing": {
+          "mode": "self_paced",
+          "typicalActiveSec": 70,
+          "maxActiveSec": 90,
+          "exit": {
+            "durationSec": 10,
+            "text": {
+              "full": "Mozgasd meg a kezed és a lábad, ha szükséges. A saját ritmusodban fejezd be a gyakorlást; nem kell rögtön felállnod.",
+              "mini": "Mozgasd meg a végtagjaidat. Nem kell rögtön felállnod."
+            }
+          }
+        },
+        "guidance": {
+          "t": {
+            "full": "Igazíts az üléseden, ha szükséges, és pihentesd a kezeidet a combodon. Figyeld meg újra, hol veszed észre a légzés mozgását. Nem kell másnak lennie, mint a gyakorlás elején.",
+            "mini": "Igazíts az üléseden. Hol érzed most a légzés mozgását?"
+          },
+          "tFollowups": [
+            {
+              "id": "landing_compare",
+              "atLocalSec": 27,
+              "text": {
+                "full": "Emlékezz vissza az első néhány légzésedre. Érzel-e különbséget a vállad, a mellkasod vagy a hátad környékén? Az is értékes megfigyelés, ha nem változott semmi.",
+                "mini": "Érzel-e változást a mellkasodnál, válladnál vagy hátadnál? A változatlanság is rendben van."
+              }
+            },
+            {
+              "id": "landing_close",
+              "atLocalSec": 48,
+              "text": {
+                "full": "Hagyd, hogy a figyelmed lassan visszatérjen a környezetedhez. Maradhatsz még egy kicsit ülve; amikor készen állsz, fejezd be.",
+                "mini": "Térj vissza a környezetedhez. Fejezd be, amikor készen állsz."
+              }
+            }
+          ],
+          "cues": []
+        },
+        "nextNodeId": "END"
+      }
+    ]
+  },
+  "poses": {
+    "pose_cat_pose": {
+      "id": "pose_cat_pose",
+      "name": "Macskapóz",
+      "sanskrit": "Marjaryasana",
+      "imageUrl": "/content/yasuragi/poses/190e9a2b60b91f40022eacb782e5648f904a563991e1e92c7491a6eeffe7081c.png",
+      "setup": "Helyezkedj el Asztalpózban, stabil kéz- és térdtámasszal.",
+      "modifications": [
+        "Tegyél laposra hajtott takarót a térdek alá.",
+        "Válassz kisebb domborítást.",
+        "Kényelmes alkartámaszban is kipróbálhatod a gerinc és a medence finom mozgását."
+      ],
+      "cautionAreas": [
+        "derék",
+        "nyak",
+        "csukló"
+      ],
+      "validated": false
+    },
+    "pose_childs_pose": {
+      "id": "pose_childs_pose",
+      "name": "Gyermekpóz",
+      "sanskrit": "Balasana",
+      "imageUrl": "/content/yasuragi/poses/34c3c2f20bc6f167e94c37ced10b07284c3bf8ce3737fbff4ed797966a0bdc8d.png",
+      "setup": "Helyezkedj négykézláb. A térdek távolságát igazítsd úgy, hogy a hasad és a csípőd kényelmesen elférjen.",
+      "modifications": [
+        "A homlokot pihentesd összehajtott takarón vagy széles lapján fekvő, stabil jógatéglán.",
+        "Ha a térd hajlítása korlátozott, tegyél laposra hajtott takarót a far és a sarkak közé, fájdalomnál válts pózt.",
+        "A térdek között hosszában helyezz el tömött párnát vagy hengerpárnát a törzs megtámasztására, a fejet kényelmesen alátámasztva."
+      ],
+      "cautionAreas": [
+        "térd",
+        "boka",
+        "csípő"
+      ],
+      "validated": false
+    },
+    "pose_cow_pose": {
+      "id": "pose_cow_pose",
+      "name": "Tehén",
+      "sanskrit": "Bitilasana",
+      "imageUrl": "/content/yasuragi/poses/7120fdfe9c69ce9e59adbb2d65cfad8a7f742bd63a5d89d758f7ef0163d6d881.png",
+      "setup": "Indulj Asztalpózból. Érezd a tenyereid és a térdeid stabil támaszát.",
+      "modifications": [
+        "Kisebb medencebillentéssel dolgozz, a nyakad maradjon középhelyzetben.",
+        "Párnázd a térdeket laposan összehajtott takaróval.",
+        "Kényelmes alkartámaszban is végezhetsz kis gerincmozgást."
+      ],
+      "cautionAreas": [
+        "derék",
+        "nyak",
+        "csukló"
+      ],
+      "validated": false
+    },
+    "pose_easy_pose": {
+      "id": "pose_easy_pose",
+      "name": "Kényelmes ülés",
+      "sanskrit": "Sukhasana",
+      "imageUrl": "/content/yasuragi/poses/c8b1a1ff2b813138a27bf034b778d9265d7c9ad0355e2e4724017af094c91279.png",
+      "setup": "Ülj a talajra vagy tömör, stabil ülőtámaszra.",
+      "modifications": [
+        "Ülj összehajtott takaróra vagy tömött párnára, amely stabilan megtart.",
+        "A lebegő combok külső oldala alá helyezz egy-egy tömött párnát vagy alacsony, stabil téglát.",
+        "Váltogasd a keresztezést, vagy nyújtsd ki a lábakat."
+      ],
+      "cautionAreas": [
+        "térd",
+        "boka",
+        "csípő"
+      ],
+      "validated": false
+    },
+    "pose_puppy_pose": {
+      "id": "pose_puppy_pose",
+      "name": "Kiskutyapóz",
+      "sanskrit": "Uttana Shishosana",
+      "imageUrl": "/content/yasuragi/poses/668e42545f0b2726b52dcecc1b8fdacf8231d31ffd184c0973e3cd69a64241d4.png",
+      "setup": "Indulj Asztalpózból. Ha a talaj nyomja a térdedet, tegyél alá lapos takarót.",
+      "modifications": [
+        "A homlokod alá tegyél összehajtott takarót vagy stabil jógatéglát a megfelelő magasságban.",
+        "Hosszában tegyél hengerpárnát a mellkas alá, ha a törzs megtámasztása mellett szabad marad a légzés.",
+        "Párnázd a térdeket laposan összehajtott takaróval."
+      ],
+      "cautionAreas": [
+        "váll",
+        "derék",
+        "nyak"
+      ],
+      "validated": false
+    },
+    "pose_tabletop_pose": {
+      "id": "pose_tabletop_pose",
+      "name": "Asztalpóz",
+      "sanskrit": "Bharmanasana",
+      "imageUrl": "/content/yasuragi/poses/152a628de750a6b3b60950edc1ffeddb21fed680781067510ff480126f7674cf.png",
+      "setup": "Térdelj le stabil, nem csúszó felületre. Ha a talaj nyomja a térdeidet, tegyél alájuk laposra hajtott takarót.",
+      "modifications": [
+        "Párnázd a térdeket laposan összehajtott takaróval; a kezek alatt maradjon tapadó felület.",
+        "Ha a tenyértámasz nem kényelmes, próbáld mindkét alkaron, kisebb terheléssel.",
+        "Állva a falra támaszkodva is megkeresheted a gerinc kényelmes középhelyzetét."
+      ],
+      "cautionAreas": [
+        "csukló",
+        "váll",
+        "térd"
+      ],
+      "validated": false
+    }
+  },
+  "switchGuides": {},
+  "equipment": {
+    "jógaszőnyeg": {
+      "key": "jógaszőnyeg",
+      "label": "Jógaszőnyeg",
+      "tier": "basic",
+      "kind": "surface",
+      "use": "Stabil, megfelelően tapadó gyakorlófelület, ha a mozgás igényli.",
+      "imageUrl": "/content/yasuragi/equipment/e7fb0a55fafebc6fabff6e19058991c9899cebd9cd59a5c3e93e2065a6034148.png"
+    },
+    "takaró": {
+      "key": "takaró",
+      "label": "Takaró",
+      "tier": "basic",
+      "kind": "portable",
+      "use": "Párnázás, összehajtott vagy feltekert textiltámasz, melegen tartás; nem csúszásgátló eszköz.",
+      "imageUrl": "/content/yasuragi/equipment/afc8dfe8542cade067cbb78adf8f73599c390dd26d2e692ff499dd67af2cb506.png"
+    }
+  },
+  "coverUrl": "/content/yasuragi/covers/e63e2d02232a590da36753cca4812033a7b5837526c4683e05b0749c273ef0cc.png"
+}

@@ -1,4 +1,15 @@
 {
   "format": "kcl.yasuragi.catalog.v1",
-  "practices": []
+  "practices": [
+    {
+      "practiceId": "yasuragi_nyujtozas_es_lelegzet",
+      "title": "Nyújtózás és lélegzet",
+      "summaryShort": "Kíméletes gerincmozgások és előrenyújtózás, majd nyugodt megpihenés. Fedezd fel a mellkas, a vállöv és a bordák mozgását a saját légzésritmusodban. Négykézláb és térdelve végzett szakaszokat is tartalmaz.",
+      "version": "0.3-draft",
+      "durationSec": 500,
+      "publishedAt": "2026-12-16T15:10:41.827Z",
+      "releaseId": "54e159cefe89d8c156d5fe2ca004bc87a532e249628552cee350d73368b7b4d1",
+      "coverUrl": "/content/yasuragi/covers/e63e2d02232a590da36753cca4812033a7b5837526c4683e05b0749c273ef0cc.png"
+    }
+  ]
 }
