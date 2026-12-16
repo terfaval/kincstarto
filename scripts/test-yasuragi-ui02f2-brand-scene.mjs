@@ -36,8 +36,11 @@ test("UI-02f/2: original art belongs only to ambient UI and never becomes a fabr
   assert.match(read("src/app/yasuragi/page.tsx"), /listCurrentPublicPractices\(/);
 });
 
-test("UI-02f/2 -> f/3: shell and selector retain ambient art in the new editorial geometry", () => {
-  assert.match(css, /\.topbar\s*\{[^}]*min-height:\s*58px/s);
+test("UI-02f/2 -> f/3: shared shell and selector retain ambient art in the editorial geometry", () => {
+  const surface = read("src/features/yasuragi/components/YasuragiSurface.tsx");
+  assert.match(surface, /<RoomNavigation room="yasuragi" placement="flow"/);
+  assert.match(css, /\.root > :global\(nav\[data-room-navigation="yasuragi"\]\) \{ max-width: 1520px/);
+  assert.match(css, /\.brandIcon \{[^}]*mon-yasuragi-accent\.svg/);
   assert.match(catalogue, /\.heroContent\s*\{[^}]*grid-column:\s*1/s);
   assert.match(catalogue, /\.heroScene\s*\{[^}]*mask-image: linear-gradient/s);
   assert.match(catalogue, /\.quickSelect\s*\{[^}]*repeat\(3,minmax\(0,1fr\)\)/s);

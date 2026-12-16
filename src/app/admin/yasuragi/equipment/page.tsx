@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { isAdminRequest } from "@/lib/adminAuth";
 import { readEquipmentCatalogue } from "@/lib/kclEquipmentStore";
 import YasuragiWorkshopNav from "@/features/yasuragi/components/YasuragiWorkshopNav";
+import { YasuragiAdminFrame } from "@/features/yasuragi/components/YasuragiSurface";
 import YasuragiEquipmentImage from "@/features/yasuragi/components/YasuragiEquipmentImage";
 import YasuragiEquipmentEditor from "@/features/yasuragi/components/YasuragiEquipmentEditor";
 import styles from "@/features/yasuragi/styles/YasuragiEquipmentWorkspace.module.css";
@@ -21,7 +22,7 @@ export default async function YasuragiEquipmentPage({ searchParams }: { searchPa
   const items = snapshot.catalogue.records;
   const focused = requested === null ? null : items.find(item => item.key === requested);
   const href = (key?:string) => {const query=new URLSearchParams(); if(key)query.set("equipment",key); if(returnDraft)query.set("returnDraft",returnDraft);return `/admin/yasuragi/equipment${query.size?`?${query}`:""}`;};
-  return <main className={styles.page}>
+  return <YasuragiAdminFrame><main className={styles.page}>
     <YasuragiWorkshopNav format="equipment" />
     <header><span className={styles.eyebrow}>YASURAGI · ESZKÖZTÁR</span><h1>Eszköztár</h1>
       {returnDraft && <Link className={styles.returnLink} href={practiceWorkspaceHref(returnDraft)}>← Vissza a kiinduló gyakorlástervezethez</Link>}
@@ -31,5 +32,5 @@ export default async function YasuragiEquipmentPage({ searchParams }: { searchPa
       <section aria-label="Eszközök" className={styles.catalogue}>
         {([['basic','Alapeszközök'],['targeted','Célzott eszközök'],['legacy','Korábbi eszközkulcsok']] as const).map(([tier,label])=><section key={tier}><h2>{label}</h2><div className={styles.grid}>{items.filter(item=>item.tier===tier).map(item=><Link className={styles.catalogueLink} key={item.key} href={href(item.key)}><div className={styles.image}>{item.imageRef?<img src={item.imageRef} alt=""/>:<YasuragiEquipmentImage label={item.key}/>}</div><div className={styles.cardCopy}><strong>{item.label}</strong><span>{item.family||item.key}</span><small>{item.imageRef?"Helyi illusztráció":"Natív kép / piktogram"}</small></div></Link>)}</div></section>)}
       </section>}
-  </main>;
+  </main></YasuragiAdminFrame>;
 }

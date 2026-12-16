@@ -33,7 +33,7 @@ function minutesLabel(seconds: number) {
 }
 
 export default function YasuragiCatalogue({ practices, phase, isAdmin, unavailable = false, partialUnavailable = false, preview = false, showGuide = false }: Props) {
-  const guideScopeRef = useRef<HTMLElement>(null);
+  const guideScopeRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [previewPhase, setPreviewPhase] = useState<"morning" | "evening">("morning");
   const activePhase = preview ? previewPhase : phase;
@@ -50,7 +50,7 @@ export default function YasuragiCatalogue({ practices, phase, isAdmin, unavailab
     document.getElementById("yasuragi-catalogue")?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
   }
 
-  return <YasuragiSurface isAdmin={isAdmin} publicNavigation={showGuide && !preview} guideScopeRef={guideScopeRef} guide={showGuide && !preview ? <RoomCompass roomName="Yasuragi" palette="yasuragi" placement="inline" steps={yasuragiGuideSteps} scopeRef={guideScopeRef} /> : undefined} preview={preview} previewTheme={preview ? previewPhase : undefined}>
+  return <YasuragiSurface isAdmin={isAdmin} publicNavigation={showGuide && !preview} backHref={preview ? "/admin/yasuragi/practices/v2" : "/"} backLabel={preview ? "Vissza a Yasuragi Műhelyhez" : "Vissza a főoldalra"} guideScopeRef={guideScopeRef} guide={showGuide && !preview ? <RoomCompass roomName="Yasuragi" palette="yasuragi" placement="inline" steps={yasuragiGuideSteps} scopeRef={guideScopeRef} /> : undefined} preview={preview} previewTheme={preview ? previewPhase : undefined}>
     {preview && <div className={styles.previewToolbar}>
       <p className={styles.previewNotice} role="status"><BookOpen size={15} aria-hidden="true"/> Privát UI-próba · a mintagyakorlások nem publikáltak és nem indíthatók.</p>
       <div className={styles.previewSwitch} role="group" aria-label="Privát látványpróba: napszak">

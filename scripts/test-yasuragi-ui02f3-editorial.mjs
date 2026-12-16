@@ -8,6 +8,8 @@ const css = read(base + "styles/YasuragiCatalogue.module.css");
 const shell = read(base + "styles/YasuragiSurface.module.css");
 const selector = read(base + "components/YasuragiCatalogue.tsx");
 const surface = read(base + "components/YasuragiSurface.tsx");
+const roomNavigation = read("src/components/guide/RoomNavigation.tsx");
+const roomCss = read("src/components/guide/room-navigation.module.css");
 const card = read(base + "styles/YasuragiPracticeCard.module.css");
 const media = read(base + "styles/YasuragiPracticeMedia.module.css");
 
@@ -44,10 +46,16 @@ test("UI-02f/3: three shortcuts retain counts, state and disabled controls; redu
   assert.match(selector, /behavior: reducedMotion \? "auto" : "smooth"/);
 });
 
-test("UI-02f/3: mobile nav has complete labels and dedicated grid; admin controls remain gated", () => {
-  assert.match(surface, /\{isAdmin && <div className=\{styles\.adminNav\}/);
-  assert.match(surface, /href="\/tamayura"[^\n]*Tamayura<\/Link>/);
-  assert.match(shell, /\.mainnav \{ display: grid; grid-template-columns: repeat\(4,minmax\(0,1fr\)\)/);
+test("UI-02f/3: mobile shared header keeps back, brand and optional Guide apart; admin controls remain gated", () => {
+  assert.match(surface, /<RoomNavigation room="yasuragi" placement="flow" backHref=\{backHref\} backLabel=\{backLabel\} brand=\{brand\} compass=\{guide\}/);
+  assert.match(roomNavigation, /<Link href=\{backHref\} className=\{styles\.back\} aria-label=\{backLabel\}>/);
+  assert.match(roomNavigation, /\{brand && <span className=\{styles\.brand\}>\{brand\}<\/span>\}/);
+  assert.match(roomCss, /\.brand \{[^}]*flex: 1 1 auto; min-width: 0/);
+  assert.match(roomCss, /\.navigation\[data-has-brand="true"\] \.label \{[^}]*top: 100%/);
+  assert.match(roomCss, /\.navigation > \.back,\s*\.navigation > button\[data-guide-placement\] \{[^}]*width: 44px;[^}]*height: 44px/);
+  assert.match(shell, /@media \(max-width: 420px\)[\s\S]*?safe-area-inset-left/);
+  assert.match(surface, /\{isAdmin && !adminWorkspace && <div/);
+  assert.match(surface, /href="\/tamayura"[^\n]*Tamayurával<\/strong>/);
   assert.doesNotMatch(shell, /overflow-x:\s*(auto|hidden)|white-space:\s*nowrap[^}]*overflow/);
   assert.match(css, /@media \(max-width: 740px\)[\s\S]*?\.heroScene \{[^}]*aspect-ratio: 16 \/ 9/);
 });

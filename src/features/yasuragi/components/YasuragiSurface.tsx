@@ -1,31 +1,21 @@
 import Link from "next/link";
 import RoomNavigation from "@/components/guide/RoomNavigation";
-import { ArrowLeft, BookOpen, Flower2, Leaf, Pencil, Sparkles } from "lucide-react";
+import { BookOpen, Flower2, Pencil, Sparkles } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import styles from "../styles/YasuragiSurface.module.css";
 
-type Props = { children: ReactNode; guide?: ReactNode; guideScopeRef?: RefObject<HTMLElement | null>; isAdmin: boolean; publicNavigation?: boolean; backHref?: string; backLabel?: string; showOtherSpaces?: boolean; preview?: boolean; previewTheme?: "morning" | "evening" };
+type Props = { children: ReactNode; guide?: ReactNode; guideScopeRef?: RefObject<HTMLDivElement | null>; isAdmin: boolean; publicNavigation?: boolean; backHref?: string; backLabel?: string; showOtherSpaces?: boolean; preview?: boolean; previewTheme?: "morning" | "evening"; rootElement?: "main" | "div"; adminWorkspace?: boolean };
 
 /** Shared public/admin presentation shell. Admin rights change the controls, never the public dataset. */
-export default function YasuragiSurface({ children, guide, guideScopeRef, isAdmin, publicNavigation = false, backHref, backLabel, showOtherSpaces = true, preview = false, previewTheme }: Props) {
-  return <main ref={guideScopeRef} className={styles.root} data-public-navigation={publicNavigation ? "true" : undefined} data-yasuragi-preview-theme={preview ? (previewTheme === "evening" ? "night" : "day") : undefined}>
-    {publicNavigation && <RoomNavigation room="yasuragi" placement="flow" backHref={backHref} backLabel={backLabel} compass={guide} />}
-    <div className={styles.wrap}>
-      {!publicNavigation && <header className={styles.topbar}>
-        <Link href="/yasuragi" className={styles.brand} aria-label="Yasuragi – gyakorlások">
-          <span className={styles.brandIcon} aria-hidden="true" />
-          <span className={styles.brandText}><strong>Yasuragi</strong><small>Jóga a mindennapi egyensúlyért</small></span>
-        </Link>
-        <nav className={styles.mainnav} aria-label="Yasuragi navigáció">
-          <Link href="/" className={styles.navlink}><ArrowLeft size={16} aria-hidden="true"/> Kincstartó</Link>
-          <Link href="/yasuragi" className={`${styles.navlink} ${styles.active}`} aria-current="page"><Leaf size={17} aria-hidden="true"/> Gyakorlások</Link>
-          <Link href="/kaori" className={styles.navlink}><Flower2 size={17} aria-hidden="true"/> Kaori</Link>
-          <Link href="/tamayura" className={styles.navlink}><Sparkles size={17} aria-hidden="true"/> Tamayura</Link>
-        </nav>
-        {isAdmin && <div className={styles.adminNav} role="group" aria-label="Adminisztráció"><Link className={styles.adminLink} href="/admin/yasuragi/ui-preview"><BookOpen size={15} aria-hidden="true"/> UI-próba</Link><Link className={styles.adminLink} href="/admin/yasuragi/workshop"><Pencil size={15} aria-hidden="true"/> Műhely</Link></div>}
-        {guide}
-      </header>}
-      {publicNavigation && isAdmin && <div className={`${styles.adminNav} ${styles.publicAdminNav}`} role="group" aria-label="Adminisztráció"><Link className={styles.adminLink} href="/admin/yasuragi/ui-preview"><BookOpen size={15} aria-hidden="true"/> UI-próba</Link><Link className={styles.adminLink} href="/admin/yasuragi/workshop"><Pencil size={15} aria-hidden="true"/> Műhely</Link></div>}
+export default function YasuragiSurface({ children, guide, guideScopeRef, isAdmin, publicNavigation = false, backHref, backLabel, showOtherSpaces = true, preview = false, previewTheme, rootElement: Root = "main", adminWorkspace = false }: Props) {
+  const brand = <Link href="/yasuragi" className={styles.brand} aria-label="Yasuragi – gyakorlások">
+    <span className={styles.brandIcon} aria-hidden="true" />
+    <span className={styles.brandText}><strong>Yasuragi</strong><small>Jóga a mindennapi egyensúlyért</small></span>
+  </Link>;
+  return <Root className={styles.root} data-yasuragi-admin-workspace={adminWorkspace ? "true" : undefined} data-public-navigation={publicNavigation ? "true" : undefined} data-yasuragi-preview-theme={preview ? (previewTheme === "evening" ? "night" : "day") : undefined}>
+    <RoomNavigation room="yasuragi" placement="flow" backHref={backHref} backLabel={backLabel} brand={brand} compass={guide} />
+    <div ref={guideScopeRef} className={styles.wrap}>
+      {isAdmin && !adminWorkspace && <div className={`${styles.adminNav} ${styles.publicAdminNav}`} role="group" aria-label="Adminisztráció"><Link className={styles.adminLink} href="/admin/yasuragi/ui-preview"><BookOpen size={15} aria-hidden="true"/> UI-próba</Link><Link className={styles.adminLink} href="/admin/yasuragi/workshop"><Pencil size={15} aria-hidden="true"/> Műhely</Link></div>}
       {children}
       {showOtherSpaces && <footer className={styles.footer}>
         <p>Ha a mozgás után maradnál még egy kicsit…</p>
@@ -35,5 +25,10 @@ export default function YasuragiSurface({ children, guide, guideScopeRef, isAdmi
         </div>
       </footer>}
     </div>
-  </main>;
+  </Root>;
+}
+
+/** Admin tools keep their own content navigation inside the shared frame. */
+export function YasuragiAdminFrame({ children, backHref = "/admin", backLabel = "Vissza az adminisztrációhoz" }: { children: ReactNode; backHref?: string; backLabel?: string }) {
+  return <YasuragiSurface isAdmin rootElement="div" adminWorkspace showOtherSpaces={false} backHref={backHref} backLabel={backLabel}>{children}</YasuragiSurface>;
 }

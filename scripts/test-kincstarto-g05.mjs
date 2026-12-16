@@ -18,6 +18,8 @@ test('G05: one actual shared chevron/back and compass layout in all four public 
   assert.match(nav, /<ChevronLeft size=\{24\} strokeWidth=\{1\.5\}/);
   assert.match(nav, />vissza<\/span>/);
   assert.match(nav, /\{compass\}/);
+  assert.match(nav, /\{brand && <span className=\{styles\.brand\}>\{brand\}<\/span>\}/);
+  assert.match(nav, /data-has-brand=\{brand \? "true" : undefined\}/);
   for (const [source, room] of [[tam,'tamayura'],[shelf,'shiori'],[surface,'yasuragi'],[kaori,'kaori']]) {
     assert.match(source, new RegExp(`<RoomNavigation room="${room}"`));
   }
@@ -27,6 +29,7 @@ test('G05: one actual shared chevron/back and compass layout in all four public 
   assert.match(css, /--room-nav-left: max\(20px, env\(safe-area-inset-left\)\)/);
   assert.match(css, /--room-nav-right: max\(20px, env\(safe-area-inset-right\)\)/);
   assert.match(css, /\.back:hover \.label, \.back:focus-visible \.label/);
+  assert.match(css, /\.navigation\[data-has-brand="true"\] \.label \{[^}]*top: 100%/);
   assert.match(css, /\.navigation > dialog \{ pointer-events: auto; \}/);
   assert.match(css, /svg \* \{ color: inherit; \}/);
 });
@@ -37,17 +40,19 @@ test('G05: homepage trigger remains opaque even on hover', () => {
 });
 test('G05: public/private boundaries and modal guards remain intact', () => {
   assert.match(tam, /showGuide && !isAdmin && \(\s*<RoomNavigation/);
-  assert.match(tam, /!readerOpen && !customDialog && !customPlayback/);
+  assert.match(tam, /!readerOpen && !customDialog \? \(\s*<RoomCompass/);
   assert.match(shiori, /\(!showGuide \|\| admin\) && <Link/);
   assert.match(shiori, /publicNavigation=\{showGuide && !admin\}/);
   assert.match(shelf, /publicNavigation && <RoomNavigation.*showGuide && !filterPanel && !detailBook && !previewBookId/);
   assert.match(kaori, /showGuide && qaCount === undefined && <RoomNavigation/);
   assert.match(kaori, /!selected && !preparing \? <RoomCompass/);
   assert.match(catalogue, /publicNavigation=\{showGuide && !preview\}/);
-  assert.match(surface, /\{!publicNavigation && <header className=\{styles.topbar\}>/);
-  assert.match(surface, /publicNavigation && isAdmin && <div/);
+  assert.match(surface, /<RoomNavigation room="yasuragi" placement="flow" backHref=\{backHref\} backLabel=\{backLabel\} brand=\{brand\} compass=\{guide\}/);
+  assert.match(surface, /isAdmin && !adminWorkspace && <div/);
+  assert.match(surface, /adminWorkspace showOtherSpaces=\{false\}/);
+  assert.doesNotMatch(surface, /styles\.(?:topbar|mainnav|navlink)/);
   assert.match(detail, /publicNavigation=\{props.mode === "public"\} backHref=\{props.backHref\}/);
-  assert.match(detail, /privateData && <nav/);
+  assert.match(detail, /props\.mode === "private" && <nav/);
   assert.doesNotMatch(detail, /RoomCompass/);
 });
 test('G05: public Shiori reserves space; Tamayura filter is still outside the compass slot', () => {

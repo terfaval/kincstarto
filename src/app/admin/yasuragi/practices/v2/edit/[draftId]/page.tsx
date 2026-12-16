@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { isAdminRequest } from "@/lib/adminAuth";
 import YasuragiV2VisualEditor from "@/features/yasuragi/components/YasuragiV2VisualEditor";
+import { YasuragiAdminFrame } from "@/features/yasuragi/components/YasuragiSurface";
 import { cloudDraftsRequired } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 
 export const metadata: Metadata = {
@@ -20,5 +21,5 @@ export default async function YasuragiV2EditPage({ params }: Props) {
   if (cloudDraftsRequired()) notFound();
   const { draftId } = await params;
   if (!DRAFT_ID.test(draftId)) notFound();
-  return <YasuragiV2VisualEditor draftId={draftId} />;
+  return <YasuragiAdminFrame backHref="/admin/yasuragi/practices/v2" backLabel="Vissza a Yasuragi Műhelyhez"><YasuragiV2VisualEditor draftId={draftId} /></YasuragiAdminFrame>;
 }

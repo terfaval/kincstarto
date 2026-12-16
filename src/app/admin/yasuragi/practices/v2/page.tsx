@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { isAdminRequest } from "@/lib/adminAuth";
 import YasuragiV2DraftAdmin from "@/features/yasuragi/components/YasuragiV2DraftAdmin";
+import { YasuragiAdminFrame } from "@/features/yasuragi/components/YasuragiSurface";
 import { cloudDraftsEnabled, cloudDraftsRequired } from "@/features/yasuragi/lib/kcl02-cloud-drafts";
 import { notFound } from "next/navigation";
 
@@ -14,5 +15,5 @@ export default async function YasuragiV2PracticesPage({ searchParams }: Props) {
   if (cloudDraftsRequired() && !cloudDraftsEnabled()) notFound();
   const rawDraft = (await searchParams).draft;
   const initialDraftId = typeof rawDraft === "string" && DRAFT_ID.test(rawDraft) ? rawDraft : null;
-  return <YasuragiV2DraftAdmin initialDraftId={initialDraftId} cloudPilot={cloudDraftsEnabled()} />;
+  return <YasuragiAdminFrame><YasuragiV2DraftAdmin initialDraftId={initialDraftId} cloudPilot={cloudDraftsEnabled()} /></YasuragiAdminFrame>;
 }

@@ -1,5 +1,9 @@
 # Kincstarto - development handoff
 
+## YAS-UX02-T01 – közös Yasuragi keret, helyi technikai checkpoint (2026-12-16)
+
+A public katalógus és adatlap, a privát UI-próba és adatlap, valamint a v1/v2 Műhely, az ászana- és eszköztár, illetve a v2 szerkesztő ugyanazt a brandes RoomNavigation fejlécet és YasuragiSurface palettát használja. Az admin munkaterületek tartalmi navigációja megmaradt; a Guide csak a korábban támogatott public katalógusban jelenik meg. A T01a során a G05, UI-02f/2–3 és UX02 regressziók az aktuális közös fejlécet és Műhely-route-ot ellenőrzik; a bizonyítottan használaton kívüli topbar/mainnav/navlink CSS törölve. A TypeScript, a production build, a célzott Shiori/Tamayura és lejátszóregresszió, valamint az aktualizált tesztek sikeresek. A Chrome GPU-hiba in-process kapcsolókkal megkerülhető: a public katalógus és adatlap 1440/420 px nappali/esti böngészős próbáján nem volt vízszintes overflow vagy fejlécátfedés, a Guide megnyílt. A védett admin route-ok bejelentkezésre irányítottak; azok böngészős vizuális/funkcionális ellenőrzése és a tulajdonosi elfogadás még nyitott. Nincs staging, commit, push vagy deploy.
+
 ## YAS-P0-02 - accepted closure (2026-12-16)
 
 Owner acceptance completed: 9/9 checks passed, including grouped practice cards, latest draft selection, all three historical versions, direct trial launch, automatic dependency inventory, selection state, secondary simulation and mobile usability.

@@ -71,6 +71,10 @@
   white-space: nowrap;
 }
 .back:hover .label, .back:focus-visible .label { opacity: 1; transform: translate(0, -50%); }
+.brand { flex: 1 1 auto; min-width: 0; pointer-events: auto; }
+.navigation[data-has-brand="true"] .label { left: 0; top: 100%; margin: 3px 0 0; transform: translateY(-4px); }
+.navigation[data-has-brand="true"] .back:hover .label,
+.navigation[data-has-brand="true"] .back:focus-visible .label { transform: translateY(0); }
 /* Native guide dialog remains interactive in the top layer; the empty nav strip is click-through. */
 .navigation > dialog { pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) {

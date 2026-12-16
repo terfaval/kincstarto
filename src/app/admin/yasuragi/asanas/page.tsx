@@ -9,6 +9,7 @@ import YasuragiAsanaReviewWorkspace from "@/features/yasuragi/components/Yasurag
 import YasuragiAsanaStudio from "@/features/yasuragi/components/YasuragiAsanaStudio";
 import YasuragiPoseFamilyWorkspace from "@/features/yasuragi/components/YasuragiPoseFamilyWorkspace";
 import YasuragiWorkshopNav from "@/features/yasuragi/components/YasuragiWorkshopNav";
+import { YasuragiAdminFrame } from "@/features/yasuragi/components/YasuragiSurface";
 import { asanaWorkspaceHref, practiceWorkspaceHref, validPracticeReturn } from "@/features/yasuragi/lib/practice-workspace-context";
 import styles from "@/features/yasuragi/styles/YasuragiAsanaWorkspace.module.css";
 
@@ -24,7 +25,7 @@ export default async function YasuragiAsanasPage({ searchParams }: Props) {
   const poseId = typeof params.pose === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(params.pose) ? params.pose : "";
   const returnDraft = validPracticeReturn(params.returnDraft);
   const tabHref = (mode?: string) => asanaWorkspaceHref(poseId, returnDraft, mode);
-  return <div className={styles.page}>
+  return <YasuragiAdminFrame><div className={styles.page}>
     <YasuragiWorkshopNav format="asanas" />
     <header className={styles.header}>
       <span className={styles.eyebrow}>YASURAGI · ÁSZANATÁR</span>
@@ -49,5 +50,5 @@ export default async function YasuragiAsanasPage({ searchParams }: Props) {
     </details>
     <div className={styles.workspace}>{view === "families" ? <YasuragiPoseFamilyWorkspace /> : view === "review" ? <YasuragiAsanaReviewWorkspace key={`${poseId}:${returnDraft ?? ""}`} targetPoseId={poseId} returnDraft={returnDraft} localMode={process.env.KCL_LOCAL_MODE === "1"} /> : view === "images" ? <YogiIllustrationManager /> : view === "legacy" ? <main><YogiKnowledgeAdmin mode="admin" /></main> : <YasuragiAsanaStudio initialPoseId={poseId} returnDraft={returnDraft} localMode={process.env.KCL_LOCAL_MODE === "1"} />}</div>
     <p className={styles.note}>Az adatlap- és képmódosítások a meglévő ászanatárba kerülnek, revízióellenőrzött mentéssel. A régi szerkesztők átmenetileg megmaradnak, amíg az új felületet böngészőben is ellenőrizzük.</p>
-  </div>;
+  </div></YasuragiAdminFrame>;
 }
