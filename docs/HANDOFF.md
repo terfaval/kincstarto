@@ -1,5 +1,20 @@
 # Kincstarto - development handoff
 
+## YAS-P0-02 - accepted closure (2026-12-16)
+
+Owner acceptance completed: 9/9 checks passed, including grouped practice cards, latest draft selection, all three historical versions, direct trial launch, automatic dependency inventory, selection state, secondary simulation and mobile usability.
+
+Implementation report: 84/84 automated tests passed, TypeScript and production build passed, 43/43 static pages generated. Immutable draft storage and acceptance/release contracts remain unchanged. The P1 player and Tamayura remain unchanged.
+
+Remaining limits: local automatic pagination is capped at 40 pages; incomplete histories are explicitly marked. Live cloud pilot and exceptional acceptance-switch scenarios were not fully owner-tested. Published status is not inferred from private drafts.
+
+This entry supersedes the pending owner acceptance in the implementation checkpoint below. Next milestone: P0-03, finalize and publish the first Yasuragi practice through the existing KCL lifecycle.
+
+
+## YAS-P0-02 – gyakorlásközpontú Műhely, helyi implementáció (2026-12-16)
+
+A v2 Műhely a betöltött immutable tervezeteket pontos `practiceId` alapján egy kártyára vonja össze; a reprezentáns `createdAt` és determinisztikus `draftId` holtverseny szerint készül. A helyi KCL lista legfeljebb 40 oldalt automatikusan beolvas; cloud/legacy Blob-lista továbbra is kézi lapozású. Nyitott kurzornál a kártya és a történet kifejezetten részleges. A korábbi verziók megnyithatók, letölthetők, átdolgozhatók, szerkeszthetők és kipróbálhatók a meglévő jogosultságokkal. A helyi Kipróbálás CAS-kijelölést csak szükség esetén végez, előtte ellenőrzi a korábbi tartalmi elfogadást, utána visszaolvassa a kijelölést és a natív leltárt, majd pontos `snapshotSha`-val nyitja meg a privát lejátszót. A virtuális szimuláció másodlagos, lenyitható technikai ellenőrzés. A publikált v2-verziót a Műhely nem állítja, mert a jelenlegi privát lista nem ad hiteles draft-hashhez kötött kiadási bizonyítékot. A teljes megvalósítási és tesztbeszámoló a ticket visszaadásában következik; desktop/420 px és tulajdonosi kipróbálás nyitott. Nincs staging, commit, push vagy deploy.
+
 ## YAS-P1-01d – lejátszó és hangrendszer, elfogadott záróállapot (2026-12-16)
 
 A P1/P1a/P1b/P1c/P1d csomag tulajdonosi gyakorláspróbája sikeres. A miniablak feltételes overlay Tovább gombja a meglévő finishButton vizuális megjelenését használja. A dokumentum háttérbe kerülése önmagában nem vált ki audiohibaállapotot; a tényleges médiahibák és a szándékos sessionlezárás kezelése megmaradt. A P1d célzott regressziói 73/73 sikeresek, a TypeScript és a production build sikeres, 43/43 statikus oldal elkészült. A tulajdonos a kipróbált működést elfogadta. A teljes böngésző- és mobilkompatibilitás nem igazolt. A korábbi P1 checkpointok nyitott tulajdonosi próbáját ez a bejegyzés felülírja. Az alkalmazásszintű route-független session és a saját tempójú, késleltetett Tovább interakció általánosítása külön fejlesztés. Következő feladat: P0-02 Műhely-verziókezelés, majd az első gyakorlás elfogadása és publikálása.

@@ -37,7 +37,7 @@ test('UI-02d: private drafts render a reusable presentation-only cover and real 
   const list = source('../src/features/yasuragi/components/YasuragiV2DraftAdmin.tsx');
   const media = source('../src/features/yasuragi/components/YasuragiPracticeMedia.tsx');
   const card = source('../src/features/yasuragi/components/YasuragiPracticeCard.tsx');
-  assert.match(list, /coverUrl=\{coverPrivatePreviewUrl\(item\.coverAssetId\)\}/);
+  assert.match(list, /coverUrl=\{cloudPilot \? null : coverPrivatePreviewUrl\(item\.coverAssetId\)\}/);
   assert.match(list, /featuredPoseIds=\{item\.featuredPoseIds\}/);
   assert.match(card, /YasuragiCoverMedia coverUrl=\{coverUrl\}/);
   assert.match(card, /YasuragiFeaturedPoses ids=\{featuredPoseIds\}/);

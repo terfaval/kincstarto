@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import type { V2Practice } from "../lib/practice-v2-types";
 import type { V2AuthoringPreflight } from "../lib/practice-v2-authoring-bridge";
@@ -16,6 +16,8 @@ import YasuragiWorkshopNav from "./YasuragiWorkshopNav";
 import YasuragiV2PoseIntake from "./YasuragiV2PoseIntake";
 import YasuragiV2ProjectCommit from "./YasuragiV2ProjectCommit";
 import YasuragiPracticeCard from "./YasuragiPracticeCard";
+import { groupV2PracticeDrafts } from "../lib/practice-v2-workshop-groups";
+import { prepareLocalV2Trial, TrialPreparationError } from "../lib/practice-v2-trial-launch";
 import { coverPrivatePreviewUrl } from "../lib/practice-cover-id";
 import styles from "../styles/YasuragiV2DraftAdmin.module.css";
 
@@ -51,7 +53,7 @@ type KclInventorySnapshot = { draftId: string; draftSha: string; provenance: str
   routeCount: number; requiredPoseIds: string[]; alternativePoseIds: string[]; blockedFuturePoseIds: string[];
   equipmentKeys: string[]; poses: { id: string; contentStatus: string; imageStatus: string }[]; readyForOwnerReview: boolean; blockers: { code: string; poseId?: string; detail: string }[];
 } };
-type KclAcceptance = { sha: string; draftId: string; current: boolean; readyForRelease: false };
+type KclAcceptance = { sha: string; draftId: string; sourceSha: string; current: boolean; readyForRelease: boolean };
 const minutes = (seconds: number) => `${(seconds / 60).toFixed(1).replace(".", ",")} perc`;
 
 /** Y1c: draft-only technical preview, NOT the public timer/player. */
@@ -72,6 +74,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot
   const [featuredPoses, setFeaturedPoses] = useState<Record<string, PosePhoto>>({});
   const [posePreviewsUnavailable, setPosePreviewsUnavailable] = useState(false);
   const [cursor, setCursor] = useState<string | null>(null);
+  const listGeneration = useRef(0);
   const [projectItems, setProjectItems] = useState<V2AuthoringProjectSummary[]>([]);
   const [selectedProject, setSelectedProject] = useState<SavedV2AuthoringProject | null>(null);
   const [projectCursor, setProjectCursor] = useState<string | null>(null);
@@ -88,23 +91,40 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot
   const [accepted, setAccepted] = useState<AcceptedV2 | null>(null);
   const [localSelectionAvailable, setLocalSelectionAvailable] = useState<boolean | null>(null);
   const [inventorySnapshot, setInventory] = useState<KclInventorySnapshot | null>(null);
-  const inventory = inventorySnapshot && opened && inventorySnapshot.draftId === opened.draftId && inventorySnapshot.draftSha === opened.sha256 && accepted?.entries[opened.script.practiceId]?.draftId === opened.draftId ? inventorySnapshot : null;
+  const inventory = inventorySnapshot && opened && inventorySnapshot.draftId === opened.draftId && inventorySnapshot.draftSha === opened.sha256 &&
+    accepted?.entries[opened.script.practiceId]?.draftId === opened.draftId && accepted.entries[opened.script.practiceId]?.sourceSha === opened.sha256 ? inventorySnapshot : null;
   const [inventoryError, setInventoryError] = useState("");
   const [acceptance, setAcceptance] = useState<KclAcceptance | null>(null);
+  const [acceptances, setAcceptances] = useState<Record<string, KclAcceptance | null | undefined>>({});
   const [acceptanceChecks, setAcceptanceChecks] = useState({ fullPreviewChecked: false, miniPreviewChecked: false, ownerAccepted: false });
+  const practiceGroups = useMemo(() => groupV2PracticeDrafts(items, cursor !== null, practiceSearch), [items, cursor, practiceSearch]);
 
   useEffect(() => { void (async () => {
     try {
       const response = await fetch(ACCEPTED_API, { cache: "no-store", credentials: "same-origin" });
-      if (!response.ok) return;
+      if (!response.ok) throw new Error("Kijelölési állapot nem olvasható.");
       const result = await response.json() as { localMode?: boolean; accepted?: AcceptedV2 | null };
       setAccepted(result.accepted ?? null); setLocalSelectionAvailable(result.localMode === true);
-    } catch { /* Local workspace is optional. */ }
+    } catch { setError("A kipróbálási mód technikai hiba miatt nem ellenőrizhető. Frissítsd az oldalt."); }
   })(); }, []);
 
   useEffect(() => {
+    if (!localSelectionAvailable || items.length === 0) return;
+    let active = true;
+    const ids = [...new Set(items.map(item => item.practiceId))];
+    void Promise.all(ids.map(async practiceId => {
+      try {
+        const response = await fetch(`${ACCEPTANCE_API}?practiceId=${encodeURIComponent(practiceId)}`, { credentials: "same-origin", cache: "no-store" });
+        const body = await response.json() as { ok?: boolean; acceptance?: KclAcceptance | null };
+        return [practiceId, response.ok && body.ok ? body.acceptance ?? null : undefined] as const;
+      } catch { return [practiceId, undefined] as const; }
+    })).then(rows => { if (active) setAcceptances(Object.fromEntries(rows)); });
+    return () => { active = false; };
+  }, [items, localSelectionAvailable]);
+
+  useEffect(() => {
     const practiceId = opened?.script.practiceId;
-    if (!opened || !practiceId || accepted?.entries[practiceId]?.draftId !== opened.draftId) { setInventory(null); setInventoryError(""); setAcceptance(null); return; }
+    if (!opened || !practiceId || accepted?.entries[practiceId]?.draftId !== opened.draftId || accepted.entries[practiceId]?.sourceSha !== opened.sha256) { setInventory(null); setInventoryError(""); setAcceptance(null); return; }
     setInventory(null); setInventoryError(""); setAcceptance(null);
     let active = true;
     void (async () => {
@@ -136,7 +156,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot
       if (!response.ok || !result.ok) throw new Error(result.error ?? "Az elfogadás nem rögzíthető.");
       const check = await fetch(`${ACCEPTANCE_API}?practiceId=${encodeURIComponent(opened.script.practiceId)}`, { credentials: "same-origin", cache: "no-store" });
       const fresh = await check.json() as { ok?: boolean; acceptance?: KclAcceptance | null };
-      if (!check.ok || !fresh.ok || !fresh.acceptance?.current || fresh.acceptance.draftId !== opened.draftId)
+      if (!check.ok || !fresh.ok || !fresh.acceptance?.current || fresh.acceptance.draftId !== opened.draftId || fresh.acceptance.sourceSha !== opened.sha256)
         throw new Error("Az elfogadási nyugta visszaolvasása bizonytalan. Ellenőrizd az állapotot, ne ismételd automatikusan.");
       setAcceptance(fresh.acceptance);
       setAcceptanceChecks({ fullPreviewChecked: false, miniPreviewChecked: false, ownerAccepted: false });
@@ -145,36 +165,82 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot
     finally { setBusy(false); }
   }
 
-  async function selectLocalAccepted() {
-    if (!opened || busy) return;
-    setBusy(true); setError(""); setMessage("");
+  async function tryPractice(draft: Pick<PracticeV2DraftSummary, "practiceId" | "draftId" | "sha256">) {
+    if (busy || localSelectionAvailable === null) return;
+    if (!localSelectionAvailable) {
+      window.location.assign(`/admin/yasuragi/practices/v2/preview/${encodeURIComponent(draft.draftId)}`);
+      return;
+    }
+    setBusy(true); setError(""); setMessage(""); setInventoryError("");
     try {
-      const response = await fetch(ACCEPTED_API, { method: "POST", cache: "no-store", credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ expectedSha: accepted?.sha ?? null, draftId: opened.draftId, sourceSha: opened.sha256 }),
-      });
-      const result = await response.json() as { ok?: boolean; accepted?: AcceptedV2; error?: string };
-      if (!response.ok || !result.ok || !result.accepted) throw new Error(result.error ?? "A helyi kijelölés nem sikerült.");
-      setAccepted(result.accepted);
-      setMessage("V2 verzió helyi kipróbálásra kijelölve. Ez még nem tartalmi elfogadás vagy publikus kiadás.");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Helyi kijelölési hiba."); }
+      const url = await prepareLocalV2Trial(draft, fetch, receipt => window.confirm(
+        `Ehhez a gyakorláshoz a ${receipt.draftId} változat tartalmilag elfogadott. Másik verzió kijelölése nem fogadja el az újat; az elfogadási nyugta a korábbi verzióhoz kötve marad. Kijelölöd kipróbálásra?`));
+      if (url) window.location.assign(url);
+    } catch (cause) {
+      const message = cause instanceof TrialPreparationError ? ({
+        missing_dependency: `Hiányzó függőség: ${cause.message}`,
+        stale_selection: `Elavult kijelölés vagy leltár: ${cause.message}`,
+        revision_conflict: `Verzióütközés: ${cause.message}`,
+        fetch_error: `Lekérési hiba: ${cause.message}`,
+      })[cause.kind] : "A kipróbálás előkészítése nem sikerült.";
+      setError(message);
+    } finally { setBusy(false); }
+  }
+
+  async function refreshLocalEvidence() {
+    if (!opened || !localSelectionAvailable || busy) return;
+    setBusy(true); setInventoryError("");
+    try {
+      const selectionResponse = await fetch(ACCEPTED_API, { credentials: "same-origin", cache: "no-store" });
+      const selection = await selectionResponse.json() as { ok?: boolean; accepted?: AcceptedV2 | null };
+      if (!selectionResponse.ok || !selection.ok) throw new Error("A kijelölés nem olvasható.");
+      setAccepted(selection.accepted ?? null);
+      const entry = selection.accepted?.entries[opened.script.practiceId];
+      if (entry?.draftId !== opened.draftId || entry.sourceSha !== opened.sha256) { setInventory(null); return; }
+      const inventoryResponse = await fetch(`/api/admin/kcl/yasuragi/inventory?practiceId=${encodeURIComponent(opened.script.practiceId)}`, { credentials: "same-origin", cache: "no-store" });
+      const result = await inventoryResponse.json() as { ok?: boolean; snapshot?: KclInventorySnapshot };
+      if (!inventoryResponse.ok || !result.ok || !result.snapshot) throw new Error("A friss leltár nem olvasható.");
+      if (result.snapshot.draftId !== opened.draftId || result.snapshot.draftSha !== opened.sha256) throw new Error("A leltár másik verzióhoz tartozik.");
+      setInventory(result.snapshot);
+    } catch (cause) { setInventory(null); setInventoryError(cause instanceof Error ? cause.message : "Leltárhiba."); }
     finally { setBusy(false); }
   }
 
   const loadList = useCallback(async (next: string | null = null) => {
+    const generation = ++listGeneration.current;
     setListBusy(true);
     try {
-      const response = await fetch(next ? `${API}?cursor=${encodeURIComponent(next)}` : API, { cache: "no-store", credentials: "same-origin" });
-      const result = await response.json() as ApiResult;
-      if (!response.ok || !result.ok || !result.items) throw new Error(result.error ?? "A v2 lista nem tölthető be.");
-      setItems(previous => next ? [...previous, ...result.items!.filter(item => !previous.some(existing => existing.draftId === item.draftId))] : result.items!);
-      setCursor(result.nextCursor ?? null);
-      setFeaturedPoses(previous => next ? { ...previous, ...(result.featuredPoses ?? {}) } : (result.featuredPoses ?? {}));
-      setPosePreviewsUnavailable(previous => next ? previous || Boolean(result.posePreviewsUnavailable) : Boolean(result.posePreviewsUnavailable));
+      const readPage = async (after: string | null) => {
+        const response = await fetch(after ? `${API}?cursor=${encodeURIComponent(after)}` : API, { cache: "no-store", credentials: "same-origin" });
+        const result = await response.json() as ApiResult;
+        if (!response.ok || !result.ok || !result.items) throw new Error(result.error ?? "A v2 lista nem tölthető be.");
+        return result;
+      };
+      const result = await readPage(next);
+      const fetched = [...result.items!];
+      const art = { ...(result.featuredPoses ?? {}) };
+      let unavailable = Boolean(result.posePreviewsUnavailable);
+      let after = result.nextCursor ?? null;
+      // Local workspace files may be read to completion, with a firm safety
+      // bound. Blob and cloud-pilot pages remain explicit user navigation.
+      if (next === null && localSelectionAvailable === true && !cloudPilot) {
+        for (let page = 1; after && page < 40; page++) {
+          const following = await readPage(after);
+          fetched.push(...following.items!);
+          Object.assign(art, following.featuredPoses ?? {});
+          unavailable ||= Boolean(following.posePreviewsUnavailable);
+          after = following.nextCursor ?? null;
+        }
+      }
+      if (generation !== listGeneration.current) return;
+      setItems(previous => next ? [...previous, ...fetched.filter(item => !previous.some(existing => existing.draftId === item.draftId))] : fetched);
+      setCursor(after);
+      setFeaturedPoses(previous => next ? { ...previous, ...art } : art);
+      setPosePreviewsUnavailable(previous => next ? previous || unavailable : unavailable);
       setListError("");
-    } catch (cause) { setListError(cause instanceof Error ? cause.message : "Listaolvasási hiba."); }
-    finally { setListBusy(false); }
-  }, []);
+    } catch (cause) { if (generation === listGeneration.current) setListError(cause instanceof Error ? cause.message : "Listaolvasási hiba."); }
+    finally { if (generation === listGeneration.current) setListBusy(false); }
+  }, [localSelectionAvailable, cloudPilot]);
   useEffect(() => { void loadList(); }, [loadList]);
   const loadProjectList = useCallback(async (next: string | null = null) => {
     setProjectListBusy(true);
@@ -415,21 +481,51 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot
         {error && <p className={styles.error} role="alert">{error}</p>}
         {listError && <p className={styles.error} role="alert">{listError}</p>}
         <p className={styles.hint}>Privát v2 tervezetek. A borítók és a kiemelt ászanák az Authoring JSON-ból érkeznek; egyik sem jelent publikációt.</p>
-        <label>Keresés a betöltött gyakorlásokban <input type="search" value={practiceSearch} onChange={event => setPracticeSearch(event.target.value)} placeholder="Cím vagy gyakorlásazonosító" /></label>
-        <div className={styles.practiceList}>{items.filter(item => `${item.title} ${item.practiceId} ${item.version}`.toLocaleLowerCase("hu-HU").includes(practiceSearch.trim().toLocaleLowerCase("hu-HU"))).map(item => <YasuragiPracticeCard key={item.draftId}
-          mode="private" title={item.title} durationSec={item.typicalDurationSec}
-          coverUrl={cloudPilot ? null : coverPrivatePreviewUrl(item.coverAssetId)} statusLabel="Privát tervezet"
-          featuredPoseIds={item.featuredPoseIds} poses={featuredPoses} posePreviewsUnavailable={posePreviewsUnavailable}
-          detail={<><small>{item.practiceId} · {item.version}</small><small>{new Date(item.createdAt).toLocaleString("hu-HU")} · SHA {item.sha256.slice(0, 12)}</small></>}
-          actions={<div className={styles.practiceActions}>
-            <button type="button" disabled={busy} onClick={() => { void openDraft(item.draftId); }}>Megnyitás</button>
-            <button type="button" disabled={busy} onClick={() => startAuthoring({ draftId: item.draftId, title: item.title })}>GPT-vel átdolgozom</button>
-            <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/detail/${encodeURIComponent(item.draftId)}`}>Adatlap</Link>
-            {!cloudPilot && <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/edit/${encodeURIComponent(item.draftId)}`}>Szerkesztés</Link>}
-          </div>}
-        />)}</div>
+        <label>Keresés a betöltött gyakorlások és verziók között <input type="search" value={practiceSearch} onChange={event => setPracticeSearch(event.target.value)} placeholder="Cím, verzió vagy gyakorlásazonosító" /></label>
+        {cursor && <p className={styles.hint}>A lista további lapokat tartalmaz. A verziótörténet és a legfrissebb jelölés a betöltött tételekre vonatkozik; a teljes történethez töltsd be a további tervezeteket.</p>}
+        <div className={styles.practiceList}>{practiceGroups.map(group => {
+          const item = group.latest;
+          const selected = accepted?.entries[group.practiceId];
+          const receipt = acceptances[group.practiceId];
+          return <YasuragiPracticeCard key={group.practiceId}
+            mode="private" title={item.title} durationSec={item.typicalDurationSec}
+            coverUrl={cloudPilot ? null : coverPrivatePreviewUrl(item.coverAssetId)} statusLabel="Privát gyakorlás"
+            featuredPoseIds={item.featuredPoseIds} poses={featuredPoses} posePreviewsUnavailable={posePreviewsUnavailable}
+            detail={<>
+              <small>{group.practiceId} · {group.historyComplete ? "Legfrissebb szerzői tervezet" : "Legfrissebb betöltött tervezet"}: {item.version}</small>
+              <small>{new Date(item.createdAt).toLocaleString("hu-HU")} · {item.draftId} · SHA {item.sha256.slice(0, 12)}</small>
+              {localSelectionAvailable && <small>Kipróbálásra kijelölve: {selected ? `${selected.draftId} · SHA ${selected.sourceSha.slice(0, 12)}` : "nincs"}</small>}
+              {localSelectionAvailable && <small>Tartalmilag elfogadva: {receipt ? `${receipt.draftId} · SHA ${receipt.sourceSha.slice(0, 12)}${receipt.current ? "" : " · elavult"}` : receipt === null ? "nincs" : "nem ellenőrizhető"}</small>}
+              <small>Publikált verzió: ebben a privát listában nincs hiteles verzióazonosító.</small>
+              <details className={styles.versionHistory}>
+                <summary>Verziótörténet · {group.versions.length}{group.historyComplete ? "" : "+"} betöltött</summary>
+                {!group.historyComplete && <p className={styles.hint}>Részleges történet; további lapok vannak.</p>}
+                <ul>{group.versions.map(version => <li key={version.draftId}>
+                  <strong>{version.version}</strong> · {new Date(version.createdAt).toLocaleString("hu-HU")}<br />
+                  <code>{version.draftId}</code> · SHA {version.sha256.slice(0, 12)}
+                  {selected?.draftId === version.draftId && selected.sourceSha === version.sha256 && " · kipróbálásra kijelölve"}
+                  {receipt?.draftId === version.draftId && receipt.sourceSha === version.sha256 && (receipt.current ? " · tartalmilag elfogadva" : " · elfogadás elavult")}
+                  <div className={styles.versionActions}>
+                    <button type="button" disabled={busy} onClick={() => { void openDraft(version.draftId); }}>Megnyitás</button>
+                    <a href={`${API}?draft=${encodeURIComponent(version.draftId)}&download=1`}>JSON ↓</a>
+                    <button type="button" disabled={busy} onClick={() => startAuthoring({ draftId: version.draftId, title: version.title })}>Átdolgozás</button>
+                    <button type="button" disabled={busy || localSelectionAvailable === null} onClick={() => { void tryPractice(version); }}>Kipróbálás</button>
+                    {!cloudPilot && <Link href={`/admin/yasuragi/practices/v2/edit/${encodeURIComponent(version.draftId)}`}>Szerkesztés</Link>}
+                  </div>
+                </li>)}</ul>
+              </details>
+            </>}
+            actions={<div className={styles.practiceActions}>
+              <button type="button" disabled={busy} onClick={() => { void openDraft(item.draftId); }}>Megnyitás</button>
+              <button type="button" disabled={busy || localSelectionAvailable === null} onClick={() => { void tryPractice(item); }}>Kipróbálás</button>
+              <button type="button" disabled={busy} onClick={() => startAuthoring({ draftId: item.draftId, title: item.title })}>GPT-vel átdolgozom</button>
+              <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/detail/${encodeURIComponent(item.draftId)}`}>Adatlap</Link>
+              {!cloudPilot && <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/edit/${encodeURIComponent(item.draftId)}`}>Szerkesztés</Link>}
+            </div>}
+          />;
+        })}</div>
         {!items.length && !listError && <p className={styles.hint}>Még nincs mentett v2 tervezet.</p>}
-        {cursor && <button type="button" disabled={listBusy} onClick={() => { void loadList(cursor); }}>További tervezetek</button>}
+        {cursor && <button type="button" disabled={listBusy} onClick={() => { void loadList(cursor); }}>További verziók betöltése</button>}
       </section>
     </div>
     <div hidden={screen !== "work"} className={styles.activeWorkspace}>
@@ -441,6 +537,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot
       <div className={styles.actions}>
         <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/detail/${encodeURIComponent(opened.draftId)}`}>Gyakorlás adatlapja</Link>
         <a className={styles.previewLink} href={`${API}?draft=${encodeURIComponent(opened.draftId)}&download=1`}>Gyakorlás JSON letöltése ↓</a>
+        <button type="button" disabled={busy || localSelectionAvailable === null} onClick={() => { void tryPractice({ practiceId: opened.script.practiceId, draftId: opened.draftId, sha256: opened.sha256 }); }}>Kipróbálás · privát lejátszó</button>
         {!cloudPilot && <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/edit/${encodeURIComponent(opened.draftId)}#practice-cover`}>Borító rendezése →</Link>}
         {localSelectionAvailable && <a className={styles.previewLink} href={`/api/admin/kcl/yasuragi/authoring?coverDraft=${encodeURIComponent(opened.draftId)}`}>Borító Startup ZIP</a>}
         <button type="button" disabled={busy} onClick={() => startAuthoring({ draftId: opened.draftId, title: opened.script.title })}>GPT-vel átdolgozom</button>
@@ -455,23 +552,21 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot
     {opened && report?.ok && <section className={styles.player} aria-label="V2 böngészős lejátszópróba">
       <h2>Böngészős lejátszópróba</h2>
       <p className={styles.hint}>Valós időzítésű, teljes képernyős, kizárólag admin számára elérhető próba. Nem publikálás és nem ment gyakorlási előrehaladást.</p>
-      {report.previewImagesAvailable ? <Link className={styles.previewLink} href={`/admin/yasuragi/practices/v2/preview/${encodeURIComponent(opened.draftId)}${localSelectionAvailable && inventory ? `?snapshotSha=${inventory.inventorySha}` : ""}`}>
-        Privát lejátszó megnyitása →
-      </Link> : <p className={styles.error}>A lejátszópróba a hiányzó pózképek miatt nem indítható.</p>}
+      {report.previewImagesAvailable ? <button type="button" disabled={busy || localSelectionAvailable === null} onClick={() => { void tryPractice({ practiceId: opened.script.practiceId, draftId: opened.draftId, sha256: opened.sha256 }); }}>Kipróbálás a privát lejátszóban →</button> : <p className={styles.error}>A lejátszópróba a hiányzó pózképek miatt nem indítható.</p>}
     </section>}
     {opened && localSelectionAvailable === false && !cloudPilot && <YasuragiV2ReviewPanel key={opened.draftId} draft={opened} />}
     {opened && localSelectionAvailable && <section className={styles.player} aria-label="Kipróbálásra kijelölt v2 verzió">
       <h2>Kipróbálásra kijelölt verzió</h2>
-      <p>{accepted?.entries[opened.script.practiceId]?.draftId === opened.draftId ? "Ez a kipróbálásra kijelölt helyi verzió." : "Ez a verzió még nincs kipróbálásra kijelölve."} A kijelölés nem tartalmi elfogadás és nem publikálás.</p>
-      <button type="button" disabled={busy || accepted?.entries[opened.script.practiceId]?.draftId === opened.draftId} onClick={() => { void selectLocalAccepted(); }}>Kipróbálásra kijelölés</button>
+      <p>{accepted?.entries[opened.script.practiceId]?.draftId === opened.draftId && accepted.entries[opened.script.practiceId]?.sourceSha === opened.sha256 ? "Ez a kipróbálásra kijelölt helyi verzió." : "Ez a verzió még nincs kipróbálásra kijelölve."} A kijelölés nem tartalmi elfogadás és nem publikálás.</p>
+      <button type="button" disabled={busy} onClick={() => { void refreshLocalEvidence(); }}>Kijelölés és leltár frissítése</button>
       {inventoryError && <p className={styles.error} role="alert">{inventoryError}</p>}
       {inventory && <div><h3>Natív függőségi leltár</h3>
         <p>{inventory.inventory.routeCount} elérhető útvonal · {inventory.inventory.requiredPoseIds.length} kötelező és {inventory.inventory.alternativePoseIds.length} alternatív ászana</p>
         <p>A tételes hivatkozások és a leltár jelzései a Gyakorlásfüggőségek panelen láthatók.</p>
         <p>Forrás: {inventory.provenance}; közös ászanatár: {inventory.catalogueProvenance}. A technikai leltár nem tartalmi elfogadás.</p>
         {inventory.inventory.blockers.length > 0 && <ul>{inventory.inventory.blockers.map((item, index) => <li key={`${item.code}-${item.poseId ?? index}`}>{item.detail}</li>)}</ul>}
-        <p>{acceptance?.current && acceptance.draftId === opened.draftId ? "Ez a helyileg tartalmilag elfogadott gyakorlás." : "Tartalmi elfogadás még nincs, vagy a forrás megváltozott."}</p>
-        {inventory.inventory.readyForOwnerReview && !(acceptance?.current && acceptance.draftId === opened.draftId) && <>
+        <p>{acceptance?.current && acceptance.draftId === opened.draftId && acceptance.sourceSha === opened.sha256 ? "Ez a helyileg tartalmilag elfogadott gyakorlás." : "Tartalmi elfogadás még nincs, vagy a forrás megváltozott."}</p>
+        {inventory.inventory.readyForOwnerReview && !(acceptance?.current && acceptance.draftId === opened.draftId && acceptance.sourceSha === opened.sha256) && <>
           <label className={styles.check}><input type="checkbox" checked={acceptanceChecks.fullPreviewChecked} onChange={event => setAcceptanceChecks(value => ({ ...value, fullPreviewChecked: event.target.checked }))} /> A teljes szövegváltozatot privát lejátszásban kipróbáltam.</label>
           <label className={styles.check}><input type="checkbox" checked={acceptanceChecks.miniPreviewChecked} onChange={event => setAcceptanceChecks(value => ({ ...value, miniPreviewChecked: event.target.checked }))} /> A mini szövegváltozatot privát lejátszásban kipróbáltam.</label>
           <label className={styles.check}><input type="checkbox" checked={acceptanceChecks.ownerAccepted} onChange={event => setAcceptanceChecks(value => ({ ...value, ownerAccepted: event.target.checked }))} /> Tulajdonosként ezt a verziót tartalmilag elfogadom.</label>
@@ -480,8 +575,9 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot
       </div>}
     </section>}
     </div>
-    {screen !== "list" && activeScript && report?.ok && <section className={styles.player} aria-label="Y1c admin szimuláció">
-      <div className={styles.row}><h2>{activeScript.title} · Admin próbalejátszás</h2><button type="button" onClick={beginPreview} disabled={!previewAllowed}>Új próba indítása</button></div>
+    {screen !== "list" && activeScript && report?.ok && <details className={styles.player} aria-label="Y1c admin szimuláció">
+      <summary>Technikai szimuláció · virtuális idő</summary>
+      <div className={styles.row}><h2>{activeScript.title} · Admin szimuláció</h2><button type="button" onClick={beginPreview} disabled={!previewAllowed}>Új szimuláció indítása</button></div>
       {!previewAllowed && <p className={styles.error}>A próba csak az elérhető útvonalak összes kötelező pózképének megléte esetén indulhat. Ez nem szakmai jóváhagyás.</p>}
       {view && <>
         <p className={styles.hint}>Virtuális idő: {view.elapsedSec.toFixed(0)} s · {view.phase} · {view.name ?? "indulás / befejezés"} · {view.paused ? "szünet" : "aktív"}</p>
@@ -519,6 +615,6 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot
         </div>
       </>}
       <p className={styles.hint}>Y1c technikai ellenőrzőnézet: kézi, virtuális idővel. Nem a végleges teljes képernyős lejátszó, nem publikálás, nem folytatható munkamenet.</p>
-    </section>}
+    </details>}
   </main>;
 }

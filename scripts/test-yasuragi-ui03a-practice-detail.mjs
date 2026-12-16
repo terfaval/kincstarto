@@ -93,18 +93,18 @@ test("UI-03a: public v1 detail stays on the guarded release; no draft media or i
   assert.match(pub, /mode="public"/);
   assert.match(pub, /startHref=\{`\/yasuragi\/\$\{encodeURIComponent\(practiceId\)\}\/play`\}/);
   assert.doesNotMatch(pub, /practice-v2-draft-store|readPracticeV2Draft|coverPrivatePreviewUrl|coverAssetId|featuredPoseIds|loadYasuragiPosePreviews/);
-  assert.match(view, /coverUrl=\{privateData\?\.coverUrl \?\? null\}/);
-  assert.match(view, /privateData && <>/);
+  assert.match(view, /coverUrl=\{detailData\?\.coverUrl \?\? null\}/);
+  assert.match(view, /detailData && <>/);
 });
 
-test("UI-03a: real draft cards link to detail, not automatically to playback; missing cover and poses remain honest", () => {
+test("UI-03a: real draft cards retain detail and direct checked playback; missing cover and poses remain honest", () => {
   assert.match(admin, /href=\{`\/admin\/yasuragi\/practices\/v2\/detail\/\$\{encodeURIComponent\(item\.draftId\)\}`\}>Adatlap/);
   assert.match(view, /Privát adatlap-előnézet/);
   assert.match(view, /props\.startHref \? <Link/);
   assert.match(view, /aria-disabled="true"/);
-  assert.match(view, /ids=\{privateData\.allPoseIds\}/);
+  assert.match(view, /ids=\{detailData\.allPoseIds\}/);
   assert.match(view, /layout="detail"/);
-  assert.match(view, /A tervezetben nincs megadott eszköz/);
+  assert.match(view, /Nincs megadott eszköz/);
   assert.match(media, /Még nincs borító/);
   assert.match(media, /Kép hiányzik/);
   assert.match(media, /failedImages\.has\(safeImage\)/);

@@ -15,7 +15,7 @@ const mediaCss = read('src/features/yasuragi/styles/YasuragiPracticeMedia.module
 test('UI-02e: public selector and protected draft list render exactly one shared card component', () => {
   assert.match(catalogue, /<YasuragiPracticeCard title=\{practice\.title\}/);
   assert.match(catalogue, /mode="public" accent=\{visualVariant\(practice\.practiceId\)\}/);
-  assert.match(admin, /<YasuragiPracticeCard key=\{item\.draftId\}/);
+  assert.match(admin, /<YasuragiPracticeCard key=\{group\.practiceId\}/);
   assert.match(admin, /mode="private" title=\{item\.title\}/);
   assert.match(card, /YasuragiCoverMedia coverUrl=\{coverUrl\}/);
   assert.match(card, /YasuragiFeaturedPoses ids=\{featuredPoseIds\}/);
@@ -33,7 +33,7 @@ test('UI-02e: public v1 receives neither private cover URL nor invented pose lis
 });
 
 test('UI-02e: v2 metadata comes only from authoring and private admin boundary', () => {
-  assert.match(admin, /coverUrl=\{coverPrivatePreviewUrl\(item\.coverAssetId\)\}/);
+  assert.match(admin, /coverUrl=\{cloudPilot \? null : coverPrivatePreviewUrl\(item\.coverAssetId\)\}/);
   assert.match(admin, /featuredPoseIds=\{item\.featuredPoseIds\} poses=\{featuredPoses\}/);
   assert.match(adminRoute, /requireAdmin\(\)/);
   assert.match(card, /mode: "public" \| "private"/);
