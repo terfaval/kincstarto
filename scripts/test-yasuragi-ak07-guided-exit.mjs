@@ -30,7 +30,7 @@ const bad=(p,code)=>{const r=inspectPracticeV2(p).report;assert.equal(r.ok,false
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('AK07/4: strict additive exit schema, bounded steps, unique ids, image order and exact minimum sum',()=>{
-  const cases=[['EXIT_STEPS',e=>e.steps=[]],['EXIT_STEPS',e=>e.steps=null],['EXIT_STEPS',e=>e.steps=Array.from({length:9},(_,i)=>({...e.steps[0],id:`s${i}`}))],['OBJECT',e=>e.steps[0]=null],['DUPLICATE_EXIT_STEP',e=>e.steps[1].id='one'],['ID',e=>e.steps[0].id=''],['INTEGER',e=>e.steps[0].durationSec=4],['INTEGER',e=>e.steps[0].durationSec=6.5],['INTEGER',e=>e.steps[0].durationSec=301],['ARRAY',e=>e.steps[0].poseIds=[]],['ARRAY',e=>e.steps[0].poseIds=['a','b','c']],['DUPLICATE',e=>e.steps[0].poseIds=['a','a']],['ID',e=>e.steps[0].poseIds=['https://example.com/image.png']],['TEXT',e=>e.steps[0].text.mini=' '],['TEXT',e=>e.steps[0].text.mini='a'.repeat(601)],['UNKNOWN_FIELD',e=>e.steps[0].url='/file'],['UNKNOWN_FIELD',e=>e.steps[0].auto=true],['UNKNOWN_FIELD',e=>e.steps[0].published=true],['EXIT_STEP_SUM',e=>e.durationSec=22]];
+  const cases=[['EXIT_STEPS',e=>e.steps=[]],['EXIT_STEPS',e=>e.steps=null],['EXIT_STEPS',e=>e.steps=Array.from({length:9},(_,i)=>({...e.steps[0],id:`s${i}`}))],['OBJECT',e=>e.steps[0]=null],['DUPLICATE_EXIT_STEP',e=>e.steps[1].id='one'],['ID',e=>e.steps[0].id=''],['INTEGER',e=>e.steps[0].durationSec=4],['INTEGER',e=>e.steps[0].durationSec=6.5],['INTEGER',e=>e.steps[0].durationSec=301],['ARRAY',e=>e.steps[0].poseIds=[]],['ARRAY',e=>e.steps[0].poseIds=['a','b','c','d']],['DUPLICATE',e=>e.steps[0].poseIds=['a','a']],['ID',e=>e.steps[0].poseIds=['https://example.com/image.png']],['TEXT',e=>e.steps[0].text.mini=' '],['TEXT',e=>e.steps[0].text.mini='a'.repeat(601)],['UNKNOWN_FIELD',e=>e.steps[0].url='/file'],['UNKNOWN_FIELD',e=>e.steps[0].auto=true],['UNKNOWN_FIELD',e=>e.steps[0].published=true],['EXIT_STEP_SUM',e=>e.durationSec=22]];
   for(const [code,modify] of cases){const p=fixture();modify(p.nodes[0].timing.exit);bad(p,code);}
   const p=fixture();assert.equal(inspectPracticeV2(p).report.ok,true);
   const fixed=fixture();fixed.nodes[0].timing={mode:'fixed',durationSec:60,exit:exit()};bad(fixed,'UNKNOWN_FIELD');
@@ -43,6 +43,34 @@ test('AK07/4: all available step-only images required by actual preflight; optio
   delete images.destination;const missing=inspectPracticeV2(p,{poses:images}).report;assert.equal(missing.previewImagesAvailable,false);assert.ok(missing.warnings.some(w=>w.code==='REQUIRED_IMAGE_MISSING'&&w.message.includes('destination')));
   const deps=buildV2PoseDependencies(r,Object.keys(images).map(id=>({id,name_hu:id,status:'active',validated:false,imageUrl:images[id].imageUrl})),[]);
   assert.deepEqual(deps.find(d=>d.poseId==='destination'),{poseId:'destination',required:true,label:'destination',state:'missing',validated:false,proposal:false});
+});
+test('YAS-P1-01b: three ordered images form one confirmed step and all three are required',()=>{
+  const p=fixture();p.nodes[0].timing.exit.steps[0].poseIds=['from','neutral','third'];
+  const report=inspectPracticeV2(p).report;assert.equal(report.ok,true,JSON.stringify(report.errors));
+  assert.ok(report.requiredPoseIds.includes('third'));
+  const images=Object.fromEntries(report.requiredPoseIds.map(id=>[id,{imageUrl:`/fixture/${id}.png`}]));
+  assert.equal(inspectPracticeV2(p,{poses:images}).report.previewImagesAvailable,true);
+  delete images.third;assert.equal(inspectPracticeV2(p,{poses:images}).report.previewImagesAvailable,false);
+  let s=finish(p);assert.deepEqual(view(p,s).visiblePoseIds,['from','neutral','third']);
+  assert.equal(view(p,s).exitStep.count,3);assert.equal(view(p,s).canAdvanceExitStep,false);
+  s=advance(p,s,6);assert.equal(s.localMs,6000);assert.equal(view(p,s).canAdvanceExitStep,true);
+  const next=confirm(p,s,'one');assert.equal(next.exitStepIndex,1);assert.equal(next.localMs,6000);
+});
+test('YAS-P1-01b: one to three image authoring contract and central mobile confirmation surface',()=>{
+  const p=fixture();
+  for(const ids of [['from'],['from','neutral'],['from','neutral','destination']]){
+    p.nodes[0].timing.exit.steps[0].poseIds=ids;
+    assert.equal(inspectPracticeV2(p).report.ok,true);
+  }
+  const kit=buildV2AuthoringKit([],[],'2026-12-16T08:00:00Z');
+  assert.match(kit.transitionContract.exitSteps,/1–3/);
+  const player=read('src/features/yasuragi/components/YasuragiV2Player.tsx');
+  const css=read('src/features/yasuragi/styles/YasuragiV2Player.module.css');
+  assert.match(player,/view\.exitStep && !miniWindow && <button type="button" className=\{styles\.exitContinue\}/);
+  assert.match(player,/Érkezz meg a pózba/);
+  assert.match(player,/finishSlot && !view\.exitStep/);
+  assert.match(css,/\.textStage > \.exitContinue \{[^}]*min-height: 48px/);
+  assert.match(css,/@media \(max-width: 420px\) \{[\s\S]*?\.guidedExitScene \.imageStrip\[data-pose-count="3"\]/);
 });
 test('AK07/4: blocked branch does not add required step images, waits or alter the active default route estimate',()=>{
   const p=fixture();p.entry={type:'prestart_choice',question:text('Választás'),defaultOptionId:'default',options:[{id:'default',label:'Alap',miniLabel:'Alap',imagePoseId:'rest',nextNodeId:'rest'},{id:'blocked',label:'Másik',miniLabel:'Másik',imagePoseId:'from',nextNodeId:'hold',availability:'blocked_missing_pose'}]};
@@ -69,8 +97,45 @@ test('AK07/4: waiting and manual/exit-confirm pauses are independent; abort does
   const p=fixture();let s=advance(p,finish(p),6);s=act(p,s,'pause',{reason:'manual'});s=act(p,s,'pause',{reason:'exit_confirm'});assert.equal(view(p,s).canAdvanceExitStep,false);assert.equal(confirm(p,s,'one'),s);assert.equal(advance(p,s,20),s);s=cancelV2Exit(s);assert.deepEqual(s.pauseReasons,['manual']);assert.equal(confirm(p,s,'one'),s);s=act(p,s,'resume',{reason:'manual'});assert.equal(view(p,s).canAdvanceExitStep,true);assert.equal(s.localMs,6000);s=act(p,s,'pause',{reason:'exit_confirm'});s=act(p,s,'confirm_exit');assert.equal(s.phase,'aborted');assert.equal(s.exitStepIndex,null);assert.equal(confirm(p,s,'one'),s);
 });
 test('AK07/4: one safety sound per entered step, no sound on minimum expiry, waiting, pause or repeated renders',()=>{
-  const p=fixture(),calls=[];const a=new V2AttentionAudio(p,{startSession(id){calls.push(['start',id]);},playStageCue(id){calls.push(['cue',id]);},stopSources(){calls.push(['stop']);},dispose(){}},()=>{});
-  let s=start(p);a.startFromGesture(s,true);s=act(p,s,'finish');a.observe(s);a.observe(s);let ready=advance(p,s,6);assert.equal(attentionBoundaryCue(p,s,ready),null);s=ready;a.observe(s);a.observe(advance(p,s,100));s=confirm(p,s,'one');a.observe(s);a.observe(s);s=advance(p,s,7);a.observe(s);s=act(p,s,'pause',{reason:'manual'});a.observe(s);s=act(p,s,'resume',{reason:'manual'});a.startFromGesture(s);a.observe(s);s=confirm(p,s,'two');a.observe(s);s=advance(p,s,8);a.observe(s);s=confirm(p,s,'three');a.observe(s);assert.deepEqual(calls,[['start','bells'],['cue','singing-bowl-hit'],['cue','singing-bowl-hit'],['stop'],['start',null],['cue','singing-bowl-hit'],['cue','bells']]);
+  const p=fixture(),calls=[];const a=new V2AttentionAudio(p,{startSession(id,_missing,done){calls.push(['start',id]);done();},playStageCue(id,done){calls.push(['cue',id]);done();},stopSources(){calls.push(['stop']);},dispose(){}},()=>{});
+  let s=start(p);a.startFromGesture(s,true);s=act(p,s,'finish');a.observe(s);a.observe(s);let ready=advance(p,s,6);assert.equal(attentionBoundaryCue(p,s,ready),null);s=ready;a.observe(s);a.observe(advance(p,s,100));s=confirm(p,s,'one');a.observe(s);a.observe(s);s=advance(p,s,7);a.observe(s);s=act(p,s,'pause',{reason:'manual'});a.observe(s);s=act(p,s,'resume',{reason:'manual'});a.startFromGesture(s);a.observe(s);s=confirm(p,s,'two');a.observe(s);s=advance(p,s,8);a.observe(s);s=confirm(p,s,'three');a.observe(s);assert.deepEqual(calls,[['start','opening-signature'],['cue','singing-bowl-strike'],['cue','chime'],['cue','singing-bowl-strike'],['cue','chime'],['stop'],['start',null],['cue','singing-bowl-strike'],['cue','chime'],['cue','bell-hit-root-chakra']]);
+});
+test('AK07/4: rapid guided confirmations retain only the latest relevant pending step',()=>{
+  const p=fixture(),calls=[],done=[];
+  const audio=new V2AttentionAudio(p,{startSession(id,_missing,end){calls.push(id);done.push(end);},playStageCue(id,end){calls.push(id);done.push(end);},stopSources(){calls.push('stop');},dispose(){}},()=>{});
+  let s=start(p);audio.startFromGesture(s,true);
+  s=act(p,s,'finish');audio.observe(s);
+  s=advance(p,s,6);s=confirm(p,s,'one');audio.observe(s);
+  s=advance(p,s,7);s=confirm(p,s,'two');audio.observe(s);
+  assert.deepEqual(calls,['opening-signature']);
+  done[0]();assert.deepEqual(calls,['opening-signature','singing-bowl-strike']);
+  s=advance(p,s,8);s=confirm(p,s,'three');audio.observe(s);
+  done[1]();assert.deepEqual(calls,['opening-signature','singing-bowl-strike','bell-hit-root-chakra']);
+});
+test('YAS-P1-01b: readiness chime waits for tail, sounds once, and yields to a new step',()=>{
+  const p=fixture(),calls=[],done=[];
+  const audio=new V2AttentionAudio(p,{startSession(id,_missing,end){calls.push(id);done.push(end);},playStageCue(id,end){calls.push(id);done.push(end);},stopSources(){calls.push('stop');},dispose(){}},()=>{});
+  let s=start(p);audio.startFromGesture(s,true,false);s=act(p,s,'finish');audio.observe(s,false);done[0]();
+  s=advance(p,s,6);audio.observe(s,true);audio.observe(s,true);
+  assert.deepEqual(calls,['opening-signature','singing-bowl-strike']);
+  done[1]();assert.deepEqual(calls,['opening-signature','singing-bowl-strike','chime']);
+  done[2]();audio.observe(s,true);assert.equal(calls.filter(id=>id==='chime').length,1);
+  const next=confirm(p,s,'one');audio.observe(next,false);assert.equal(calls.at(-1),'singing-bowl-strike');
+
+  const q=fixture(),queued=[],tails=[];
+  const other=new V2AttentionAudio(q,{startSession(id,_missing,end){queued.push(id);tails.push(end);},playStageCue(id,end){queued.push(id);tails.push(end);},stopSources(){},dispose(){}},()=>{});
+  let t=start(q);other.startFromGesture(t,true,false);t=act(q,t,'finish');other.observe(t,false);tails[0]();
+  t=advance(q,t,6);other.observe(t,true);t=confirm(q,t,'one');other.observe(t,false);
+  tails[1]();assert.deepEqual(queued,['opening-signature','singing-bowl-strike','singing-bowl-strike']);
+});
+test('YAS-P1-01b: image readiness activates once; resume at an already-ready step stays silent',()=>{
+  const p=fixture(),calls=[];
+  const audio=new V2AttentionAudio(p,{startSession(id,_missing,done){calls.push(id);done();},playStageCue(id,done){calls.push(id);done();},stopSources(){calls.push('stop');},dispose(){}},()=>{});
+  let s=start(p);audio.startFromGesture(s,false,false);s=act(p,s,'finish');audio.observe(s,false);
+  s=advance(p,s,6);audio.observe(s,false);assert.deepEqual(calls,[null,'singing-bowl-strike']);
+  audio.observe(s,true);assert.equal(calls.filter(id=>id==='chime').length,1);
+  audio.stop();audio.startFromGesture(s,false,true);audio.observe(s,true);
+  assert.equal(calls.filter(id=>id==='chime').length,1);
 });
 test('AK07/4: legacy exit remains timed and old estimates unchanged, guided estimates explicitly exclude additional waits',()=>{
   const p=fixture();const legacy=structuredClone(p);delete legacy.nodes[0].timing.exit.steps;const a=inspectPracticeV2(legacy).report,b=inspectPracticeV2(p).report;assert.equal(a.hasGuidedExitWaits,false);assert.deepEqual(a.durationEstimate,b.durationEstimate);assert.deepEqual(b.durationEstimate,{minSec:81,typicalSec:101,maxSec:121});assert.match(privateDetailFacts(p,b).duration.note,/valós idő hosszabb/);assert.doesNotMatch(privateDetailFacts(legacy,a).duration.note??'',/valós idő hosszabb/);
@@ -84,6 +149,6 @@ test('AK07/4: direct/unified JSON, immutable editor history and duplicated units
 });
 test('AK07/4: one shared player clock and footer; distinct step art, loading gate, semantic scroll and editor preview',()=>{
   const player=read('src/features/yasuragi/components/YasuragiV2Player.tsx'),editor=read('src/features/yasuragi/components/YasuragiV2VisualEditor.tsx'),admin=read('src/features/yasuragi/components/YasuragiV2DraftAdmin.tsx'),css=read('src/features/yasuragi/styles/YasuragiV2Player.module.css');
-  assert.match(player,/loadedExitImages\.has\(`\$\{exitImageKey\}\/\$\{id\}`\)/);assert.match(player,/setLoadedExitImages\(previous => previous\.has\(key\)/);assert.match(player,/exitStepWaiting \|\| !stepImagesReady/);assert.match(player,/state\.exitStepIndex !== exitStepIndex/);assert.match(player,/type: "advance_exit_step", nodeId: view\.nodeId, stepId: view\.exitStep\.id/);assert.match(player,/view\.text\?\.followupId, view\.exitStep\?\.id/);assert.match(player,/className=\{view\.exitStep \? styles\.exitPoseCaption/);assert.match(player,/view\.canAdvanceExitStep && stepImagesReady/);assert.match(player,/stepImagesFailed \? "Az átvezetés képe nem érhető el/);assert.equal((player.match(/className=\{styles\.finishButton\}/g)??[]).length,1);assert.equal((player.match(/\.setInterval\(/g)??[]).length,1);assert.match(css,/\.textStage > \.exitStepStatus \{ flex-shrink: 0/);
+  assert.match(player,/loadedExitImages\.has\(`\$\{exitImageKey\}\/\$\{id\}`\)/);assert.match(player,/setLoadedExitImages\(previous => previous\.has\(key\)/);assert.match(player,/exitStepWaiting \|\| !stepImagesReady/);assert.match(player,/state\.exitStepIndex !== exitStepIndex/);assert.match(player,/type: "advance_exit_step", nodeId: view\.nodeId, stepId: view\.exitStep\.id/);assert.match(player,/view\.text\?\.followupId, view\.exitStep\?\.id/);assert.match(player,/className=\{view\.exitStep \? styles\.exitPoseCaption/);assert.match(player,/view\.canAdvanceExitStep && stepImagesReady/);assert.match(player,/stepImagesFailed \? "Az átvezetés képe nem érhető el/);assert.equal((player.match(/className=\{styles\.finishButton\}/g)??[]).length,2);assert.equal((player.match(/\.setInterval\(/g)??[]).length,1);assert.match(css,/\.textStage > \.exitStepStatus \{ flex-shrink: 0/);
   assert.match(editor,/node\.timing\.exit\.steps\.map/);assert.match(editor,/item\.timing\.exit\.durationSec = item\.timing\.exit\.steps\.reduce/);assert.match(editor,/canSaveV2EditorScript\(/);assert.match(admin,/type: "advance_exit_step"/);assert.match(admin,/report\.hasGuidedExitWaits/);
 });

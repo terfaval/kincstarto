@@ -154,7 +154,7 @@ export function inspectPracticeV2(source: unknown, options: V2ValidationOptions 
               }
               integer(step.durationSec, `${at}.durationSec`, 5, 300);
               if (int(step.durationSec)) sum += step.durationSec;
-              idArray(step.poseIds, `${at}.poseIds`, 1, 2);
+              idArray(step.poseIds, `${at}.poseIds`, 1, 3);
               textPair(step.text, `${at}.text`);
             });
             if (sum !== v.exit.durationSec) fail(`${path}.exit.durationSec`, "EXIT_STEP_SUM", "Az átvezetés ideje a lépések minimumidejének összege legyen.");

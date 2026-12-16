@@ -31,6 +31,7 @@ export type V2Guidance = {
 
 /** An authored exit step shows these actual catalogue images in order.
  * durationSec is minimum reading/movement time; a deliberate confirmation ends the step. */
+/** One confirmed movement, with 1–3 ordered pose illustrations. */
 export type V2ExitStep = { id: string; durationSec: number; poseIds: string[]; text: V2Text };
 export type V2Exit = {
   /** With steps: sum of step minima, excluding extra confirmation wait. */

@@ -23,7 +23,7 @@ function advance(p,s,seconds){for(let i=0;i<seconds;i++)s=step(p,s,{type:'tick',
 const view = (p,s) => viewV2Session(p,s).text;
 const check = (p,s,kind,label,id) => {const t=view(p,s);assert.equal(t.kind,kind);assert.deepEqual(t.text,text(label));assert.equal(t.cueId??t.followupId,id);};
 function bad(p,code){const r=inspectPracticeV2(p).report;assert.equal(r.ok,false);assert.ok(r.errors.some(e=>e.code===code),JSON.stringify(r.errors));}
-function audioHarness(p){const calls=[];const errors=[];const engine={startSession(id){calls.push(['start',id]);},playStageCue(id){calls.push(['cue',id]);},stopSources(){calls.push(['stop']);},dispose(){calls.push(['dispose']);}};return {calls,errors,audio:new V2AttentionAudio(p,engine,e=>errors.push(e))};}
+function audioHarness(p){const calls=[];const errors=[];const engine={startSession(id,_missing,done){calls.push(['start',id]);done();},playStageCue(id,done){calls.push(['cue',id]);done();},stopSources(){calls.push(['stop']);},dispose(){calls.push(['dispose']);}};return {calls,errors,audio:new V2AttentionAudio(p,engine,e=>errors.push(e))};}
 
 test('AK07/3: explicit T1 M1 T2 M2 T3 T4 progression, two independent text forms, no input mutation',()=>{
   const p=fixture(), before=JSON.stringify(p);assert.equal(inspectPracticeV2(p).report.ok,true);
@@ -63,17 +63,17 @@ test('AK07/3: a skipped pose-scoped M does not delay a shared T or replay after 
 test('AK07/3: new scoped M can signal at a real confirmed switch, but only once',()=>{
   const p=fixture();p.nodes[0].guidance.cues[0].poseIds=['pose_b'];const {audio,calls}=audioHarness(p);let s=begin(p);audio.startFromGesture(s,true);s=advance(p,s,10);audio.observe(s);
   const t={nodeId:'hold',fromPoseId:'pose_a',toPoseId:'pose_b'};s=step(p,s,{type:'request_hold_switch',transition:t});audio.observe(s);s=step(p,s,{type:'confirm_hold_switch',transition:t});audio.observe(s);audio.observe(s);check(p,s,'M','M1','M1');
-  assert.deepEqual(calls,[['start','bells'],['cue','singing-bowl-hit'],['cue','bells']]);
+  assert.deepEqual(calls,[['start','opening-signature'],['cue','singing-bowl-strike'],['cue','chime']]);
   s=advance(p,s,10);audio.observe(s);check(p,s,'T','T2','T2');assert.equal(calls.length,3);
 });
 test('AK07/3: no audio on T change, M expiry, unmarked M, repeated render or elapsed seconds alone',()=>{
   const p=fixture(),{audio,calls}=audioHarness(p);let s=begin(p);audio.startFromGesture(s,true);audio.observe(s);s=advance(p,s,9);audio.observe(s);s=advance(p,s,1);audio.observe(s);audio.observe({...s});
-  for(let i=0;i<45;i++){s=advance(p,s,1);audio.observe(s);}assert.deepEqual(calls,[['start','bells'],['cue','bells']]);
+  for(let i=0;i<45;i++){s=advance(p,s,1);audio.observe(s);}assert.deepEqual(calls,[['start','opening-signature'],['cue','chime']]);
 });
 test('AK07/3: pause, resume, mute and background suspension never repeat an old marked M',()=>{
   const p=fixture(),{audio,calls}=audioHarness(p);let s=begin(p);audio.startFromGesture(s,true);s=advance(p,s,10);audio.observe(s);
   s=step(p,s,{type:'pause',reason:'manual'});audio.observe(s);assert.equal(advance(p,s,10),s);check(p,s,'M','M1','M1');
-  s=step(p,s,{type:'resume',reason:'manual'});audio.startFromGesture(s);audio.observe(s);assert.deepEqual(calls,[['start','bells'],['cue','bells'],['stop'],['start',null]]);
+  s=step(p,s,{type:'resume',reason:'manual'});audio.startFromGesture(s);audio.observe(s);assert.deepEqual(calls,[['start','opening-signature'],['cue','chime'],['stop'],['start',null]]);
   s=advanceBrowserClock(p,s,2501);audio.observe(s);assert.equal(s.localMs,10000);assert.deepEqual(calls.at(-1),['stop']);
   s=step(p,s,{type:'resume',reason:'background'});audio.startFromGesture(s);audio.observe(s);assert.deepEqual(calls.at(-1),['start',null]);s=advance(p,s,10);audio.observe(s);check(p,s,'T','T2','T2');
   audio.stop();s=advance(p,s,10);audio.observe(s);audio.startFromGesture(s);audio.observe(s);assert.deepEqual(calls.at(-1),['start',null]);
@@ -81,13 +81,13 @@ test('AK07/3: pause, resume, mute and background suspension never repeat an old 
 });
 test('AK07/3: blocked, superseded or uncommitted M events never queue sound',()=>{
   const p=fixture();p.nodes[0].guidance.cues=[cue('silent',10,false,{minVisibleSec:10,maxVisibleSec:10}),cue('blocked',12,true,{latestStartLocalSec:12})];
-  const {audio,calls}=audioHarness(p);let s=begin(p);audio.startFromGesture(s,true);s=advance(p,s,10);audio.observe(s);s=advance(p,s,10);audio.observe(s);assert.ok(!s.shownCueIds.includes('blocked'));assert.deepEqual(calls,[['start','bells']]);
-  const q=fixture();q.nodes[0].guidance.cues=[cue('brief',1,true,{latestStartLocalSec:1,minVisibleSec:1,maxVisibleSec:1})];const h=audioHarness(q);let t=begin(q);h.audio.startFromGesture(t,true);t=advanceBrowserClock(q,t,2000);h.audio.observe(t);assert.ok(t.shownCueIds.includes('brief'));assert.equal(t.visibleCue,null);assert.deepEqual(h.calls,[['start','bells']]);
+  const {audio,calls}=audioHarness(p);let s=begin(p);audio.startFromGesture(s,true);s=advance(p,s,10);audio.observe(s);s=advance(p,s,10);audio.observe(s);assert.ok(!s.shownCueIds.includes('blocked'));assert.deepEqual(calls,[['start','opening-signature']]);
+  const q=fixture();q.nodes[0].guidance.cues=[cue('brief',1,true,{latestStartLocalSec:1,minVisibleSec:1,maxVisibleSec:1})];const h=audioHarness(q);let t=begin(q);h.audio.startFromGesture(t,true);t=advanceBrowserClock(q,t,2000);h.audio.observe(t);assert.ok(t.shownCueIds.includes('brief'));assert.equal(t.visibleCue,null);assert.deepEqual(h.calls,[['start','opening-signature']]);
 });
 test('AK07/3: entry at 0s coalesces M with one boundary signal, exit and completion override T/M',()=>{
-  const p=fixture();p.nodes[0].guidance.cues=[cue('initial',0,true)];const {audio,calls}=audioHarness(p);let s=begin(p);audio.startFromGesture(s,true);audio.observe(s);assert.equal(s.visibleCue.id,'initial');assert.deepEqual(calls,[['start','bells']]);
+  const p=fixture();p.nodes[0].guidance.cues=[cue('initial',0,true)];const {audio,calls}=audioHarness(p);let s=begin(p);audio.startFromGesture(s,true);audio.observe(s);assert.equal(s.visibleCue.id,'initial');assert.deepEqual(calls,[['start','opening-signature']]);
   s=advance(p,s,60);audio.observe(s);check(p,s,'T','Új T1',undefined);s=advance(p,s,10);check(p,s,'T','Uj_T2','Uj_T2');
-  s=step(p,s,{type:'finish'});audio.observe(s);check(p,s,'exit','EXIT',undefined);s=advance(p,s,7);assert.equal(s.phase,'exit');s=advance(p,s,1);audio.observe(s);assert.equal(s.phase,'completed');assert.deepEqual(calls,[['start','bells'],['cue','bells'],['cue','singing-bowl-hit'],['cue','singing-bowl-hit']]);
+  s=step(p,s,{type:'finish'});audio.observe(s);check(p,s,'exit','EXIT',undefined);s=advance(p,s,7);assert.equal(s.phase,'exit');s=advance(p,s,1);audio.observe(s);assert.equal(s.phase,'completed');assert.deepEqual(calls,[['start','opening-signature'],['cue','bell-hit-root-chakra'],['cue','singing-bowl-strike'],['cue','singing-bowl-hit'],['stop']]);
 });
 test('AK07/3: direct/unified import preserves complete authored T/M; exported kit example uses the new fields',()=>{
   const p=fixture();for(const payload of [p,{format:'yasuragi.authoring.v2',status:'draft',projectId:'project_test',practice:p,poseProposals:[]}]){const {parsed,validation}=inspectV2AuthoringStructure(JSON.parse(JSON.stringify(payload)));assert.equal(parsed.errors.length,0);assert.equal(validation.report.ok,true);assert.deepEqual(validation.script,p);}

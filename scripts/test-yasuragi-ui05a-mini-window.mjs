@@ -113,3 +113,24 @@ test("UI-05a: compact mode preserves access to multi-pose and decision views and
   assert.match(player,/onClick=\{returnFromMini\}/);
   assert.match(player,/mode === "private-preview"/);
 });
+test("YAS-P1-01b: return focuses opener before closing PiP; failed focus keeps the same session",()=>{
+  const returnBody=player.slice(player.indexOf('function returnFromMini()'),player.indexOf('async function openMiniWindow()'));
+  assert.ok(returnBody.indexOf('window.focus()') < returnBody.indexOf('host.window.setTimeout('));
+  assert.match(returnBody,/if \(document\.hidden\) \{[\s\S]*?setMiniNotice\([\s\S]*?return;/);
+  assert.match(returnBody,/closeMiniWindow\(\)/);
+  assert.doesNotMatch(returnBody,/startAttention|startSession|router\.replace|new V2AttentionAudio/);
+  assert.match(player,/window\.addEventListener\("beforeunload", warn\)/);
+  assert.match(player,/window\.removeEventListener\("beforeunload", warn\)/);
+  assert.match(player,/miniPracticePathRef\.current/);
+  assert.match(player,/attentionAudioRef\.current\?\.stop\(\);[\s\S]*?closeMiniWindow\(\);[\s\S]*?router\.replace\(returnHref\)/);
+});
+test("YAS-P1-01c: mini confirmation is a conditional, isolated image overlay",()=>{
+  assert.match(player,/miniWindow && view\.exitStep && canFinishNow && <div className=\{styles\.exitOverlay\}>/);
+  assert.match(player,/<button type="button" className=\{styles\.finishButton\} onClick=\{finishUnitOrStep\}>Tovább <span aria-hidden="true">→<\/span><\/button>/);
+  assert.match(player,/view\.exitStep && !miniWindow && <button type="button" className=\{styles\.exitContinue\}/);
+  assert.match(player,/view\.exitStep && \(!miniWindow \|\| stepImagesFailed \|\| !stepImagesReady\) && <p className=\{styles\.exitStepStatus\}/);
+  assert.match(css,/\.exitOverlay \{[^}]*position: absolute;[^}]*z-index: 4;[^}]*pointer-events: none;/);
+  assert.match(css,/\.exitOverlay \.finishButton \{[^}]*pointer-events: auto;/);
+  assert.match(css,/\.compactPlayer \.guidedExitScene \.textStage \{[^}]*overflow: visible;/);
+  assert.match(css,/\.compactPlayer \.guidedExitScene \{[^}]*grid-template-rows: minmax\(0,1fr\) max-content;/);
+});

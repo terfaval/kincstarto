@@ -116,10 +116,12 @@ test('AK03/5: deliberately blocked optional path does not generate an active hol
 });
 test('AK03/5: same canonical snapshot, read-only authenticated export and import diagnostics; strict v2 format unchanged',()=>{
   const route=read('src/app/api/admin/yasuragi/authoring-kit/v2/route.ts');
-  assert.match(route,/requireAdmin\(\)/);assert.match(route,/readFamilyRegistry\(getFamilyRegistryBackend\(\), pilot\)/);
-  assert.match(route,/readPoseSnapshot\(\)/);assert.match(route,/buildYasuragiPosePreviews\(poses\)/);assert.match(route,/catalogueRevision: revision, registry, previews/);
-  assert.match(route,/z\.toJSONSchema\(PoseSchema\)/);assert.match(route,/Content-Disposition/);assert.match(route,/private, no-store/);
-  assert.doesNotMatch(route,/export async function POST|savePoses|saveFamilyRegistry|\bput\(/);
+  const server=read('src/features/yasuragi/lib/practice-v2-authoring-kit-server.ts');
+  assert.match(route,/requireAdmin\(\)/);assert.match(route,/readNativeV2AuthoringKit\(\)/);
+  assert.match(server,/readFamilyRegistry\(getFamilyRegistryBackend\(\), pilot\)/);
+  assert.match(server,/readPoseSnapshot\(\)/);assert.match(server,/buildYasuragiPosePreviews\(available\)/);assert.match(server,/catalogueRevision: revision, registry, previews/);
+  assert.match(server,/z\.toJSONSchema\(PoseSchema\)/);assert.match(route,/Content-Disposition/);assert.match(route,/private, no-store/);
+  assert.doesNotMatch(route+server,/export async function POST|savePoses|saveFamilyRegistry|\bput\(/);
   const preflight=read('src/app/api/admin/yasuragi/practices/v2/authoring-preflight/route.ts');
   assert.match(preflight,/inspectV2HoldSwitchReadiness\(script, library, previews\)/);assert.match(preflight,/canSavePracticeOnly: ok && parsed.proposals.length === 0/);
   const ui=read('src/features/yasuragi/components/YasuragiV2DraftAdmin.tsx');assert.match(ui,/HOLD_SWITCH_UNAVAILABLE/);
