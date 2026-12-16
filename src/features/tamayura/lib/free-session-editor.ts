@@ -60,3 +60,20 @@ export function freeSessionFromEditor(draft: FreeEditorDraft, options: FreeEdito
     openingCue: options.openingCue, backgroundAssetId: options.backgroundAssetId, clock: options.clock,
   };
 }
+
+/** An ad-hoc session needs no identity. Keep order, time, cues and text, but
+ * derive display labels from the final order rather than collecting names. */
+export function anonymousFreeSessionFromEditor(draft: FreeEditorDraft, options: FreeEditorOptions): FreeSession {
+  return freeSessionFromEditor({
+    title: "Szabad meditáció",
+    stages: draft.stages.map((stage, index) => ({ ...stage, title: `${index + 1}. szakasz` })),
+  }, options);
+}
+
+/** Editor-only neutral starting point, never a playable or saved session.
+ * The user explicitly adds at least one stage; nothing is inherited from the
+ * administrator's preset or the prior temporary session. */
+export function blankFreeSession(): FreeSession {
+  return { schema: FREE_SESSION_SCHEMA, title: "", stages: [],
+    openingCue: false, backgroundAssetId: null, clock: "hidden" };
+}

@@ -9,13 +9,14 @@ import {
 } from "../lib/custom-meditation-storage";
 import { MAX_PRESETS, newCustomId, type CustomMeditationCollection, type CustomMeditationDraft } from "../lib/custom-meditation-types";
 
-export function useCustomMeditations(readOnly = false) {
+export function useCustomMeditations(readOnly = false, enabled = true) {
   const [collection, setCollection] = useState<CustomMeditationCollection>(EMPTY_CUSTOM_MEDITATIONS);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [unsafeStorage, setUnsafeStorage] = useState(false);
 
   useEffect(() => {
+    if (!enabled) return;
     try {
       setCollection(loadCustomMeditations());
     } catch (cause) {
@@ -24,7 +25,7 @@ export function useCustomMeditations(readOnly = false) {
     } finally {
       setReady(true);
     }
-  }, []);
+  }, [enabled]);
 
   const commit = useCallback((next: CustomMeditationCollection): boolean => {
     if (readOnly || !ready || unsafeStorage) return false;

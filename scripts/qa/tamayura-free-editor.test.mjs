@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  defaultFreeSession, editorFromFreeSession, editorFromLegacyPreset,
-  freeSessionFromEditor, freeSessionAudioCatalogue, FREE_BACKGROUND_ASSET_ID,
+  defaultFreeSession, blankFreeSession, editorFromFreeSession, editorFromLegacyPreset,
+  freeSessionFromEditor, anonymousFreeSessionFromEditor, freeSessionAudioCatalogue, FREE_BACKGROUND_ASSET_ID,
 } from '../../src/features/tamayura/lib/free-session-editor.ts';
 import { compileFreeSession } from '../../src/features/tamayura/lib/free-session-core.ts';
 import { inspectPlaybackSemantics } from '../../src/features/tamayura/lib/playback-plan-core.ts';
@@ -92,22 +92,87 @@ test('corrupt legacy input, including prototype property cue IDs, is not repaire
     } finally { delete globalThis.window; }
   }
 });
-test('public free entry uses native resolution and the common player, with read-only legacy access', () => {
+test('temporary sessions have derived titles after reordering without touching saved names or options', () => {
+  const { draft, options } = editorFromFreeSession(defaultFreeSession());
+  draft.title = '';
+  draft.stages.push({ id: 'new', title: '', durationSec: 30, cueId: 'bells', repeats: 8, persistentText: 'Mantra' });
+  draft.stages.reverse();
+  options.openingCue = false;
+  options.clock = 'exact';
+  const original = structuredClone(draft);
+  const config = anonymousFreeSessionFromEditor(draft, options);
+  assert.equal(config.title, 'Szabad meditáció');
+  assert.deepEqual(config.stages.map(s => s.title), ['1. szakasz', '2. szakasz']);
+  assert.deepEqual(config.stages.map(s => s.durationSec), [30, 1200]);
+  assert.equal(config.stages[0].persistentText, 'Mantra');
+  assert.equal(config.stages[0].repeats, 8);
+  assert.equal(config.openingCue, false);
+  assert.equal(config.clock, 'exact');
+  assert.deepEqual(draft, original);
+  assert.deepEqual(inspectPlaybackSemantics(compileFreeSession(config), freeSessionAudioCatalogue()), []);
+});
+test('public and admin share the validated default and native player, with read-only legacy access', () => {
   const room = source('src/features/meditations/components/MeditationSpace.tsx');
-  assert.match(source('src/app/tamayura/page.tsx'), /publicFreeSession/);
-  assert.doesNotMatch(source('src/app/admin/tamayura/page.tsx'), /publicFreeSession/);
-  assert.match(room, /useCustomMeditations\(publicFreeSession\)/);
+  const publicPage = source('src/app/tamayura/page.tsx');
+  const adminPage = source('src/app/admin/tamayura/page.tsx');
+  for (const page of [publicPage, adminPage]) {
+    assert.match(page, /await loadSharedFreeDefault\(\)/);
+    assert.match(page, /freeDefault=\{shared.config\}/);
+  }
+  assert.doesNotMatch(publicPage, /sharedAdmin|shared.revision|shared.editable|shared.library/);
+  assert.match(adminPage, /sharedAdmin=\{isAdmin \?/);
+  assert.match(room, /useCustomMeditations\(true, !!initialSharedAdmin\)/);
+  assert.match(room, /initial=\{blankFreeSession\(\)\}/);
+  assert.doesNotMatch(room, /initial=\{freeDefault\}/);
   assert.match(source('src/features/meditations/hooks/useCustomMeditations.ts'), /if \(readOnly \|\| !ready \|\| unsafeStorage\) return false/);
   assert.match(room, /resolveFreeSession\(config, freeCatalogue\)/);
   assert.match(room, /<TamayuraPlayer plan=\{freePlan\} catalogue=\{freeCatalogue\}/);
-  const sessionBranch = room.split('mode="session"')[1].split('mode="saved"')[0];
-  assert.doesNotMatch(sessionBranch, /onSave|onSetDefault|onRemove|onStartRequested/);
+  assert.doesNotMatch(room, /CustomMeditationPlayer|CustomMeditationCues|preview-cases|test-only\.json/);
+  assert.match(room, /if \(!isAdmin \|\| !sharedAdmin\?\.editable\) return/);
+  assert.match(room, /expectedRevision: sharedAdmin.revision/);
+  assert.match(room, /resumeDraft=\{adminPreviewDraft/);
   const dialog = source('src/features/meditations/components/CustomMeditationsDialog.tsx');
-  assert.match(dialog, /props.onPrepare\(freeSessionFromEditor\(editor.draft, sessionOptions\)\)/);
+  assert.match(dialog, /anonymousFreeSessionFromEditor\(editor.draft, sessionOptions\)/);
   assert.match(dialog, /editorFromLegacyPreset\(preset\)/);
-  assert.doesNotMatch(dialog, /fetch\(|localStorage|sessionStorage/);
-  assert.doesNotMatch(room, /preview-cases|test-only\.json/);
+  assert.match(dialog, /showLibrary && sharedAdmin/);
+  assert.match(dialog, /action: "save", id: activeId/);
+  assert.match(dialog, /action: "default", id: preset.id/);
+  assert.match(dialog, /action: "remove", id: preset.id/);
+  assert.match(dialog, /disabled=\{saving \|\| editor.draft.stages.length === 0\}/);
+  assert.match(dialog, /\{sharedAdmin && <label[^>]*>\s*<span>Szakasz neve<\/span>/);
+  assert.match(dialog, /\{sharedAdmin && <label[^>]*>\s*<span>Gyakorlás neve<\/span>/);
+  assert.match(dialog, /if \(!sharedAdmin\?\.editable \|\| savingRef.current\) return/);
+  assert.doesNotMatch(dialog, /fetch\(|localStorage|sessionStorage|onSetDefault|onRemove|onStartRequested/);
   assert.doesNotMatch(source('src/features/tamayura/lib/free-session-editor.ts'), /fetch\(|localStorage|sessionStorage|preview-cases/);
+});
+test('shared save route is authenticated, same-origin via the existing admin boundary and bounded before parsing', () => {
+  const route = source('src/app/api/admin/tamayura/free-default/route.ts');
+  assert.match(route, /export async function POST/);
+  assert.doesNotMatch(route, /export async function (GET|PUT|DELETE)/);
+  assert.ok(route.indexOf('await requireAdmin(request)') < route.indexOf('request.body.getReader()'));
+  assert.ok(route.indexOf('size > FREE_DEFAULT_MAX_BYTES') < route.indexOf('JSON.parse'));
+  assert.match(route, /private, no-store/);
+  assert.match(source('src/lib/adminAuth.ts'), /!isSameOriginMutation\(request\)/);
+  const store = source('src/features/tamayura/lib/shared-free-default.ts');
+  assert.match(store, /import "server-only"/);
+  assert.match(store, /kclLocalRoot\(\)/);
+  assert.match(store, /workspace.create\(KEY, bytes\)/);
+  assert.match(store, /workspace.cas\(KEY, expectedRevision, bytes\)/);
+  assert.match(store, /resolveFreeSession\(input, freeSessionAudioCatalogue\(\)\)/);
+});
+test('blank one-shot starts with nothing from admin and cannot run until a stage is configured', () => {
+  const blank = blankFreeSession();
+  assert.equal(blank.title, '');
+  assert.deepEqual(blank.stages, []);
+  assert.equal(blank.openingCue, false);
+  assert.equal(blank.backgroundAssetId, null);
+  assert.equal(blank.clock, 'hidden');
+  const { draft, options } = editorFromFreeSession(blank);
+  draft.stages.push({ id: 'one', title: 'Szakasz', durationSec: 60, cueId: null, repeats: 1 });
+  const result = anonymousFreeSessionFromEditor(draft, options);
+  assert.deepEqual(inspectPlaybackSemantics(compileFreeSession(result), freeSessionAudioCatalogue()), []);
+  assert.deepEqual(blankFreeSession(), blank);
+  assert.notDeepEqual(result, defaultFreeSession());
 });
 test('public fixed audio catalogue contains a declared foundation asset, no test aliases or arbitrary URL', () => {
   const library = JSON.parse(source('data/audio/audio_library_metadata_v1.json'));

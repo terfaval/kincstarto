@@ -11,15 +11,14 @@ import { CATEGORY_ORDER, getCategoryAngle } from "../lib/meditation-layout";
 import { getCategoryLabel } from "../lib/meditation-utils";
 import { useMeditations } from "../hooks/useMeditations";
 import { useCustomMeditations } from "../hooks/useCustomMeditations";
-import { durationOfPreset, formatCustomDuration, type CustomMeditationPreset } from "../lib/custom-meditation-types";
-import { CustomMeditationCues } from "../lib/custom-meditation-cues";
-import { defaultFreeSession, freeSessionAudioCatalogue } from "../../tamayura/lib/free-session-editor";
+import { formatCustomDuration } from "../lib/custom-meditation-types";
+import { blankFreeSession, freeSessionAudioCatalogue } from "../../tamayura/lib/free-session-editor";
 import { resolveFreeSession } from "../../tamayura/lib/resolve-free-session";
 import type { FreeSession } from "../../tamayura/lib/free-session-core";
+import { readFreePresetLibrary, selectedFreePreset, type FreePresetLibrary, type FreePresetMutation } from "../../tamayura/lib/free-preset-library";
 import type { PlaybackPlan } from "../../tamayura/lib/playback-plan-core";
 import TamayuraPlayer from "../../tamayura/components/TamayuraPlayer";
 import CustomMeditationsDialog from "./CustomMeditationsDialog";
-import CustomMeditationPlayer from "./CustomMeditationPlayer";
 import MeditationCenterFocus from "./MeditationCenterFocus";
 import MeditationRing from "./MeditationRing";
 import MeditationPreviewPanel from "./MeditationPreviewPanel";
@@ -32,10 +31,11 @@ type Props = {
   audioMap: MeditationAudioMap;
   isAdmin?: boolean;
   showGuide?: boolean;
-  publicFreeSession?: boolean;
+  freeDefault: FreeSession | null;
+  sharedAdmin?: { editable: boolean; revision: string | null; source: "local" | "published" | "unavailable"; library: FreePresetLibrary | null };
 };
 
-export default function MeditationSpace({ meditations: initialMeditations, audioMap, isAdmin, showGuide = false, publicFreeSession = false }: Props) {
+export default function MeditationSpace({ meditations: initialMeditations, audioMap, isAdmin, showGuide = false, freeDefault: initialFreeDefault, sharedAdmin: initialSharedAdmin }: Props) {
   const meditations = useMeditations(initialMeditations);
   const scopeRef = useRef<HTMLElement>(null);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -43,50 +43,65 @@ export default function MeditationSpace({ meditations: initialMeditations, audio
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState<MeditationCategory | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const { collection, defaultPreset, ready: customReady, error: customError, save, remove, setDefault } = useCustomMeditations(publicFreeSession);
-  const [freeDefault] = useState(defaultFreeSession);
+  const { collection, ready: legacyReady, error: customError } = useCustomMeditations(true, !!initialSharedAdmin);
+  const [savedFreeDefault, setFreeDefault] = useState(initialFreeDefault);
+  const freeDefault = initialSharedAdmin ? savedFreeDefault : initialFreeDefault;
+  const [sharedAdmin, setSharedAdmin] = useState(initialSharedAdmin);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [freeCatalogue] = useState(freeSessionAudioCatalogue);
   const [freePlan, setFreePlan] = useState<PlaybackPlan | null>(null);
   const [freeError, setFreeError] = useState<string | null>(null);
-  const [customDialog, setCustomDialog] = useState<"new" | "list" | null>(null);
-  const [customPlayback, setCustomPlayback] = useState<{
-    preset: CustomMeditationPreset;
-    cues: CustomMeditationCues;
-    openingError: boolean;
-  } | null>(null);
+  const [customDialog, setCustomDialog] = useState(false);
+  const [adminPreviewDraft, setAdminPreviewDraft] = useState<{ id: string | null; config: FreeSession } | null>(null);
+  const [returnToAdminDialog, setReturnToAdminDialog] = useState(false);
 
-  const prepareFreeSession = (config: FreeSession): string | null => {
+  const prepareFreeSession = (config: FreeSession, fromDialog = false, resume?: { id: string | null; config: FreeSession }): string | null => {
     const checked = resolveFreeSession(config, freeCatalogue);
     if (!checked.ok) {
-      return "A gyakorlás nem indítható. Ellenőrizd a nevet, szakaszokat, szöveget és hangbeállításokat.";
+      return "A gyakorlás nem indítható. Ellenőrizd a szakaszok időtartamát, szövegét és hangbeállításait.";
     }
     setFreeError(null);
-    setCustomDialog(null);
+    setAdminPreviewDraft(sharedAdmin ? resume ?? null : null);
+    setReturnToAdminDialog(!!sharedAdmin && fromDialog);
+    setCustomDialog(false);
     setFreePlan(checked.plan);
     return null;
   };
 
-  const startCustomMeditation = (id?: string) => {
-    if (publicFreeSession) {
-      setFreeError(prepareFreeSession(freeDefault));
-      return;
-    }
-    const selectedPreset = id ? collection.presets.find((item) => item.id === id) : defaultPreset;
-    if (!selectedPreset) return;
-    // AudioContext must be unlocked directly inside the user's click on iOS.
-    const cues = new CustomMeditationCues();
-    void cues.playOpening(() => setCustomPlayback((current) =>
-      current?.cues === cues ? { ...current, openingError: true } : current
-    ));
-    cues.prepare(selectedPreset.stages.map((stage) => stage.cueId));
-    const preset = { ...selectedPreset, stages: selectedPreset.stages.map((stage) => ({ ...stage })) };
-    setCustomDialog(null);
-    setCustomPlayback({ preset, cues, openingError: !cues.supported });
+  const startCustomMeditation = () => {
+    if (freeDefault) setFreeError(prepareFreeSession(freeDefault));
   };
 
-  const openCustomConfig = (view: "new" | "list") => {
+  const changeSharedLibrary = async (change: FreePresetMutation): Promise<string | null> => {
+    if (!isAdmin || !sharedAdmin?.editable) return "A közös alapbeállítás itt nem módosítható.";
+    if (change.action === "save" && !resolveFreeSession(change.config, freeCatalogue).ok) return "Ellenőrizd a nevet, szakaszokat, időtartamot, szöveget és hangbeállításokat.";
+    try {
+      const response = await fetch("/api/admin/tamayura/free-default", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ change, expectedRevision: sharedAdmin.revision }),
+      });
+      const result = await response.json();
+      if (!response.ok) return typeof result.error === "string" ? result.error : "A mentés nem sikerült.";
+      const library = readFreePresetLibrary(result.library, raw => resolveFreeSession(raw, freeCatalogue).ok ? raw as FreeSession : null);
+      if (typeof result.revision !== "string" || !/^[a-f0-9]{64}$/.test(result.revision) || !library)
+        return "A mentés nem igazolható. Ellenőrizd újratöltés után.";
+      setAdminPreviewDraft(null);
+      setFreeDefault(selectedFreePreset(library));
+      setSharedAdmin({ editable: true, source: "local", revision: result.revision, library });
+      setSavedNotice("A szabad meditációk mentve a helyi Műhelyben.");
+      return null;
+    } catch {
+      return "A mentés nem igazolható. Ellenőrizd az aktuális beállítást az oldal újratöltése után.";
+    }
+  };
+
+  const openCustomConfig = () => {
     setFreeError(null);
-    setCustomDialog(view);
+    setSavedNotice(null);
+    setAdminPreviewDraft(null);
+    setCustomDialog(true);
   };
   const [readerId, setReaderId] = useState<string | null>(null);
   const [readerOpen, setReaderOpen] = useState(false);
@@ -195,29 +210,26 @@ export default function MeditationSpace({ meditations: initialMeditations, audio
   }, [readerOpen, selected, guideOpen]);
 
   const renderCustomActions = () => {
-    if (publicFreeSession) return <>
-      <span className={styles.customPresetSummary}>{formatCustomDuration(freeDefault.stages.reduce((sum, stage) => sum + stage.durationSec, 0))}</span>
-      <button type="button" className={styles.customStartButton} onClick={() => startCustomMeditation()}>Szabad meditáció indítása</button>
-      <button type="button" className={styles.customSettingsLink} onClick={() => openCustomConfig("new")}>Saját beállítások</button>
-    </>;
     return <>
-      {defaultPreset && <span className={styles.customPresetSummary}>{formatCustomDuration(durationOfPreset(defaultPreset))}</span>}
-      <button type="button" className={styles.customStartButton} disabled={!customReady} onClick={() => defaultPreset ? startCustomMeditation() : openCustomConfig("new")}>
-        {defaultPreset ? `${defaultPreset.title} indítása` : "Saját meditáció létrehozása"}
+      {freeDefault ? <>
+        <span className={styles.customPresetSummary}>{formatCustomDuration(freeDefault.stages.reduce((sum, stage) => sum + stage.durationSec, 0))}</span>
+        <button type="button" className={styles.customStartButton} onClick={startCustomMeditation}>Szabad meditáció indítása</button>
+      </> : <span className={styles.customPresetSummary} role="status">A szabad meditáció alapbeállítása most nem érhető el.</span>}
+      <button type="button" className={styles.customSettingsLink} onClick={openCustomConfig}>
+        {sharedAdmin ? "Saját meditációk és alapbeállítás" : "Saját beállítások"}
       </button>
-      <button type="button" className={styles.customSettingsLink} disabled={!customReady} onClick={() => openCustomConfig("list")}>Saját meditációim</button>
     </>;
   };
 
   if (freePlan) {
     // Replace the room rather than leaving its navigation focusable behind the player.
     // The plan is a validated immutable session snapshot; on return the public default remains unchanged.
-    return <TamayuraPlayer plan={freePlan} catalogue={freeCatalogue} returnHref="/tamayura" onReturn={() => setFreePlan(null)} />;
+    return <TamayuraPlayer plan={freePlan} catalogue={freeCatalogue} returnHref={sharedAdmin ? "/admin/tamayura" : "/tamayura"} onReturn={() => { setFreePlan(null); if (returnToAdminDialog) setCustomDialog(true); }} />;
   }
   return (
     <section ref={scopeRef} className={`${styles.space} ${readerOpen ? styles.spaceReaderOpen : ""}`}>
       {showGuide && !isAdmin && (
-        <RoomNavigation room="tamayura" compass={showGuide && !isAdmin && !readerOpen && !customDialog && !customPlayback ? (
+        <RoomNavigation room="tamayura" compass={showGuide && !isAdmin && !readerOpen && !customDialog ? (
           <RoomCompass roomName="Tamayura" placement="inline" steps={tamayuraGuideSteps} scopeRef={scopeRef} onOpenChange={setGuideOpen} />
         ) : undefined} />
       )}
@@ -301,38 +313,23 @@ export default function MeditationSpace({ meditations: initialMeditations, audio
             <MeditationPreviewPanel meditation={selected} onEnter={openReader} onClose={closePreview} />
           </div>
         )}
-        {!customDialog && !readerOpen && (publicFreeSession ? freeError : customError) && (
-          <p className={styles.customStorageError} role="alert">{publicFreeSession ? freeError : customError}</p>
+        {!customDialog && !readerOpen && freeError && (
+          <p className={styles.customStorageError} role="alert">{freeError}</p>
+        )}
+        {!customDialog && !readerOpen && savedNotice && (
+          <p className={styles.customStorageError} role="status">{savedNotice}</p>
         )}
       </div>
-      {customDialog && (publicFreeSession ? (
+      {customDialog && (
         <CustomMeditationsDialog
-          mode="session"
           collection={collection}
+          legacyReady={legacyReady}
           error={customError}
-          initial={freeDefault}
-          onPrepare={prepareFreeSession}
-          onClose={() => setCustomDialog(null)}
-        />
-      ) : (
-        <CustomMeditationsDialog
-          mode="saved"
-          collection={collection}
-          error={customError}
-          onSave={save}
-          onRemove={remove}
-          onSetDefault={setDefault}
-          onClose={() => setCustomDialog(null)}
-          onStartRequested={startCustomMeditation}
-          createImmediately={customDialog === "new"}
-        />
-      ))}
-      {customPlayback && (
-        <CustomMeditationPlayer
-          preset={customPlayback.preset}
-          cues={customPlayback.cues}
-          openingError={customPlayback.openingError}
-          onExit={() => setCustomPlayback(null)}
+          initial={blankFreeSession()}
+          resumeDraft={adminPreviewDraft ?? undefined}
+          onPrepare={(config, resume) => prepareFreeSession(config, true, resume)}
+          sharedAdmin={sharedAdmin ? { editable: sharedAdmin.editable, source: sharedAdmin.source, library: sharedAdmin.library, onMutation: changeSharedLibrary } : undefined}
+          onClose={() => { setAdminPreviewDraft(null); setCustomDialog(false); }}
         />
       )}
       {readerOpen && readerMeditation && (

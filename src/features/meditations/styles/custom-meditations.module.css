@@ -295,3 +295,16 @@
 }
 
 .stageItem[data-session-only] .stageText { overflow-wrap: anywhere; }
+
+.editorFieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.dialog button:disabled { opacity: .45; cursor: not-allowed; }
+
+
+/* Saved admin collection: wrapping titles and accessible touch actions. */
+.presetInfo { min-width: 0; overflow-wrap: anywhere; }
+.presetActions button { min-height: 44px; }

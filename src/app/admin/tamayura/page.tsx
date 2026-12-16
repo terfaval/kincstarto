@@ -1,3 +1,4 @@
+import { loadSharedFreeDefault } from "@/features/tamayura/lib/shared-free-default";
 import Link from "next/link";
 import { loadMeditationAudioMap } from "@/features/audio/lib/audio-loaders";
 import { MeditationSpace, loadMeditations } from "@/features/meditations";
@@ -14,6 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminMeditationsPage() {
   const meditations = await loadMeditations();
   const audioMap = await loadMeditationAudioMap();
+  const shared = await loadSharedFreeDefault();
   const isAdmin = await isAdminRequest();
   return (
     <>
@@ -23,7 +25,7 @@ export default async function AdminMeditationsPage() {
         </span>
         <span className={styles.backLabel}>vissza</span>
       </Link>
-      <MeditationSpace meditations={meditations} audioMap={audioMap} isAdmin={isAdmin} />
+      <MeditationSpace meditations={meditations} audioMap={audioMap} isAdmin={isAdmin} freeDefault={shared.config} sharedAdmin={isAdmin ? { editable: shared.editable, revision: shared.revision, source: shared.source, library: shared.library } : undefined} />
     </>
   );
 }

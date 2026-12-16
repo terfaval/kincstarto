@@ -24,7 +24,7 @@ export const tamayuraGuideSteps = [
   {
     id: "custom",
     title: "Saját meditáció",
-    text: "Ha inkább saját ritmusodban meditálnál, válaszd a Szabad meditációt. A Saját beállítások alatt változtathatsz az időzítésen, a szakaszokon és a hangokon, vagy betölthetsz egy korábban mentett gyakorlást. A módosítások csak erre a gyakorlásra érvényesek.",
+    text: "Ha inkább saját ritmusodban meditálnál, válaszd a Szabad meditációt. A Szabad meditáció indítása a közös alapbeállítást indítja. A Saját beállítások alatt üres gyakorlást állíthatsz össze a saját szakaszaiddal, időzítéseddel és hangjaiddal. Ez csak erre a gyakorlásra érvényes.",
     anchors: ["tamayura-custom"],
   },
 ] as const satisfies readonly RoomGuideStep[];
