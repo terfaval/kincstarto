@@ -8,9 +8,9 @@
 .previewSwitch button { min-height: 44px; padding: 6px 13px; border-radius: 999px; border: 1px solid var(--y-line); background: transparent; color: var(--y-ink); cursor: pointer; font: inherit; font-weight: 650; }
 .previewSwitch button[aria-pressed="true"] { background: var(--y-green); color: var(--y-action-ink); }
 .previewSwitch button:focus-visible { outline: 3px solid #ca7735; outline-offset: 3px; }
-.hero { position: relative; isolation: isolate; --hero-bleed: clamp(14px,3vw,44px); display: grid; grid-template-columns: minmax(0,40%) minmax(0,60%); align-items: center; min-height: clamp(310px,24vw,375px); margin-top: 0; margin-right: calc(var(--hero-bleed) * -1); }
-.heroScene { position: absolute; z-index: -1; top: 0; right: 0; bottom: 0; width: 72%; pointer-events: none; background-image: var(--y-brand-image); background-position: center; background-size: cover; background-repeat: no-repeat; mask-image: linear-gradient(to right,transparent 12%,#000 33%); border-radius: 0; }
-.heroContent { grid-column: 1; min-width: 0; padding: clamp(14px,2.3vw,30px) 8px clamp(24px,3vw,38px) 10px; }
+.hero { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0,42%) minmax(0,58%); align-items: center; min-height: 270px; margin: 0; padding: clamp(16px,3vw,36px); gap: 0; border-radius: 24px; overflow: hidden; }
+.heroScene { position: absolute; z-index: -1; top: 0; right: 0; bottom: 0; width: 100%; pointer-events: none; background: var(--y-soft); background-position: center; background-size: cover; background-repeat: no-repeat;  border-radius: 0; }
+.heroContent { grid-column: 1; min-width: 0; padding: 20px; background: var(--y-panel); border-radius: 24px; max-width: 460px; }
 .intro { max-width: 440px; }
 .eyebrow { margin: 0; color: var(--y-green); display: inline-flex; gap: 7px; align-items: center; font-size: 11px; font-weight: 750; letter-spacing: .10em; text-transform: uppercase; }
 .intro h1 { font: 700 clamp(30px,3.55vw,52px)/1.03 Georgia,"Times New Roman",serif; letter-spacing: -.035em; margin: 9px 0 10px; overflow-wrap: anywhere; }
@@ -30,8 +30,8 @@
 .heroDuration { color: var(--y-ink); }
 /* The three shortcuts sit at the edge of the opening. The composition is
    independent from any future shortcut artwork. */
-.quickSelect { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(11px,1.5vw,22px); margin: -13px 0 24px; }
-.quickCard { display: flex; align-items: center; text-align: left; gap: 12px; cursor: pointer; min-width: 0; min-height: 72px; border: 1px solid var(--y-line); background: var(--y-panel); color: var(--y-ink); border-radius: 16px; padding: 10px 13px; box-shadow: var(--y-shadow); font: inherit; }
+.quickSelect { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(11px,1.5vw,22px); margin: 12px 0 16px; }
+.quickCard { display: flex; align-items: center; text-align: left; gap: 12px; cursor: pointer; min-width: 0; min-height: 58px; border: 1px solid var(--y-line); background: var(--y-panel); color: var(--y-ink); border-radius: 16px; padding: 10px 13px; box-shadow: var(--y-shadow); font: inherit; }
 .quickCard:hover:not(:disabled) { border-color: var(--y-green); }
 .quickCardSelected { border-color: var(--y-green); outline: 2px solid var(--y-green); outline-offset: -2px; background: var(--y-soft); }
 .quickCard:disabled { cursor: not-allowed; opacity: .53; }
@@ -59,7 +59,7 @@
 .searchBox:focus-within, .selectBox:focus-within { outline: 3px solid #ca7735; outline-offset: 2px; }
 .clearButton { display: inline-flex; gap: 8px; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--y-line); border-radius: 999px; padding: 8px 15px; cursor: pointer; background: transparent; color: var(--y-ink); font: inherit; font-size: 13px; }
 .clearButton:focus-visible { outline: 3px solid #ca7735; outline-offset: 3px; }
-.cards { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(13px,1.65vw,23px); }
+.cards { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: clamp(13px,1.65vw,23px); }
 .cardSlot { min-width: 0; height: 100%; }
 .cardSlot > * { min-width: 0; }
 .previewCardAction { font-size: 11px; color: var(--y-dim); line-height: 1.4; }
@@ -72,7 +72,7 @@
 .visuallyHidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 @media (max-width: 1000px) {
   .hero { grid-template-columns: minmax(0,46%) minmax(0,54%); }
-  .heroScene { width: 67%; mask-image: linear-gradient(to right,transparent 20%,#000 40%); }
+  .heroScene { width: 100%; }
   .quickCard { gap: 8px; padding: 10px; }
   .quickIcon { width: 40px; height: 40px; flex-basis: 40px; }
 }
@@ -104,3 +104,23 @@
 }
 @media (max-width: 350px) { .cards { grid-template-columns: 1fr; } }
 @media(prefers-reduced-motion: reduce) { .quickCard, .cardLink { scroll-behavior: auto; } }
+
+.heroCover { grid-column: 2; min-width: 0; width: min(92%, 470px); justify-self: center; padding: 8px; border-radius: 16px; background: var(--y-panel); --y-cover-ratio: 16 / 9; --y-cover-fit: contain; }
+.heroCover > div { border-radius: 10px; }
+.intro h1 { font-size: clamp(32px,3.8vw,52px); }
+.catalogueSection { background: var(--y-panel); border: 1px solid var(--y-line); border-radius: 22px; padding: clamp(12px,2vw,24px); }
+.quickCard strong { font-size: clamp(15px,1.4vw,19px); }
+.quickIcon { width: 36px; height: 36px; flex-basis: 36px; }
+@media (max-width: 1000px) { .cards { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media (max-width: 740px) { .hero { display: grid; grid-template-columns: minmax(0,1fr); padding: 12px; gap: 12px; } .heroScene { position: absolute; z-index: -1; width: 100%; height: 100%; aspect-ratio: auto; } .heroContent { grid-column: 1; padding: 16px; max-width: none; } .heroCover { grid-column: 1; width: 100%; box-sizing: border-box; } .cards { grid-template-columns: repeat(2,minmax(0,1fr)); } .quickSelect { grid-template-columns: 1fr; } }
+@media (max-width: 350px) { .cards { grid-template-columns: 1fr; } }
+
+/* P04: one authored painting, one unframed pose. */
+.heroScene { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; mask-image: none; border-radius: 0; }
+.heroScene img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.heroPose { grid-column: 2; width: 100%; height: clamp(220px,30vw,410px); object-fit: contain; min-width: 0; align-self: end; }
+:global([data-catalogue-hero="true"]) .hero { margin: -76px 0 0; padding: 92px clamp(16px,5vw,76px) 24px; min-height: 520px; border-radius: 0; box-sizing: border-box; }
+:global([data-catalogue-hero="true"]) .quickSelect, :global([data-catalogue-hero="true"]) .catalogueSection, :global([data-catalogue-hero="true"]) .message { margin-inline: clamp(12px,3vw,44px); }
+.quickCard { box-shadow: none; }
+.catalogueSection { border: 0; background: transparent; padding: 12px 0; }
+@media (max-width: 740px) { :global([data-catalogue-hero="true"]) .hero { min-height: 0; padding: 88px 12px 16px; } .heroPose { grid-column: 1; height: 220px; } }

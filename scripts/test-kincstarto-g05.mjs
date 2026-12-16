@@ -48,7 +48,7 @@ test('G05: public/private boundaries and modal guards remain intact', () => {
   assert.match(kaori, /!selected && !preparing \? <RoomCompass/);
   assert.match(catalogue, /publicNavigation=\{showGuide && !preview\}/);
   assert.match(surface, /<RoomNavigation room="yasuragi" placement="flow" backHref=\{backHref\} backLabel=\{backLabel\} brand=\{brand\} compass=\{guide\}/);
-  assert.match(surface, /isAdmin && !adminWorkspace && <div/);
+  assert.match(surface, /isAdmin && preview && !adminWorkspace && <div/);
   assert.match(surface, /adminWorkspace showOtherSpaces=\{false\}/);
   assert.doesNotMatch(surface, /styles\.(?:topbar|mainnav|navlink)/);
   assert.match(detail, /publicNavigation=\{props.mode === "public"\} backHref=\{props.backHref\}/);

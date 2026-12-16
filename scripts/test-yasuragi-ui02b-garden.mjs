@@ -19,7 +19,7 @@ test("UI-02b: day/night reusable original garden artwork is present, self-contai
   // Legacy vector assets remain intact, but the live scene now uses the approved paintings.
   assert.match(shellStyle, /--y-brand-image: url\('\/yasuragi\/brand\/atmosphere-day\.webp'\)/);
   assert.match(shellStyle, /--y-brand-image: url\('\/yasuragi\/brand\/atmosphere-night\.webp'\)/);
-  assert.match(style, /\.heroScene \{[^}]*var\(--y-brand-image\)/);
+  assert.match(style, /\.heroScene \{[^}]*var\(--y-soft\)/);
   assert.doesNotMatch(style, /terrace-(day|night)\.svg/);
 });
 

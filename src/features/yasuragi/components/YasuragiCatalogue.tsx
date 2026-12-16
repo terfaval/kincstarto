@@ -41,6 +41,9 @@ export default function YasuragiCatalogue({ practices, phase, isAdmin, unavailab
   const [duration, setDuration] = useState<DurationFilter>("all");
   const filtered = useMemo(() => filterPractices(availablePractices, query, duration), [availablePractices, query, duration]);
   const recommended = availablePractices[0];
+  const [failedImages, setFailedImages] = useState<string[]>([]);
+  const cover = !unavailable ? recommended?.coverUrl : null;
+  const pose = !unavailable ? recommended?.heroPose : undefined;
   const counts = useMemo(() => durationCounts(availablePractices), [availablePractices]);
   const phaseLabel = activePhase === "morning" ? "A reggel ritmusához" : activePhase === "evening" ? "Az este ritmusához" : "A napod ritmusához";
 
@@ -50,7 +53,7 @@ export default function YasuragiCatalogue({ practices, phase, isAdmin, unavailab
     document.getElementById("yasuragi-catalogue")?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
   }
 
-  return <YasuragiSurface isAdmin={isAdmin} publicNavigation={showGuide && !preview} backHref={preview ? "/admin/yasuragi/practices/v2" : "/"} backLabel={preview ? "Vissza a Yasuragi Műhelyhez" : "Vissza a főoldalra"} guideScopeRef={guideScopeRef} guide={showGuide && !preview ? <RoomCompass roomName="Yasuragi" palette="yasuragi" placement="inline" steps={yasuragiGuideSteps} scopeRef={guideScopeRef} /> : undefined} preview={preview} previewTheme={preview ? previewPhase : undefined}>
+  return <YasuragiSurface catalogueHero={!preview} isAdmin={isAdmin} publicNavigation={showGuide && !preview} backHref={preview ? "/admin/yasuragi/practices/v2" : "/"} backLabel={preview ? "Vissza a Yasuragi Műhelyhez" : "Vissza a főoldalra"} guideScopeRef={guideScopeRef} guide={showGuide && !preview ? <RoomCompass roomName="Yasuragi" palette="yasuragi" placement="inline" steps={yasuragiGuideSteps} scopeRef={guideScopeRef} /> : undefined} preview={preview} previewTheme={preview ? previewPhase : undefined}>
     {preview && <div className={styles.previewToolbar}>
       <p className={styles.previewNotice} role="status"><BookOpen size={15} aria-hidden="true"/> Privát UI-próba · a mintagyakorlások nem publikáltak és nem indíthatók.</p>
       <div className={styles.previewSwitch} role="group" aria-label="Privát látványpróba: napszak">
@@ -60,12 +63,12 @@ export default function YasuragiCatalogue({ practices, phase, isAdmin, unavailab
       </div>
     </div>}
     <section className={styles.hero} aria-label="Yasuragi – a mozgás saját ritmusban">
-      <div className={styles.heroScene} aria-hidden="true" />
+      <div className={styles.heroScene} aria-hidden="true">{cover && !failedImages.includes(cover) && <img src={cover} alt="" onError={() => setFailedImages(previous => [...previous, cover])}/>}</div>
       <div className={styles.heroContent}>
         <div className={styles.intro}>
           <span className={styles.eyebrow}><Leaf size={16} aria-hidden="true"/> A mozgás saját ritmusban</span>
-          <h1>Találj egy kis teret a mozgásnak.</h1>
-          <p>Válassz egy gyakorlást a napodhoz. A ritmust és a megállás pillanatait te alakítod.</p>
+          <h1>Gyakorlások</h1>
+          <p>Válassz egy gyakorlást a napodhoz.</p>
         </div>
         {!unavailable && recommended && <div data-guide-anchor="yasuragi-featured" className={styles.recommendation} aria-label="Kiemelt gyakorlás">
           <span className={styles.heroTag}><Sunrise size={16} aria-hidden="true"/> Most ajánljuk · {phaseLabel}</span>
@@ -76,6 +79,7 @@ export default function YasuragiCatalogue({ practices, phase, isAdmin, unavailab
           </div>
         </div>}
       </div>
+      {pose && !failedImages.includes(pose.imageUrl) && <img className={styles.heroPose} src={pose.imageUrl} alt={pose.name} onError={() => setFailedImages(previous => [...previous, pose.imageUrl])}/>}
     </section>
 
     {partialUnavailable && !unavailable && <div className={styles.message} role="alert"><strong>A gyakorláslista részben érhető el.</strong><p>Az egyik kiadási forrás átmenetileg nem olvasható; a megjelenő gyakorlások elérhetők, de a lista hiányos lehet.</p></div>}
@@ -84,8 +88,8 @@ export default function YasuragiCatalogue({ practices, phase, isAdmin, unavailab
         <span className={styles.messageEmblem} aria-hidden="true" />
         <h2 id="yasuragi-empty-title">Itt hamarosan gyakorlások várnak.</h2>
         <p>Még nincs elérhető, jóváhagyott publikus gyakorlás. A tervezetek és a belső próbák nem jelennek meg itt.</p>
-        {isAdmin && <Link href="/admin/yasuragi/workshop" className={styles.inlineLink}>Nyisd meg a Yasuragi Műhelyt <ArrowRight size={16}/></Link>}
-        {isAdmin && <Link href="/admin/yasuragi/ui-preview" className={styles.inlineLink}>Nézd meg az új felület privát mintáját <ArrowRight size={16}/></Link>}
+        {isAdmin && preview && <Link href="/admin/yasuragi/workshop" className={styles.inlineLink}>Nyisd meg a Yasuragi Műhelyt <ArrowRight size={16}/></Link>}
+        {isAdmin && preview && <Link href="/admin/yasuragi/ui-preview" className={styles.inlineLink}>Nézd meg az új felület privát mintáját <ArrowRight size={16}/></Link>}
       </section> : <>
       <section data-guide-anchor="yasuragi-duration" className={styles.quickSelect} aria-label="Választás időtartam alapján">
         <button type="button" disabled={counts.short === 0} aria-pressed={duration === "short"} className={`${styles.quickCard} ${styles.quickShort} ${duration === "short" ? styles.quickCardSelected : ""}`} onClick={() => selectDuration("short")}><span className={styles.quickIcon}><Clock3 size={25} aria-hidden="true"/></span><span><strong>Ha kevés az időd</strong><small>Legfeljebb 15 perc · {counts.short} gyakorlás</small></span><ArrowRight size={17} aria-hidden="true"/></button>

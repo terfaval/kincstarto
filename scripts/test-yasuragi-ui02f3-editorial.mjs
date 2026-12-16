@@ -22,16 +22,16 @@ test("UI-02f/3: one continuous opening contains intro, painting and truthful rec
   assert.match(hero, /minutesLabel\(recommended\.durationSec\)/);
   assert.match(hero, /preview \? <span className=\{styles\.previewAction\}/);
   assert.match(hero, /href=\{`\/yasuragi\/\$\{encodeURIComponent\(recommended\.practiceId\)\}`\}/);
-  assert.doesNotMatch(css.match(/\.heroContent\s*\{[^}]+\}/)[0], /background|box-shadow|border|margin:\s*-/);
+  assert.match(css.match(/\.heroContent\s*\{[^}]+\}/)[0], /background: var\(--y-panel\)/);
 });
 
 test("UI-02f/3: no host or legacy image override can replace the selected local painting", () => {
-  assert.equal((css.match(/background-image:\s*var\(--y-brand-image\)/g) || []).length, 1);
+  assert.equal((css.match(/background-image:\s*var\(--y-brand-image\)/g) || []).length, 0);
   assert.doesNotMatch(css, /terrace-|(data-time-theme|data-yasuragi-preview-theme)|--y-garden-image/);
   assert.match(shell, /\.root:not\(\[data-yasuragi-preview-theme="day"\]\),\s*\.root\[data-yasuragi-preview-theme="night"\]/);
   assert.match(shell, /\.root:not\(\[data-yasuragi-preview-theme\]\)/);
   assert.match(shell, /color-scheme: light/);
-  assert.match(shell, /color-scheme: dark/);
+  assert.doesNotMatch(shell, /\bcolor-scheme: dark;/);
 });
 
 test("UI-02f/3: three shortcuts retain counts, state and disabled controls; reduced-motion respected", () => {
@@ -39,7 +39,7 @@ test("UI-02f/3: three shortcuts retain counts, state and disabled controls; redu
     assert.match(selector, new RegExp(`disabled=\\{counts\\.${kind} === 0\\}`));
     assert.match(selector, new RegExp(`aria-pressed=\\{duration === "${kind}"\\}`));
   }
-  assert.match(css, /\.quickCard\s*\{[^}]*min-height: 72px/);
+  assert.match(css, /\.quickCard\s*\{[^}]*min-height: 58px/);
   assert.match(css, /\.quickCardSelected\s*\{[^}]*outline:/);
   assert.doesNotMatch(css, /\.quickCard::(before|after)/);
   assert.match(selector, /window\.matchMedia\("\(prefers-reduced-motion: reduce\)"\)\.matches/);
@@ -54,15 +54,15 @@ test("UI-02f/3: mobile shared header keeps back, brand and optional Guide apart;
   assert.match(roomCss, /\.navigation\[data-has-brand="true"\] \.label \{[^}]*top: 100%/);
   assert.match(roomCss, /\.navigation > \.back,\s*\.navigation > button\[data-guide-placement\] \{[^}]*width: 44px;[^}]*height: 44px/);
   assert.match(shell, /@media \(max-width: 420px\)[\s\S]*?safe-area-inset-left/);
-  assert.match(surface, /\{isAdmin && !adminWorkspace && <div/);
+  assert.match(surface, /\{isAdmin && preview && !adminWorkspace && <div/);
   assert.match(surface, /href="\/tamayura"[^\n]*Tamayurával<\/strong>/);
   assert.doesNotMatch(shell, /overflow-x:\s*(auto|hidden)|white-space:\s*nowrap[^}]*overflow/);
   assert.match(css, /@media \(max-width: 740px\)[\s\S]*?\.heroScene \{[^}]*aspect-ratio: 16 \/ 9/);
 });
 
-test("UI-02f/3: public gallery is three columns and private media keeps its original fallback ratio", () => {
-  assert.match(css, /\.cards \{[^}]*grid-template-columns: repeat\(3,minmax\(0,1fr\)\)/);
-  assert.match(card, /\.publicCard \{ --y-cover-ratio: 3\.5 \/ 1/);
+test("UI-02f/3: public gallery is four columns and private media keeps its original fallback ratio", () => {
+  assert.match(css, /\.cards \{[^}]*grid-template-columns: repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(card, /\.publicCard \{ --y-cover-ratio: 16 \/ 9/);
   assert.match(media, /aspect-ratio:var\(--y-cover-ratio, 16 \/ 7\)/);
   assert.match(media, /min-height:var\(--y-cover-min, 115px\)/);
   assert.doesNotMatch(selector, /coverAssetId|featuredPoseIds|api\/admin\/yasuragi/);

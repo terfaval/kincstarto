@@ -396,7 +396,8 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot
   }
 
   return <main className={styles.page}>
-    <YasuragiWorkshopNav format="v2" cloudPilot={cloudPilot} />
+    <aside className={styles.catalogueSidebar}><YasuragiWorkshopNav format="v2" cloudPilot={cloudPilot} /></aside>
+    <div className={styles.catalogueMain}>
     <header className={styles.header}>
       <span className={styles.eyebrow}>YASURAGI · MŰHELY</span>
       <h1>Gyakorlások</h1>
@@ -491,7 +492,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot
             mode="private" title={item.title} durationSec={item.typicalDurationSec}
             coverUrl={cloudPilot ? null : coverPrivatePreviewUrl(item.coverAssetId)} statusLabel="Privát gyakorlás"
             featuredPoseIds={item.featuredPoseIds} poses={featuredPoses} posePreviewsUnavailable={posePreviewsUnavailable}
-            detail={<>
+            detail={<details className={styles.technicalDetails}><summary>Verziók és technikai adatok</summary>
               <small>{group.practiceId} · {group.historyComplete ? "Legfrissebb szerzői tervezet" : "Legfrissebb betöltött tervezet"}: {item.version}</small>
               <small>{new Date(item.createdAt).toLocaleString("hu-HU")} · {item.draftId} · SHA {item.sha256.slice(0, 12)}</small>
               {localSelectionAvailable && <small>Kipróbálásra kijelölve: {selected ? `${selected.draftId} · SHA ${selected.sourceSha.slice(0, 12)}` : "nincs"}</small>}
@@ -514,7 +515,7 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot
                   </div>
                 </li>)}</ul>
               </details>
-            </>}
+            </details>}
             actions={<div className={styles.practiceActions}>
               <button type="button" disabled={busy} onClick={() => { void openDraft(item.draftId); }}>Megnyitás</button>
               <button type="button" disabled={busy || localSelectionAvailable === null} onClick={() => { void tryPractice(item); }}>Kipróbálás</button>
@@ -616,5 +617,6 @@ export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot
       </>}
       <p className={styles.hint}>Y1c technikai ellenőrzőnézet: kézi, virtuális idővel. Nem a végleges teljes képernyős lejátszó, nem publikálás, nem folytatható munkamenet.</p>
     </details>}
+    </div>
   </main>;
 }

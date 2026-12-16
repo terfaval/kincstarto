@@ -29,43 +29,43 @@
 .root[data-yasuragi-preview-theme="day"] { color-scheme: light; }
 :global(:root[data-time-theme="night"]) .root:not([data-yasuragi-preview-theme="day"]),
 .root[data-yasuragi-preview-theme="night"] {
-  --y-ink: #fff0dc;
-  --y-dim: #d0d5cd;
-  --y-green: #c4dfa5;
-  --y-green-hover: #dcebbc;
-  --y-action-ink: #173a32;
-  --y-paper: #253739;
-  --y-panel: #304345;
-  --y-soft: #384b45;
-  --y-line: rgba(222,232,210,.23);
+  --y-ink: #283e32;
+  --y-dim: #526153;
+  --y-green: #35613b;
+  --y-green-hover: #254a2b;
+  --y-action-ink: #fff9ec;
+  --y-paper: #eee1cb;
+  --y-panel: #f9efdd;
+  --y-soft: #e6dfc7;
+  --y-line: rgba(57,78,64,.22);
   --y-shadow: 0 4px 14px rgba(5,14,22,.20);
   --y-focus: #f3b774;
-  --y-icon-short: #40584b;
-  --y-icon-medium: #565341;
-  --y-icon-long: #405451;
+  --y-icon-short: #dce6c8;
+  --y-icon-medium: #eee0b8;
+  --y-icon-long: #dce7d4;
   --y-brand-image: url('/yasuragi/brand/atmosphere-night.webp');
-  --y-page-background: linear-gradient(155deg,#21383f 0,#23383b 65%,#1d3035 100%);
-  color-scheme: dark;
+  --y-page-background: linear-gradient(155deg,#eee1cb,#e3d3bd);
+  color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :global(:root:not([data-time-theme])) .root:not([data-yasuragi-preview-theme]) {
-    --y-ink: #fff0dc;
-    --y-dim: #d0d5cd;
-    --y-green: #c4dfa5;
-    --y-green-hover: #dcebbc;
-    --y-action-ink: #173a32;
-    --y-paper: #253739;
-    --y-panel: #304345;
-    --y-soft: #384b45;
-    --y-line: rgba(222,232,210,.23);
+    --y-ink: #283e32;
+    --y-dim: #526153;
+    --y-green: #35613b;
+    --y-green-hover: #254a2b;
+    --y-action-ink: #fff9ec;
+    --y-paper: #eee1cb;
+    --y-panel: #f9efdd;
+    --y-soft: #e6dfc7;
+    --y-line: rgba(57,78,64,.22);
     --y-shadow: 0 4px 14px rgba(5,14,22,.20);
     --y-focus: #f3b774;
-    --y-icon-short: #40584b;
-    --y-icon-medium: #565341;
-    --y-icon-long: #405451;
+    --y-icon-short: #dce6c8;
+    --y-icon-medium: #eee0b8;
+    --y-icon-long: #dce7d4;
     --y-brand-image: url('/yasuragi/brand/atmosphere-night.webp');
-    --y-page-background: linear-gradient(155deg,#21383f 0,#23383b 65%,#1d3035 100%);
-    color-scheme: dark;
+    --y-page-background: linear-gradient(155deg,#eee1cb,#e3d3bd);
+    color-scheme: light;
   }
 }
 .wrap { max-width: 1520px; margin: 0 auto; min-width: 0; }
@@ -130,3 +130,22 @@
   .root[data-yasuragi-admin-workspace="true"] > .wrap { min-width: 0; }
   .brandText strong { font-size: 21px; }
 }
+
+/* T02a-P02: paper is the reading surface in both atmospheres. */
+.brand { background: var(--y-panel); border-radius: 999px; padding: 4px 14px 4px 7px; gap: 8px; }
+.brandText strong { font-size: clamp(22px,2vw,29px); }
+.brandText small { display: none; }
+.brandIcon { position: relative; flex: 0 0 34px; width: 34px; height: 34px; background: none; border: 0; box-shadow: none; }
+.brandIcon::before, .spaceMon::before { content: ""; position: absolute; inset: 0; background: #254337; mask: var(--mon-ink) center / contain no-repeat; }
+.brandIcon::after, .spaceMon::after { content: ""; position: absolute; inset: 0; background: var(--mon-accent) center / contain no-repeat; }
+.brandIcon { --mon-ink: url('/symbols/mon-yasuragi-ink.svg'); --mon-accent: url('/symbols/mon-yasuragi-accent.svg'); }
+.spaceMon { position: relative; width: 36px; height: 36px; flex: 0 0 36px; }
+.kaoriMon { --mon-ink: url('/symbols/mon-kaori-ink.svg'); --mon-accent: url('/symbols/mon-kaori-accent.svg'); }
+.tamayuraMon { --mon-ink: url('/symbols/mon-tamayura-ink.svg'); --mon-accent: url('/symbols/mon-tamayura-accent.svg'); }
+.root > :global(nav[data-room-navigation="yasuragi"]) > :global(a),
+.root > :global(nav[data-room-navigation="yasuragi"]) > :global(button[data-guide-placement]) { background: var(--y-panel); border: 1px solid var(--y-line); }
+.root[data-yasuragi-admin-workspace="true"] > .wrap { max-width: 1520px; }
+
+.root[data-catalogue-hero="true"] > .wrap { max-width: none; padding-inline: 0; }
+.root[data-catalogue-hero="true"] > :global(nav[data-room-navigation="yasuragi"]) { z-index: 2; }
+.root[data-catalogue-hero="true"] .footer { margin-inline: clamp(12px,3vw,44px); }
