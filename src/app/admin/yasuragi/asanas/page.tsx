@@ -25,7 +25,7 @@ export default async function YasuragiAsanasPage({ searchParams }: Props) {
   const poseId = typeof params.pose === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(params.pose) ? params.pose : "";
   const returnDraft = validPracticeReturn(params.returnDraft);
   const tabHref = (mode?: string) => asanaWorkspaceHref(poseId, returnDraft, mode);
-  return <YasuragiAdminFrame><div className={styles.page}>
+  return <YasuragiAdminFrame backHref="/admin/yasuragi/workshop" backLabel="Vissza a Műhelybe"><div className={styles.page}>
     <YasuragiWorkshopNav format="asanas" />
     <header className={styles.header}>
       <span className={styles.eyebrow}>YASURAGI · ÁSZANATÁR</span>

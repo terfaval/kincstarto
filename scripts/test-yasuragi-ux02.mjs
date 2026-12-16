@@ -10,7 +10,7 @@ test('UX02: read-only admin-only current Műhely route', async () => {
   assert.match(page, /redirect\("\/login"\)/);
   assert.match(page, /dynamic = "force-dynamic"/);
   assert.match(page, /index: false, follow: false/);
-  assert.match(page, /redirect\("\/admin\/yasuragi\/practices\/v2"\)/);
+  assert.match(page, /YasuragiAdminFrame/);
   assert.match(overview, /\/api\/admin\/yasuragi\/practices\/v2"/);
   assert.doesNotMatch(overview, /"\/api\/admin\/yasuragi\/practices"/);
   assert.match(overview, /credentials: "same-origin"/);
@@ -30,7 +30,7 @@ test('UX02: current-workflow only, pagination, search and deep-link', async () =
   assert.match(nav, /href="\/admin\/yasuragi\/asanas"/);
   assert.match(nav, /href="\/admin\/yasuragi\/equipment"/);
   assert.match(nav, /!cloudPilot && <Link/);
-  assert.doesNotMatch(nav, /href="\/admin\/yasuragi\/workshop"/);
+  assert.match(nav, /href="\/admin\/yasuragi\/workshop"/);
 });
 
 test('UX02: both old versioned pages have guarded immutable draft deep links', async () => {

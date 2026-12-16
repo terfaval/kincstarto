@@ -59,9 +59,9 @@ type KclAcceptance = { sha: string; draftId: string; sourceSha: string; current:
 const minutes = (seconds: number) => `${(seconds / 60).toFixed(1).replace(".", ",")} perc`;
 
 /** Y1c: draft-only technical preview, NOT the public timer/player. */
-export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot = false, catalogueLanding = false }: { initialDraftId?: string | null; cloudPilot?: boolean; catalogueLanding?: boolean }) {
+export default function YasuragiV2DraftAdmin({ initialDraftId = null, cloudPilot = false, catalogueLanding = false, initialAuthoring = false }: { initialDraftId?: string | null; cloudPilot?: boolean; catalogueLanding?: boolean; initialAuthoring?: boolean }) {
   const initialRouteOpened = useRef(false);
-  const [screen, setScreen] = useState<"list" | "import" | "work">(initialDraftId ? "work" : "list");
+  const [screen, setScreen] = useState<"list" | "import" | "work">(initialDraftId ? "work" : initialAuthoring ? "import" : "list");
   const [taskTarget, setTaskTarget] = useState<{ draftId: string; title: string } | null>(null);
   const [startupTask, setStartupTask] = useState<PracticeStartupMeta | null>(null);
   const [uploadEpoch, setUploadEpoch] = useState(0);

@@ -22,7 +22,7 @@ export default async function YasuragiEquipmentPage({ searchParams }: { searchPa
   const items = snapshot.catalogue.records;
   const focused = requested === null ? null : items.find(item => item.key === requested);
   const href = (key?:string) => {const query=new URLSearchParams(); if(key)query.set("equipment",key); if(returnDraft)query.set("returnDraft",returnDraft);return `/admin/yasuragi/equipment${query.size?`?${query}`:""}`;};
-  return <YasuragiAdminFrame><main className={styles.page}>
+  return <YasuragiAdminFrame backHref="/admin/yasuragi/workshop" backLabel="Vissza a Műhelybe"><main className={styles.page}>
     <YasuragiWorkshopNav format="equipment" />
     <header><span className={styles.eyebrow}>YASURAGI · ESZKÖZTÁR</span><h1>Eszköztár</h1>
       {returnDraft && <Link className={styles.returnLink} href={practiceWorkspaceHref(returnDraft)}>← Vissza a kiinduló gyakorlástervezethez</Link>}

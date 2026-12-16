@@ -5,7 +5,8 @@ const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('U06: normal Yasuragi admin entry is the unified Műhely, old draft and fixture links kept', async () => {
   const source=await read('src/app/admin/yasuragi/page.tsx');
-  assert.match(source, /if \(!draft && fixture !== "1"\) redirect\("\/admin\/yasuragi\/workshop"\)/);
+  assert.match(source, /if \(!draft && fixture !== "1"\) \{/);
+  assert.match(source, /catalogueLanding/);
   assert.match(source, /readPracticeDraft\(draft\)/);
   assert.match(source, /process.env.NODE_ENV === "production"/);
 });

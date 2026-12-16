@@ -8,14 +8,14 @@ export default function YasuragiWorkshopNav({ format, compact = false, cloudPilo
   if (compact) return <nav className={`${styles.nav} ${styles.navCompact}`} aria-label="Yasuragi Műhely gyorsnavigáció">
     <div className={styles.breadcrumbs}>
       <Link href="/admin">Admin</Link><span aria-hidden="true">/</span>
-      <Link href="/admin/yasuragi/practices/v2">Yasuragi Műhely</Link><span aria-hidden="true">/</span>
+      <Link href="/admin/yasuragi/workshop">Yasuragi Műhely</Link><span aria-hidden="true">/</span>
       <Link href="/admin/yasuragi/practices/v2" aria-current={format === "v2" ? "page" : undefined}>Gyakorlások</Link>
     </div>
   </nav>;
   return <nav className={styles.nav} aria-label="Yasuragi Műhely navigáció">
     <div className={styles.breadcrumbs}>
       <Link href="/admin">← Admin</Link><span aria-hidden="true">/</span>
-      <strong>Yasuragi Műhely</strong>
+      <Link href="/admin/yasuragi/workshop">Yasuragi Műhely</Link>
     </div>
     <div className={styles.switch} aria-label="Yasuragi munkaterületek">
       <Link href="/admin/yasuragi/practices/v2" aria-current={format === "v2" ? "page" : undefined}
