@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { createHybridRevision } from '../../src/lib/kclHybridRevision.ts';
-import { memoryHybridWorkspace } from '../../src/lib/kclHybridMemoryWorkspace.ts';
-import { buildHybridOverlay } from '../../src/lib/kclHybridOverlay.ts';
-import { previewHybridSync, commitHybridSync, reconcileHybridSync } from '../../src/lib/kclHybridSync.ts';
+import { register } from 'node:module';
+register('./kcl02-test-loader.mjs', import.meta.url);
+const { memoryHybridWorkspace } = await import('../../src/lib/kclHybridMemoryWorkspace.ts');
+const { buildHybridOverlay } = await import('../../src/lib/kclHybridOverlay.ts');
+const { previewHybridSync, commitHybridSync, reconcileHybridSync } = await import('../../src/lib/kclHybridSync.ts');
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const practice = { module: 'yasuragi', contentType: 'practice-v2', contentId: 'practice_1' };
@@ -148,4 +150,18 @@ test('published dependency requires explicit exact release verifier at both head
   const preview = await previewHybridSync('local-to-online', [practice], source, target, catalogue, native);
   assert.equal((await commitHybridSync(preview, true, source, target, catalogue, native)).state, 'complete');
   await assert.rejects(previewHybridSync('local-to-online', [practice], source, memoryHybridWorkspace(), [], native), /published dependency missing/);
+});
+
+test('reconciliation uses exact dependency heads without inventory and rejects changed closure', async () => {
+  const source = memoryHybridWorkspace(), realTarget = memoryHybridWorkspace();
+  const pose = make(asana, 1), root = make(practice, 2, { dependencies: [ref(pose)] });
+  await seed(source, pose); await seed(source, root);
+  const preview = await previewHybridSync('local-to-online', [practice], source, realTarget, [], native);
+  assert.equal((await commitHybridSync(preview, true, source, realTarget, [], native)).state, 'complete');
+  const target = { ...realTarget, async inventory() { throw new Error('inventory must not run'); } };
+  assert.equal((await reconcileHybridSync(preview, source, target)).state, 'complete');
+  const wrong = structuredClone(preview); wrong.rows[0].closureRevisionIds.shift();
+  assert.match((await reconcileHybridSync(wrong, source, target)).outcomes[0].reason, /closure mismatch/);
+  await seed(realTarget, make(asana, 3, { parents: [pose.revision.revisionId] }));
+  assert.match((await reconcileHybridSync(preview, source, target)).outcomes[0].reason, /dependency head/);
 });

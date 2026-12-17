@@ -109,3 +109,7 @@ A központi oldal alapértelmezésben nem hív online inventory műveletet. A ko
 ### HYB-UI01 – Felületi illesztés
 
 A központi szinkronizáció a meglévő YasuragiAdminFrame keretet és annak nappali/esti admin tokenjeit használja, amíg nincs közös semleges KCL keret. A Műhely tipográfiája, kártyái és navigációja a referencia. Mobilon a leltártábla saját görgethető felületet kap, oszlop elrejtése nélkül. Az ECO02 lekérdezési kapuk és az átvételi szerződés változatlanok. Desktop és 420 px manuális QA szükséges.
+
+### HYB-ECO03 - targeted reconciliation
+
+Reconciliation traverses exact revision dependencies from the selected root, checks each current target head and immutable payload/media, and compares the ordered closure with the preview. No full inventory is requested. Root readback and receipt generation checks remain unchanged. Published dependencies retain the existing reconciliation semantics; this is not a distributed atomic snapshot. Mock regression covers zero inventory, closure mismatch and changed dependency head. No live Blob calls.

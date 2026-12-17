@@ -188,17 +188,33 @@ export async function reconcileHybridSync(preview: HybridSyncPreview, source: Hy
     if (!transferStatus(row.status)) continue;
     try {
       if (!equalHead(await source.readHead(row.identity), row.sourceHead)) throw new Error("Hybrid source changed before reconciliation");
-      for (const id of row.closureRevisionIds) {
-        const found = (await target.inventory()).find(entry => entry.head.revisionId === id);
-        if (!found) throw new Error("Hybrid dependency head readback uncertain");
-        const revision = await target.readRevision(found.identity, id);
-        if (!revision || (revision.operation === "upsert" && !await target.readPayload(revision)))
+      // Resolve only the exact dependency graph, never the entire workspace inventory.
+      const visited = new Set<string>(), active = new Set<string>(), ordered: string[] = [];
+      async function visit(identity: HybridIdentity, id: string, depth: number): Promise<void> {
+        const key = `${hybridIdentityKey(identity)}:${id}`;
+        if (active.has(key)) throw new Error("Hybrid dependency cycle");
+        if (visited.has(key)) return;
+        if (depth > HYBRID_MAX_GRAPH_DEPTH || visited.size + active.size >= HYBRID_MAX_GRAPH_NODES)
+          throw new Error("Hybrid reconciliation graph limit");
+        active.add(key);
+        const exactHead = await target.readHead(identity);
+        if (exactHead?.revisionId !== id) throw new Error("Hybrid dependency head readback uncertain");
+        const revision = await target.readRevision(identity, id);
+        if (!revision || revision.revisionId !== id || hybridIdentityKey(revision) !== hybridIdentityKey(identity) ||
+          (revision.operation === "upsert" && !await target.readPayload(revision)))
           throw new Error("Hybrid dependency readback uncertain");
+        for (const dependency of revision.dependencies) {
+          if (dependency.source === "revision") await visit(dependency.target, dependency.revisionId!, depth + 1);
+        }
         for (const asset of revision.assets) {
           const bytes = await target.readAsset(asset.sha256);
           if (!bytes || bytes.length !== asset.byteLength) throw new Error("Hybrid dependency asset readback uncertain");
         }
+        active.delete(key); visited.add(key); ordered.push(id);
       }
+      await visit(row.identity, row.sourceHead!.revisionId, 0);
+      if (JSON.stringify(ordered) !== JSON.stringify(row.closureRevisionIds))
+        throw new Error("Hybrid reconciliation closure mismatch");
       const head = await verifyTarget(row, target);
       const receiptId = await writeReceipt(preview, row, target, head);
       outcomes.push({ identity: row.identity, state: "committed", reason: null, receiptId });
