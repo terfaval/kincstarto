@@ -1,4 +1,8 @@
 # Kincstarto - development handoff
+## HYB-ECO01–07 – Blob economy checkpoint (2026-12-17)
+
+ECO01–06 and UI01 are locally committed and owner QA for UI01 accepted. ECO07 adds the isolated eight-suite regression gate and measurement plan in `docs/KCL_HYBRID_WORKSHOP.md`; its local acceptance is pending at patch preparation. No new runtime changes. Before any separately authorized push, run TypeScript and production build. Actual billing savings, deployed flags, live CAS pilot, online writes, staging cleanup and full hybrid authoring remain unverified or open. Continue with the HYB product gates documented below; no automatic pilot or publication.
+
 
 ## HYB-INT01/02/03 – kiadott snapshot, Blob adapter és olvasó leltár (2026-12-17)
 

@@ -126,3 +126,22 @@ Public legacy image requests resolve only the requested active historical revisi
 ### HYB-ECO06 — immutable cover preview
 
 Only the authenticated Yasuragi cover GET opts into the private SDK cache for content-addressed image bytes. Hash, format and size validation remain mandatory; HTTP responses remain private/no-store. A cached preview may temporarily outlive deletion within the storage cache lifetime. Save readback, inventory, projection, staging, hybrid asset readiness and CAS retain fresh reads. No hybrid transfer caller opts into caching.
+
+
+### HYB-ECO07 – Economy regression gate and release checkpoint
+
+Run `node --test scripts/qa/kcl-hybrid-economy-suite.test.mjs` from the repository root with installed project dependencies and Node 22. Each of eight child suites runs separately, with its own loader and an allowlisted environment without inherited Blob credentials or feature flags. A child failure, timeout, skipped/cancelled/todo test or reduced passing count blocks acceptance. Minimum 32 underlying passing checks. No production code changes.
+
+| Boundary | Regression budget |
+| --- | --- |
+| HYB inventory | 101 heads: 101 fresh GET + 2 LIST in the existing fixture |
+| Online page | No online inventory by default; selected comparison only; private preview prefetch disabled |
+| Reconciliation | No full inventory; exact dependency heads and closure verification |
+| Shiori private state | One fresh GET for pure read; mutation preparation/readback retain HEAD |
+| Shiori legacy image | At most one selected historical ledger; modern/inactive selection zero |
+| Yasuragi cover | Only authenticated preview opts into SDK cache; HTTP private/no-store |
+| CAS | Fresh private reads, exact ETag and readback remain required |
+
+These are fixture call budgets and source guards, not billing measurements. The Base export omits installed dependencies: seven child suites (30 underlying checks) passed in the assistant environment; legacy Shiori requires installed yazl and related dependencies. Local runner must pass all eight before commit. No live Blob calls, typecheck or production build in this patch.
+
+Release gate: after local acceptance, run full TypeScript and production build before separate owner-authorized push. Verify deployed repo/legacy mode and flags without exposing tokens. Compare store-level Simple/Advanced Operations and transfer over comparable observation windows, recording dates, workload and deployments; do not infer route attribution or savings from aggregate counters alone. The 2026-12-17 dashboard is a historical baseline, not a controlled experiment. No live pilot, online writes, cleanup or migration authorized by ECO07. Keep the pilot postponed until separate approval and sufficient quota. Remaining Kaori, Yasuragi review registry and generic jsonStore audit items are separate backlog, not completed by this segment.
