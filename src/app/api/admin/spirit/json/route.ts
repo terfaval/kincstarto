@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/adminAuth";
 import { validateSpiritLibrary } from "@/lib/spiritSchema";
 import { planSpiritJsonImport, SpiritJsonImportError, type SpiritJsonImportMode } from "@/lib/spiritJsonImport";
 import { readSpiritJsonBlob, SpiritJsonBlobConflict, writeSpiritJsonBlob } from "@/lib/spiritJsonBlob";
-import { privateShioriReady, readShioriPrivateBlob } from "@/lib/shioriPrivateBlob";
+import { privateShioriReady, readShioriPrivateBlob, readShioriPrivateState } from "@/lib/shioriPrivateBlob";
 import { mergeShioriPrivateState, publicShioriHasPersonalFields } from "@/lib/shioriPrivateState";
 
 export const runtime = "nodejs";
@@ -20,7 +20,7 @@ export async function GET() {
     }
     const { raw, library } = await readSpiritJsonBlob();
     if (publicShioriHasPersonalFields(JSON.parse(raw))) throw new Error("Publikus állomány nem szanitizált");
-    const { state } = await readShioriPrivateBlob();
+    const state = await readShioriPrivateState();
     const privateExport = `${JSON.stringify(mergeShioriPrivateState(library, state), null, 2)}\n`;
     const date = new Date().toISOString().slice(0, 10);
     return new Response(privateExport, {

@@ -113,3 +113,8 @@ A központi szinkronizáció a meglévő YasuragiAdminFrame keretet és annak na
 ### HYB-ECO03 - targeted reconciliation
 
 Reconciliation traverses exact revision dependencies from the selected root, checks each current target head and immutable payload/media, and compares the ordered closure with the preview. No full inventory is requested. Root readback and receipt generation checks remain unchanged. Published dependencies retain the existing reconciliation semantics; this is not a distributed atomic snapshot. Mock regression covers zero inventory, closure mismatch and changed dependency head. No live Blob calls.
+
+
+### HYB-ECO04 – Shiori read-only private state
+
+Pure private library reads and authenticated full JSON export use one fresh GET, validating response identity, ETag format, exact byte length, UTF-8 and native schema. They do not return a CAS token. Mutation preparation, migration/activation checks and editorial availability gates retain GET + HEAD, and mutation readback is unchanged. Read-only snapshots no longer detect a concurrent change between GET and HEAD; they represent the validated GET response, not an atomic multi-object snapshot. No shared cache, no public exposure, no live Blob calls. Savings: one HEAD per affected read, not per arbitrary Shiori operation.

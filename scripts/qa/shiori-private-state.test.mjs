@@ -56,7 +56,7 @@ test('rejects unknown private-state properties or unexpected status values', () 
 test('old raw public statuses are not enough to authorize post-migration public reads', async () => {
   const file = await readFile(new URL('../../src/lib/spiritLibrary.ts', import.meta.url), 'utf8');
   assert.match(file, /publicShioriHasPersonalFields\(JSON\.parse\(live\.raw\)\)/);
-  assert.match(file, /readShioriPrivateBlob\(\)/);
+  assert.match(file, /readShioriPrivateState\(\)/);
   assert.match(file, /throw new Error\("Elavult Shiori-mentés/);
 });
 

@@ -12,20 +12,35 @@ export function privateShioriReady() {
   return process.env.SHIORI_PRIVATE_STATE_READY === "1";
 }
 
-export async function readShioriPrivateBlob(): Promise<{ state: ShioriPrivateState; etag: string }> {
+async function readPrivateResponse() {
   const token = privateToken();
   const result = await get(SHIORI_PRIVATE_PATH, { access: "private", token, useCache: false });
   if (!result?.stream || result.statusCode !== 200 || result.blob?.pathname !== SHIORI_PRIVATE_PATH) {
     throw new Error("A privát olvasási adatok nem elérhetők. Mentés nem engedélyezett.");
   }
-  const raw = await new Response(result.stream).text();
-  const meta = await head(SHIORI_PRIVATE_PATH, { token });
+  const bytes = await new Response(result.stream).arrayBuffer();
   const comparableTag = (tag: string) => tag.startsWith("W/") ? tag.slice(2) : tag;
+  if (typeof result.blob.etag !== "string" || !/^"[^"\s]+"$/.test(comparableTag(result.blob.etag)) ||
+      !Number.isSafeInteger(result.blob.size) || result.blob.size !== bytes.byteLength) {
+    throw new Error("A privát olvasási állomány metaadata hibás.");
+  }
+  const raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  return { state: validateShioriPrivateState(JSON.parse(raw)), etag: comparableTag(result.blob.etag), size: bytes.byteLength, token };
+}
+
+/** Read-only snapshot; never supplies a CAS token to callers. */
+export async function readShioriPrivateState(): Promise<ShioriPrivateState> {
+  return (await readPrivateResponse()).state;
+}
+
+export async function readShioriPrivateBlob(): Promise<{ state: ShioriPrivateState; etag: string }> {
+  const snapshot = await readPrivateResponse();
+  const meta = await head(SHIORI_PRIVATE_PATH, { token: snapshot.token });
   if (meta.pathname !== SHIORI_PRIVATE_PATH || !/^"[^"\s]+"$/.test(meta.etag) ||
-      comparableTag(result.blob.etag) !== meta.etag || Buffer.byteLength(raw) !== meta.size) {
+      snapshot.etag !== meta.etag || snapshot.size !== meta.size) {
     throw new Error("A privát olvasási állomány verziója nem egyezik. Mentés leállt.");
   }
-  return { state: validateShioriPrivateState(JSON.parse(raw)), etag: meta.etag };
+  return { state: snapshot.state, etag: meta.etag };
 }
 
 export async function updateShioriPrivateBlob(

@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { SpiritLibrary, validateSpiritLibrary } from "./spiritSchema";
 import { readJsonStore } from "./jsonStore";
 import { readSpiritJsonBlob } from "./spiritJsonBlob";
-import { privateShioriReady, readShioriPrivateBlob } from "./shioriPrivateBlob";
+import { privateShioriReady, readShioriPrivateState } from "./shioriPrivateBlob";
 import { mergeShioriPrivateState, publicShioriHasPersonalFields } from "./shioriPrivateState";
 import { kclLocalRoot } from "./kclWorkspace";
 import { readKclShiori } from "./kclShioriStore";
@@ -22,7 +22,7 @@ export async function loadSpiritLibrary(options: { includePrivate?: boolean } = 
       throw new Error("A Shiori publikus Blob még személyes adatokat tartalmaz. Publikus betöltés letiltva.");
     }
     if (!options.includePrivate) return live.library;
-    const { state } = await readShioriPrivateBlob();
+    const state = await readShioriPrivateState();
     return mergeShioriPrivateState(live.library, state);
   }
   const parsed = await readJsonStore<unknown>({
