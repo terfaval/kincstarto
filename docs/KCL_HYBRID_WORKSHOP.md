@@ -122,3 +122,7 @@ Pure private library reads and authenticated full JSON export use one fresh GET,
 ### HYB-ECO05 - Scoped legacy cover visibility
 
 Public legacy image requests resolve only the requested active historical revision ledger, not every active historical revision. Modern or inactive revisions need no historical ledger. Full catalogue view retains its existing lookup. No change to visibility guards, asset hash checks, private access, repo mode or write CAS. Production mode and actual savings remain unverified.
+
+### HYB-ECO06 — immutable cover preview
+
+Only the authenticated Yasuragi cover GET opts into the private SDK cache for content-addressed image bytes. Hash, format and size validation remain mandatory; HTTP responses remain private/no-store. A cached preview may temporarily outlive deletion within the storage cache lifetime. Save readback, inventory, projection, staging, hybrid asset readiness and CAS retain fresh reads. No hybrid transfer caller opts into caching.

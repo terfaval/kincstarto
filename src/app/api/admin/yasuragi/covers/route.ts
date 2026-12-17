@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   const parsed = parseCoverAssetId(url.searchParams.get("id"));
   if (!parsed) return respond({ error: "Érvénytelen borítóazonosító." }, 400);
   try {
-    const result = await readPrivateYasuragiCover(parsed.assetId);
+    const result = await readPrivateYasuragiCover(parsed.assetId, "preview");
     if (!result) return respond({ error: "A privát borító nem található." }, 404);
     return new Response(new Uint8Array(result.bytes), {
       status: 200,

@@ -43,7 +43,7 @@ async function boundedResponse(stream: ReadableStream<Uint8Array>): Promise<Uint
   return bytes;
 }
 
-export async function readPrivateYasuragiCover(assetId: string): Promise<{ bytes: Uint8Array; contentType: string } | null> {
+export async function readPrivateYasuragiCover(assetId: string, mode: "fresh" | "preview" = "fresh"): Promise<{ bytes: Uint8Array; contentType: string } | null> {
   const id = parseCoverAssetId(assetId);
   if (!id) throw new Error("Érvénytelen borítóazonosító.");
   const localRoot = kclLocalRoot();
@@ -57,7 +57,7 @@ export async function readPrivateYasuragiCover(assetId: string): Promise<{ bytes
   const secret = token();
   let bytes: Uint8Array;
   if (secret) {
-    const response = await get(path(id.assetId), { access: "private", token: secret, useCache: false });
+    const response = await get(path(id.assetId), { access: "private", token: secret, useCache: mode === "preview" });
     if (!response) return null;
     if (response.statusCode !== 200 || !response.stream || response.blob?.pathname !== path(id.assetId)) throw new Error("A borító nem olvasható biztonságosan.");
     bytes = await boundedResponse(response.stream);
