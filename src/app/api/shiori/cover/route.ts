@@ -26,7 +26,7 @@ export async function GET(request: Request) {
     }
     const live = await readPublicCoverCatalog(), store = serverCoverStore();
     const { registry } = await readRegistry(store);
-    const asset = await resolvePublicCover(store, live, registry, bookId, revisionId, size as "cover" | "thumbnail", await legacyVisibilityByRevision(store, registry));
+    const asset = await resolvePublicCover(store, live, registry, bookId, revisionId, size as "cover" | "thumbnail", await legacyVisibilityByRevision(store, registry, { bookId, revisionId }));
     if (!asset) return new Response(null, { status: 404, headers });
     return new Response(Uint8Array.from(asset.bytes), { headers: { ...headers, "Content-Type": asset.contentType, "Content-Length": String(asset.bytes.length) } });
   } catch (error) {

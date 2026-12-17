@@ -319,10 +319,13 @@ export async function applyTransition(store: CoverStore, live: LiveCatalog, expe
   return { etag: verified.etag, revisions: revisionIds.map(id => verified.registry.revisions[id]) };
 }
 /** Read-only compatibility for historical revision IDs; a missing or invalid ledger keeps the strict original fallback. */
-export async function legacyVisibilityByRevision(store: CoverStore, registry: CoverRegistry): Promise<Record<string, string>> {
+export async function legacyVisibilityByRevision(store: CoverStore, registry: CoverRegistry, selection?: { bookId: string; revisionId: string }): Promise<Record<string, string>> {
   const result: Record<string, string> = {};
   const ledgers = new Map<string, Promise<Ledger>>();
-  for (const id of Object.values(registry.activeRevisionByBook)) {
+  const ids = selection
+    ? (Object.hasOwn(registry.activeRevisionByBook, selection.bookId) && registry.activeRevisionByBook[selection.bookId] === selection.revisionId ? [selection.revisionId] : [])
+    : Object.values(registry.activeRevisionByBook);
+  for (const id of ids) {
     const revision = registry.revisions[id];
     if (!revision || revision.visibilitySha) continue;
     try {

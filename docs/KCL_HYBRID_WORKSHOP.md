@@ -118,3 +118,7 @@ Reconciliation traverses exact revision dependencies from the selected root, che
 ### HYB-ECO04 – Shiori read-only private state
 
 Pure private library reads and authenticated full JSON export use one fresh GET, validating response identity, ETag format, exact byte length, UTF-8 and native schema. They do not return a CAS token. Mutation preparation, migration/activation checks and editorial availability gates retain GET + HEAD, and mutation readback is unchanged. Read-only snapshots no longer detect a concurrent change between GET and HEAD; they represent the validated GET response, not an atomic multi-object snapshot. No shared cache, no public exposure, no live Blob calls. Savings: one HEAD per affected read, not per arbitrary Shiori operation.
+
+### HYB-ECO05 - Scoped legacy cover visibility
+
+Public legacy image requests resolve only the requested active historical revision ledger, not every active historical revision. Modern or inactive revisions need no historical ledger. Full catalogue view retains its existing lookup. No change to visibility guards, asset hash checks, private access, repo mode or write CAS. Production mode and actual savings remain unverified.
