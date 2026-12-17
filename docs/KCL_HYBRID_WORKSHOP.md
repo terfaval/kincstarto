@@ -99,3 +99,8 @@ Forrásaudit: a legacy Shiori privát állapot GET + HEAD, a legacy borítókép
 A HYB inventory most headenként egy friss GET-ből validálja ugyanazt a teljes head sémát, identitást, hash-t és ETag-et. A korábbi második GET nem adott atomi leltárt; a leltár továbbra is objektumonkénti megfigyelés, nem konzisztens store snapshot. A két olvasás közötti változás észlelésének korábbi lehetősége megszűnik; a mutációs útvonal friss head olvasása, CAS és readback változatlan. Hiányzó vagy hibás listázott head továbbra is blokkol. A 101 head fixture 202 helyett 101 GET-et és változatlanul két LIST-et igényel. Ez mockolt hívásszám, nem éles számlázási mérés.
 
 Nyitott: explicit online leltár/összehasonlítás, reconciliation ismételt teljes leltára, immutable média cache, legacy útvonalak és kiadási kapcsolók auditja. Éles CAS és production írás továbbra is zárt. Nincs élő Blob-művelet.
+
+
+### HYB-ECO02 – Explicit online leltár
+
+A központi oldal alapértelmezésben nem hív online inventory műveletet. A konfigurált, de még nem lekért állapot külön jelölést kap. A natív GET űrlap explicit online leltárt kér; az eltérő headek előzményeit csak egy kiválasztott rekordra vizsgáljuk. Azonos head esetén nincs gráfolvasás. Az összehasonlítás friss leltárt kér, nem atomi snapshot; a query URL újratöltése ismét lekérdez. A privát player link prefetch tiltott. A CAS és írási kapuk változatlanok. Desktop és 420 px manuális QA szükséges.
