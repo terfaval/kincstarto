@@ -66,6 +66,23 @@ export function blobHybridWorkspace(gateway: HybridBlobCasGateway, enabled = fal
       throw new Error("Hybrid Blob read identity uncertain");
     return got;
   }
+  // Inventory is a per-object fresh observation, not an atomic store snapshot.
+  // Mutation paths independently re-read and CAS the head.
+  function decodeHead(identity: HybridIdentity, saved: NonNullable<Awaited<ReturnType<typeof exact>>>): HybridHead {
+    const value: unknown = JSON.parse(utf8.decode(saved.bytes));
+    if (!value || typeof value !== "object" || Array.isArray(value) ||
+      Object.keys(value).sort().join("|") !== "identity|mutationId|revisionId|schema" ||
+      (value as { schema?: unknown }).schema !== "kcl.hybrid-head.v1" ||
+      typeof (value as { mutationId?: unknown }).mutationId !== "string" ||
+      !/^[a-f0-9-]{36}$/.test((value as { mutationId: string }).mutationId) ||
+      typeof (value as { revisionId?: unknown }).revisionId !== "string" ||
+      !SHA.test((value as { revisionId: string }).revisionId)) throw new Error("Invalid hybrid Blob head");
+    const savedIdentity = (value as { identity: unknown }).identity;
+    validateHybridIdentity(savedIdentity);
+    if (hybridIdentityKey(savedIdentity) !== hybridIdentityKey(identity)) throw new Error("Hybrid Blob head identity mismatch");
+    return { revisionId: (value as { revisionId: string }).revisionId,
+      storageSha256: hybridSha(saved.bytes), storageEtag: saved.etag };
+  }
   async function immutable(pathname: string, bytes: Uint8Array, limit: number) {
     if (bytes.length < 1 || bytes.length > limit) throw new Error("Hybrid Blob object size invalid");
     const sha = hybridSha(bytes);
@@ -110,9 +127,7 @@ export function blobHybridWorkspace(gateway: HybridBlobCasGateway, enabled = fal
         const identity = (value as { identity?: unknown })?.identity;
         validateHybridIdentity(identity);
         if (headPath(identity) !== pathname) throw new Error("Hybrid Blob inventory identity mismatch");
-        const head = await api.readHead(identity);
-        if (!head || head.storageEtag !== saved.etag || head.storageSha256 !== hybridSha(saved.bytes))
-          throw new Error("Hybrid Blob inventory changed");
+        const head = decodeHead(identity, saved);
         rows.push({ identity, head });
       }
       return rows.sort((a, b) => hybridIdentityKey(a.identity).localeCompare(hybridIdentityKey(b.identity), "en"));
@@ -150,19 +165,7 @@ export function blobHybridWorkspace(gateway: HybridBlobCasGateway, enabled = fal
       validateHybridIdentity(identity);
       const pathname = headPath(identity), saved = await exact(pathname, 512);
       if (!saved) return null;
-      const value: unknown = JSON.parse(utf8.decode(saved.bytes));
-      if (!value || typeof value !== "object" || Array.isArray(value) ||
-        Object.keys(value).sort().join("|") !== "identity|mutationId|revisionId|schema" ||
-        (value as { schema?: unknown }).schema !== "kcl.hybrid-head.v1" ||
-        typeof (value as { mutationId?: unknown }).mutationId !== "string" ||
-        !/^[a-f0-9-]{36}$/.test((value as { mutationId: string }).mutationId) ||
-        typeof (value as { revisionId?: unknown }).revisionId !== "string" ||
-        !SHA.test((value as { revisionId: string }).revisionId)) throw new Error("Invalid hybrid Blob head");
-      const savedIdentity = (value as { identity: unknown }).identity;
-      validateHybridIdentity(savedIdentity);
-      if (hybridIdentityKey(savedIdentity) !== hybridIdentityKey(identity)) throw new Error("Hybrid Blob head identity mismatch");
-      return { revisionId: (value as { revisionId: string }).revisionId,
-        storageSha256: hybridSha(saved.bytes), storageEtag: saved.etag };
+      return decodeHead(identity, saved);
     },
     async updateHead(identity, expected, revisionId) {
       requireWrite();

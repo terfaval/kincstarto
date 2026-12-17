@@ -88,3 +88,14 @@
 **QA:** teljes HYB suite 28/28 PASS; KCL-02 + Yasuragi célzott készlet 83/83 PASS; TypeScript `tsc --noEmit` PASS; `git diff --check` PASS; production `next build` PASS, 44/44 statikus oldal. A KCL-01 release készlet 24/27 PASS, 3 HTTP teszt azért hibázott, mert az izolált Next dev szerver 40 másodperc alatt nem lett elérhető; ez környezeti/tesztindítási akadály, nem release assertion. A Yasuragi startup UI-mintateszt elavult elvárása a HYB előtti `01deffd` commitban is jelen volt: a tényleges `initialAuthoring` nézet már akkor is létezett. A teszt most ezt és az oldali flag átadását ellenőrzi; a termékfolyamat nem változott. Végső Base ZIP ellenőrzése a checkpoint után következik.
 
 **Következő biztonságos pont:** pontos read-only online tárhelyleltár (aktív/staging), dependency blokk és csomagméret UI, lapozott natív draftválasztó, hitelesített desktop és 420 px böngészős QA. Az élő CAS pilot és a tényleges online commit külön tulajdonosi elfogadási kapu marad.
+
+
+### HYB-ECO01 — művelettakarékos head-leltár
+
+A 2026-12-17-i Hobby dashboard szerint a két fő store 6998 (kincstarto) és 3236 (shiori-reading-private) Simple Operations műveletet mutatott az elmúlt 30 napban. Ez store-szintű megfigyelés, nem route-szintű attribúció.
+
+Forrásaudit: a legacy Shiori privát állapot GET + HEAD, a legacy borítókép útvonal katalógus + registry + esetleges ledger + kép olvasást végez. A repo mód külön útvonal; az éles kapcsolók állapota nem ismert. A Kaori legacy állapot GET + HEAD, a Yasuragi review registry HEAD + GET + HEAD. A generikus jsonStore olvasása token nélkül is megkísérelhető, és alternatív access módot is próbálhat. Ezek külön audit/optimalizációs tételek, nem e patch változásai.
+
+A HYB inventory most headenként egy friss GET-ből validálja ugyanazt a teljes head sémát, identitást, hash-t és ETag-et. A korábbi második GET nem adott atomi leltárt; a leltár továbbra is objektumonkénti megfigyelés, nem konzisztens store snapshot. A két olvasás közötti változás észlelésének korábbi lehetősége megszűnik; a mutációs útvonal friss head olvasása, CAS és readback változatlan. Hiányzó vagy hibás listázott head továbbra is blokkol. A 101 head fixture 202 helyett 101 GET-et és változatlanul két LIST-et igényel. Ez mockolt hívásszám, nem éles számlázási mérés.
+
+Nyitott: explicit online leltár/összehasonlítás, reconciliation ismételt teljes leltára, immutable média cache, legacy útvonalak és kiadási kapcsolók auditja. Éles CAS és production írás továbbra is zárt. Nincs élő Blob-művelet.

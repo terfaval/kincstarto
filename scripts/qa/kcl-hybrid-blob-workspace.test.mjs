@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { createHybridRevision, hybridIdentityKey, hybridSha } from '../../src/lib/kclHybridRevision.ts';
-import { blobHybridWorkspace } from '../../src/lib/kclHybridBlobWorkspace.ts';
+import { register } from 'node:module';
+register('./kcl02-test-loader.mjs', import.meta.url);
+const { blobHybridWorkspace } = await import('../../src/lib/kclHybridBlobWorkspace.ts');
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const identity = { module: 'yasuragi', contentType: 'practice-v2', contentId: 'blob_fixture' };
@@ -16,9 +18,12 @@ function gateway() {
   const objects = new Map(); let serial = 0, uncertain = false, failAfterPut = false;
   return {
     objects,
+    reads: [],
+    lists: [],
     failReadback() { uncertain = true; },
     failPutReadback() { failAfterPut = true; },
     async get(pathname, options) {
+      this.reads.push(pathname);
       assert.deepEqual(options, { access: 'private', useCache: false });
       if (uncertain) { uncertain = false; return null; }
       const saved = objects.get(pathname);
@@ -36,6 +41,7 @@ function gateway() {
       return { pathname, etag };
     },
     async list(prefix, cursor, limit) {
+      this.lists.push(prefix);
       assert.equal(limit, 100);
       const names = [...objects.keys()].filter(name => name.startsWith(prefix)).sort();
       const start = cursor ? Number(cursor) : 0;
@@ -98,7 +104,20 @@ test('bounded paginated inventory verifies each exact head instead of trusting l
       revisionId: revision.revisionId, mutationId: '00000000-0000-4000-8000-000000000000' })), etag: `etag-${index}` });
   }
   assert.equal((await store.inventory()).length, 101);
+  assert.equal(io.reads.length, 101);
+  assert.equal(new Set(io.reads).size, 101);
+  assert.equal(io.lists.length, 2);
   const firstPath = [...io.objects.keys()][0];
   io.objects.get(firstPath).bytes = Buffer.from('not-json');
   await assert.rejects(store.inventory());
+});
+
+test('inventory rejects a malformed or missing listed head without trusting list metadata', async () => {
+  const io = gateway(), store = blobHybridWorkspace(io);
+  const path = `hybrid/v1/heads/${hybridSha(hybridIdentityKey(identity))}.json`;
+  io.objects.set(path, { bytes: Buffer.from(JSON.stringify({ schema: 'wrong', identity,
+    revisionId: revision.revisionId, mutationId: '00000000-0000-4000-8000-000000000000' })), etag: 'etag-1' });
+  await assert.rejects(store.inventory(), /Invalid hybrid Blob head/);
+  io.failReadback();
+  await assert.rejects(store.inventory(), /inventory changed/);
 });
