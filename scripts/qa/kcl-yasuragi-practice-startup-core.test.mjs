@@ -34,7 +34,9 @@ test('workshop presents one active view, preserves native import and trial gates
   const ui = await readFile(new URL('../../src/features/yasuragi/components/YasuragiV2DraftAdmin.tsx', import.meta.url), 'utf8');
   const api = await readFile(new URL('../../src/app/api/admin/kcl/yasuragi/authoring/route.ts', import.meta.url), 'utf8');
   const helper = await readFile(new URL('../../src/features/yasuragi/lib/practice-v2-authoring-kit-server.ts', import.meta.url), 'utf8');
-  assert.match(ui, /initialDraftId \? "work" : "list"/);
+  const page = await readFile(new URL('../../src/app/admin/yasuragi/practices/v2/page.tsx', import.meta.url), 'utf8');
+  assert.match(ui, /initialDraftId \? "work" : initialAuthoring \? "import" : "list"/);
+  assert.match(page, /initialAuthoring=\{params\.view === "authoring"\}/);
   for (const screen of ['list','import','work']) assert.ok(ui.includes(`hidden={screen !== "${screen}"}`));
   assert.match(ui, /setCompareDraftId\(task\?\.draftId \?\? ""\)/);
   assert.match(ui, /disabled=\{busy \|\| Boolean\(startupTask\)\}/);

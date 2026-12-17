@@ -5,9 +5,12 @@ import { isAdminRequest } from "@/lib/adminAuth";
 import { kclLocalRoot } from "@/lib/kclWorkspace";
 import { localHybridWorkspace, type HybridInventoryEntry } from "@/lib/kclHybridWorkspace";
 import { blobHybridWorkspace, kclHybridVercelBlobGateway } from "@/lib/kclHybridBlobWorkspace";
-import { hybridIdentityKey } from "@/lib/kclHybridRevision";
+import { compareHybridHeads, hybridIdentityKey,
+  type HybridComparison, type HybridIdentity, type HybridRevision } from "@/lib/kclHybridRevision";
+import type { HybridWorkspace } from "@/lib/kclHybridWorkspace";
 import styles from "./sync.module.css";
 import HybridPracticeAdoption from "./HybridPracticeAdoption";
+import { listPracticeV2Drafts } from "@/features/yasuragi/lib/practice-v2-draft-store";
 
 export const metadata: Metadata = { title: "Kincstartó · Szinkronizáció", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -33,13 +36,52 @@ async function onlineInventory(): Promise<Inventory> {
 const label = { "not-configured": "Nincs konfigurálva", "not-accepted": "Nincs elfogadva",
   unavailable: "Nem elérhető", verified: "Ellenőrzött leltár" };
 
+async function relation(identity: HybridIdentity, localId: string, onlineId: string,
+  local: HybridWorkspace, online: HybridWorkspace): Promise<HybridComparison> {
+  const found = new Map<string, HybridRevision>();
+  const queue = [{ id: localId, depth: 0 }, { id: onlineId, depth: 0 }];
+  while (queue.length) {
+    const next = queue.shift()!;
+    if (found.has(next.id)) continue;
+    if (found.size >= 64 || next.depth > 32) return "depth-limit";
+    const revision = await local.readRevision(identity, next.id) ?? await online.readRevision(identity, next.id);
+    if (!revision) return "missing-history";
+    found.set(next.id, revision);
+    queue.push(...revision.parentRevisionIds.map(id => ({ id, depth: next.depth + 1 })));
+  }
+  return compareHybridHeads(localId, onlineId, [...found.values()]);
+}
+const relationLabel: Record<HybridComparison, string> = {
+  same: "Azonos revízió", "local-descendant": "Helyi változtatás", "online-descendant": "Online változtatás",
+  diverged: "Konfliktus", "unknown-base": "Ismeretlen közös alap", "missing-history": "Hiányzó előzmény",
+  cycle: "Hibás revíziógráf", "deletion-conflict": "Törlési konfliktus",
+  "identity-conflict": "Azonosítóütközés", "depth-limit": "Gráfkorlát",
+};
+
 export default async function HybridSyncPage() {
   if (!(await isAdminRequest())) redirect("/login");
   const [local, online] = await Promise.all([localInventory(), onlineInventory()]);
+  const nativeDrafts = local.state === "verified" && process.env.KCL_HYBRID_LOCAL_IMPORT_ENABLED === "1"
+    ? await listPracticeV2Drafts().catch(() => null) : null;
   const localRows = new Map(local.entries.map(entry => [hybridIdentityKey(entry.identity), entry]));
   const onlineRows = new Map(online.entries.map(entry => [hybridIdentityKey(entry.identity), entry]));
   const bothVerified = local.state === "verified" && online.state === "verified";
   const keys = [...new Set([...localRows.keys(), ...onlineRows.keys()])].sort();
+  const relations = new Map<string, string>();
+  if (bothVerified) {
+    const root = kclLocalRoot();
+    if (root && keys.length <= 32) {
+      const localStore = localHybridWorkspace(root);
+      const onlineStore = blobHybridWorkspace(kclHybridVercelBlobGateway(process.env.KCL_HYBRID_BLOB_READ_TOKEN!));
+      for (const key of keys) {
+        const left = localRows.get(key), right = onlineRows.get(key);
+        if (!left || !right) continue;
+        try { relations.set(key, relationLabel[await relation(left.identity, left.head.revisionId,
+          right.head.revisionId, localStore, onlineStore)]); }
+        catch { relations.set(key, "Összehasonlítás blokkolva"); }
+      }
+    }
+  }
   return <main className={styles.page}>
     <Link href="/admin/yasuragi/workshop">← Yasuragi Műhely</Link>
     <header><span>KINCSTARTÓ · MŰHELY</span><h1>Szinkronizáció</h1>
@@ -50,14 +92,15 @@ export default async function HybridSyncPage() {
       <article><h2>Online munkatár</h2><p>{label[online.state]}</p>
         {online.state === "verified" && <p>{online.entries.length} rekord</p>}</article>
     </section>
-    {local.state === "verified" && process.env.KCL_HYBRID_LOCAL_IMPORT_ENABLED === "1" && <HybridPracticeAdoption />}
+    {local.state === "verified" && process.env.KCL_HYBRID_LOCAL_IMPORT_ENABLED === "1" &&
+      <HybridPracticeAdoption drafts={nativeDrafts?.items ?? []} listAvailable={nativeDrafts !== null} hasMore={nativeDrafts?.hasMore ?? false} />}
     {keys.length > 0 && <section aria-label="Revíziós leltár"><h2>Rekordok</h2>
       <div className={styles.tableWrap}><table><thead><tr><th>Modul</th><th>Típus</th><th>Azonosító</th><th>Állapot</th><th>Előnézet</th></tr></thead>
         <tbody>{keys.map(key => {
           const left = localRows.get(key), right = onlineRows.get(key);
           const item = (left ?? right)!.identity;
           const state = !bothVerified ? "Összehasonlítás nem elérhető" : !left ? "Csak online" : !right ? "Csak helyi" :
-            left.head.revisionId === right.head.revisionId ? "Azonos revízió" : "Eltérő revízió · összehasonlítás szükséges";
+            relations.get(key) ?? "Összehasonlítás blokkolva";
           const previewSource = left ? "local" : right ? "online" : null;
           return <tr key={key}><td>{item.module}</td><td>{item.contentType}</td><td>{item.contentId}</td><td>{state}</td>
             <td>{item.module === "yasuragi" && item.contentType === "practice-v2" && previewSource ?
