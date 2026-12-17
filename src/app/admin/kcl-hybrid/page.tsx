@@ -9,6 +9,7 @@ import { compareHybridHeads, hybridIdentityKey,
   type HybridComparison, type HybridIdentity, type HybridRevision } from "@/lib/kclHybridRevision";
 import type { HybridWorkspace } from "@/lib/kclHybridWorkspace";
 import styles from "./sync.module.css";
+import { YasuragiAdminFrame } from "@/features/yasuragi/components/YasuragiSurface";
 import HybridPracticeAdoption from "./HybridPracticeAdoption";
 import { listPracticeV2Drafts } from "@/features/yasuragi/lib/practice-v2-draft-store";
 
@@ -84,9 +85,9 @@ export default async function HybridSyncPage({ searchParams }: { searchParams: P
       } catch { relations.set(selected, "Összehasonlítás blokkolva"); }
     }
   }
-  return <main className={styles.page}>
-    <Link href="/admin/yasuragi/workshop">← Yasuragi Műhely</Link>
-    <header><span>KINCSTARTÓ · MŰHELY</span><h1>Szinkronizáció</h1>
+  return <YasuragiAdminFrame backHref="/admin/yasuragi/workshop" backLabel="Vissza a Yasuragi Műhelyhez">
+    <main className={styles.page}>
+    <header className={styles.header}><span>KINCSTARTÓ · MŰHELY</span><h1>Szinkronizáció</h1>
       <p>Olvasási leltár. Az online írás és a szinkronizációs commit jelenleg zárt.</p></header>
     <section className={styles.states} aria-label="Munkatárak állapota">
       <article><h2>Helyi munkatár</h2><p>{label[local.state]}</p>
@@ -118,5 +119,6 @@ export default async function HybridSyncPage({ searchParams }: { searchParams: P
     {requested && <p className={styles.notice}>A leltár nem atomi pillanatkép. Az előzmények összehasonlítása friss leltárt kér le, és csak a kiválasztott rekordot vizsgálja.</p>}
     {!bothVerified && <p className={styles.notice}>Összehasonlítás csak két ellenőrzött leltárral érhető el.</p>}
     {bothVerified && keys.length === 0 && <p>Az ellenőrzött munkatárakban nincs HYB head.</p>}
-  </main>;
+    </main>
+  </YasuragiAdminFrame>;
 }

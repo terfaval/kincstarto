@@ -17,3 +17,12 @@ test("history comparison is selected and skips equal heads", () => {
   assert.match(source, /name="compare" value=\{key\}/);
   assert.match(source, /prefetch=\{false\} href=\{`\/admin\/yasuragi/);
 });
+
+test("hybrid inventory uses the established admin frame and palette", () => {
+  const css = readFileSync(new URL("../../src/app/admin/kcl-hybrid/sync.module.css", import.meta.url), "utf8");
+  assert.match(source, /<YasuragiAdminFrame backHref="\/admin\/yasuragi\/workshop"/);
+  assert.match(source, /<\/YasuragiAdminFrame>/);
+  assert.match(css, /background: var\(--surface\)/);
+  assert.match(css, /border: 1px solid var\(--line\)/);
+  assert.doesNotMatch(css, /border: 1px solid currentColor|rgba\(255,255,255/);
+});

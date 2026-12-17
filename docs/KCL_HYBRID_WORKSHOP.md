@@ -104,3 +104,8 @@ Nyitott: explicit online leltár/összehasonlítás, reconciliation ismételt te
 ### HYB-ECO02 – Explicit online leltár
 
 A központi oldal alapértelmezésben nem hív online inventory műveletet. A konfigurált, de még nem lekért állapot külön jelölést kap. A natív GET űrlap explicit online leltárt kér; az eltérő headek előzményeit csak egy kiválasztott rekordra vizsgáljuk. Azonos head esetén nincs gráfolvasás. Az összehasonlítás friss leltárt kér, nem atomi snapshot; a query URL újratöltése ismét lekérdez. A privát player link prefetch tiltott. A CAS és írási kapuk változatlanok. Desktop és 420 px manuális QA szükséges.
+
+
+### HYB-UI01 – Felületi illesztés
+
+A központi szinkronizáció a meglévő YasuragiAdminFrame keretet és annak nappali/esti admin tokenjeit használja, amíg nincs közös semleges KCL keret. A Műhely tipográfiája, kártyái és navigációja a referencia. Mobilon a leltártábla saját görgethető felületet kap, oszlop elrejtése nélkül. Az ECO02 lekérdezési kapuk és az átvételi szerződés változatlanok. Desktop és 420 px manuális QA szükséges.

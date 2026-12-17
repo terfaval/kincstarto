@@ -1,9 +1,29 @@
-.page{max-width:1120px;margin:0 auto;padding:clamp(20px,4vw,48px);display:grid;gap:28px;color:var(--text-primary,#2c2722)}
-.page a{color:inherit}.page header span{font-size:.72rem;letter-spacing:.18em}.page h1{font-size:clamp(2rem,4vw,3rem);margin:.3em 0}.page h2{font-size:1.2rem}
-.states{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.states article,.notice{border:1px solid currentColor;border-radius:16px;padding:20px;background:rgba(255,255,255,.25)}
-.tableWrap{overflow-x:auto}.page table{width:100%;border-collapse:collapse;min-width:560px;text-align:left}.page th,.page td{border-bottom:1px solid currentColor;padding:12px 8px;overflow-wrap:anywhere}
-@media(max-width:420px){.states{grid-template-columns:1fr}.page{padding:18px}.page table{min-width:0}.page th:nth-child(2),.page td:nth-child(2){display:none}}
-.adoption{border:1px solid currentColor;border-radius:16px;padding:20px;display:grid;gap:12px}.adoption h2,.adoption p{margin:0}.adoptionFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.adoptionFields label{display:grid;gap:6px}.adoptionFields input{min-width:0;width:100%;padding:10px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit}.confirm{display:flex;align-items:center;gap:8px}.adoption button{justify-self:start;padding:10px 18px;border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer}.adoption button:disabled{opacity:.5;cursor:default}@media(max-width:420px){.adoptionFields{grid-template-columns:1fr}.adoption{padding:16px}}
-.adoptionFields select{min-width:0;width:100%;padding:10px;border:1px solid currentColor;border-radius:8px;background:var(--surface,#fff);color:inherit}
-
-.queryButton{max-width:100%;white-space:normal;overflow-wrap:anywhere;padding:8px 12px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;cursor:pointer;margin:8px 0;font:inherit}.queryButton:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+/* Reuse the Yasuragi admin frame palette until a shared KCL frame exists. */
+.page { max-width: 1180px; min-width: 0; margin: 0 auto; padding: 24px 0 48px; display: grid; gap: 24px; color: var(--text); overflow-wrap: anywhere; }
+.header span { color: var(--brand-ink); font-size: 12px; font-weight: 700; letter-spacing: .12em; }
+.header h1 { font-family: Georgia, serif; font-size: clamp(36px, 5vw, 56px); margin: 8px 0; }
+.header p, .states p, .adoption p, .notice { color: var(--muted); line-height: 1.5; }
+.header p { margin: 0; }
+.page h2 { font: bold 25px Georgia, serif; margin: 0 0 12px; }
+.page a { color: var(--brand-ink); }
+.states { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.states article, .notice, .adoption, .tableWrap { min-width: 0; border: 1px solid var(--line); border-radius: 18px; padding: 24px; background: var(--surface); }
+.states p { margin: 8px 0; }
+.notice { margin: 0; background: var(--surface-2); }
+.tableWrap { overflow-x: auto; padding: 12px; }
+.page table { width: 100%; border-collapse: collapse; min-width: 560px; text-align: left; }
+.page th, .page td { border-bottom: 1px solid var(--line); padding: 12px 8px; overflow-wrap: anywhere; }
+.adoption { display: grid; gap: 12px; }
+.adoption h2, .adoption p { margin: 0; }
+.adoptionFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.adoptionFields label { display: grid; min-width: 0; gap: 6px; }
+.adoptionFields input, .adoptionFields select { box-sizing: border-box; min-width: 0; width: 100%; min-height: 44px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; }
+.confirm { display: flex; align-items: center; gap: 8px; }
+.confirm input { flex-shrink: 0; }
+.adoption button, .queryButton { max-width: 100%; min-height: 44px; white-space: normal; overflow-wrap: anywhere; padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--brand-ink); cursor: pointer; font: inherit; font-weight: 700; }
+.adoption button { justify-self: start; }
+.queryButton { margin: 8px 0; }
+.adoption button:disabled { opacity: .5; cursor: default; }
+.adoption button:not(:disabled):hover, .queryButton:hover { border-color: var(--brand-ink); background: var(--surface-2); }
+.page :where(a, button, input, select):focus-visible { outline: 3px solid var(--brand-ink); outline-offset: 3px; }
+@media (max-width: 600px) { .states, .adoptionFields { grid-template-columns: 1fr; } .states article, .notice, .adoption { padding: 18px; } .page { padding-top: 12px; gap: 18px; } }
