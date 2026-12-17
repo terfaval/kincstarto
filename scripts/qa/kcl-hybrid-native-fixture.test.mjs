@@ -57,7 +57,7 @@ test('native Yasuragi practice, published pose identity, accented equipment key,
   };
   const closure = await planHybridClosure([practice.revision], source, target, [], validateNative);
   assert.deepEqual(closure.map(row => row.revision.contentType), ['asana', 'equipment', 'practice-v2']);
-  assert.equal(closure.flatMap(row => row.assets).length, 2);
+  assert.equal(closure.flatMap(row => row.assets).length, 1);
   await target.createAsset(sha(image), image);
   const deduped = await planHybridClosure([practice.revision], source, target, [], validateNative);
   assert.equal(deduped.flatMap(row => row.assets).length, 0);

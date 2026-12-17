@@ -33,6 +33,7 @@ export default async function YasuragiWorkshopPage() {
         })}
       </section>
       <nav className={styles.resources} aria-label="További eszközök">
+        <Link href="/admin/kcl-hybrid">Központi szinkronizációs leltár</Link>
         <Link href="/admin/yasuragi">← Gyakorláskatalógus</Link>
         <a href="/api/admin/yasuragi/authoring-kit/v2">Aktuális Authoring Kit ↓</a>
         <Link href="/admin/yasuragi/ui-preview">UI-próba</Link>

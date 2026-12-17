@@ -1,19 +1,20 @@
-import { HYBRID_MAX_ASSET_BYTES, HYBRID_MAX_GRAPH_DEPTH, HYBRID_MAX_GRAPH_NODES, HYBRID_MAX_PAYLOAD_BYTES, hybridIdentityKey, hybridSha,
+import { HYBRID_MAX_ASSET_BYTES, HYBRID_MAX_DEPENDENCY_NODES, HYBRID_MAX_GRAPH_DEPTH, HYBRID_MAX_GRAPH_NODES, HYBRID_MAX_PAYLOAD_BYTES, hybridIdentityKey, hybridSha,
   parseHybridRevision, type HybridAsset, type HybridIdentity, type HybridRevision } from "./kclHybridRevision";
 import type { HybridWorkspace } from "./kclHybridWorkspace";
 
 export type PublishedHybridRecord = { identity: HybridIdentity; releaseId: string; payloadSha256: string;
-  payloadByteLength: number; assets: HybridAsset[] };
+  payloadByteLength: number; assets: HybridAsset[]; snapshotSha256?: string };
 export type HybridOverlayRow = { identity: HybridIdentity; source: "published" | "authoring" | "deleted";
   releaseId: string | null; revisionId: string | null };
 export type HybridTransferNode = { revision: HybridRevision; payload: Uint8Array | null; assets: { meta: HybridAsset; bytes: Uint8Array }[];
   targetHasRevision: boolean; targetHeadRevisionId: string | null };
 export const HYBRID_MAX_CLOSURE_BYTES = 64 * 1024 * 1024;
-export const HYBRID_MAX_CLOSURE_NODES = 256;
+export const HYBRID_MAX_CLOSURE_NODES = HYBRID_MAX_DEPENDENCY_NODES;
 
 function publishedIndex(records: readonly PublishedHybridRecord[]) {
   if (records.length > HYBRID_MAX_GRAPH_NODES) throw new Error("Published hybrid inventory too large");
   const index = new Map<string, PublishedHybridRecord>();
+  const assetSizes = new Map<string, number>();
   for (const row of records) {
     const key = hybridIdentityKey(row.identity);
     if (index.has(key) || typeof row.releaseId !== "string" || row.releaseId.length < 1 || row.releaseId.length > 160 ||
@@ -25,6 +26,11 @@ function publishedIndex(records: readonly PublishedHybridRecord[]) {
         asset.byteLength < 1 || asset.byteLength > HYBRID_MAX_ASSET_BYTES) ||
       new Set(row.assets.map(asset => asset.assetId)).size !== row.assets.length)
       throw new Error("Invalid published hybrid inventory");
+    for (const asset of row.assets) {
+      const previous = assetSizes.get(asset.sha256);
+      if (previous !== undefined && previous !== asset.byteLength) throw new Error("Published asset metadata collision");
+      assetSizes.set(asset.sha256, asset.byteLength);
+    }
     index.set(key, row);
   }
   return index;
@@ -54,6 +60,7 @@ export async function planHybridClosure(roots: readonly HybridRevision[], source
   if (roots.length < 1 || roots.length > 64) throw new Error("Invalid hybrid root count");
   const releases = publishedIndex(published);
   const active = new Set<string>(), done = new Set<string>(), result: HybridTransferNode[] = [];
+  const plannedAssets = new Map<string, number>();
   let totalBytes = 0;
   async function visit(input: HybridRevision, depth: number): Promise<void> {
     if (depth > HYBRID_MAX_GRAPH_DEPTH || done.size + active.size >= HYBRID_MAX_CLOSURE_NODES)
@@ -87,12 +94,21 @@ export async function planHybridClosure(roots: readonly HybridRevision[], source
     }
     const missingAssets: { meta: HybridAsset; bytes: Uint8Array }[] = [];
     for (const meta of revision.assets) {
+      const previousSize = plannedAssets.get(meta.sha256);
+      if (previousSize !== undefined && previousSize !== meta.byteLength) throw new Error("Hybrid asset hash metadata collision");
       const inTarget = await target.readAsset(meta.sha256);
-      if (inTarget && inTarget.length === meta.byteLength) continue;
+      if (inTarget) {
+        if (inTarget.length !== meta.byteLength || hybridSha(inTarget) !== meta.sha256)
+          throw new Error("Hybrid target asset integrity mismatch");
+        plannedAssets.set(meta.sha256, meta.byteLength);
+        continue;
+      }
+      if (previousSize !== undefined) continue;
       const bytes = await source.readAsset(meta.sha256);
       if (!bytes || bytes.length !== meta.byteLength || hybridSha(bytes) !== meta.sha256)
         throw new Error("Hybrid asset missing or corrupt");
       missingAssets.push({ meta, bytes });
+      plannedAssets.set(meta.sha256, meta.byteLength);
     }
     totalBytes += (payload?.length ?? 0) + missingAssets.reduce((sum, item) => sum + item.bytes.length, 0) +
       Buffer.byteLength(JSON.stringify(revision), "utf8");

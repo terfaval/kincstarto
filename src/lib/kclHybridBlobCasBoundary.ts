@@ -5,6 +5,7 @@ import { hybridSha } from "./kclHybridRevision";
 export interface HybridBlobCasGateway {
   get(pathname: string, options: { access: "private"; useCache: false }): Promise<{ pathname: string; bytes: Uint8Array; etag: string } | null>;
   put(pathname: string, bytes: Uint8Array, options: { access: "private"; allowOverwrite: boolean; ifMatch?: string }): Promise<{ pathname: string; etag: string }>;
+  list(prefix: string, cursor: string | undefined, limit: number): Promise<{ pathnames: string[]; cursor: string | null }>;
 }
 export type HybridBlobSnapshot = { pathname: string; bytesSha256: string; etag: string };
 

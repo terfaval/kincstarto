@@ -11,6 +11,7 @@ export const HYBRID_MAX_PAYLOAD_BYTES = 20 * 1024 * 1024;
 export const HYBRID_MAX_ASSET_BYTES = 20 * 1024 * 1024;
 export const HYBRID_MAX_GRAPH_NODES = 2048;
 export const HYBRID_MAX_GRAPH_DEPTH = 128;
+export const HYBRID_MAX_DEPENDENCY_NODES = 256;
 const sha = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
 const exact = (value: Record<string, unknown>, keys: readonly string[]) => Object.keys(value).sort().join("|") === [...keys].sort().join("|");
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);

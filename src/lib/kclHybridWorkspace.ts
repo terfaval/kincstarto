@@ -22,7 +22,7 @@ const assetKey = (sha256: string) => {
   if (!SHA.test(sha256)) throw new Error("Invalid hybrid asset hash");
   return `hybrid/v1/assets/${sha256}.bin`;
 };
-export type HybridHead = { revisionId: string; storageSha256: string };
+export type HybridHead = { revisionId: string; storageSha256: string; storageEtag?: string };
 export type HybridInventoryEntry = { identity: HybridIdentity; head: HybridHead };
 
 /** Storage contract: create is immutable; updateHead compares a storage revision. */

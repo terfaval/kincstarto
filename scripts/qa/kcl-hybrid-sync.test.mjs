@@ -30,6 +30,30 @@ async function seed(store, item, assetBytes = []) {
 const ref = item => ({ target: { module: item.revision.module, contentType: item.revision.contentType, contentId: item.revision.contentId },
   source: 'revision', revisionId: item.revision.revisionId, releaseId: null });
 
+test('fresh published snapshot change invalidates sync preview', async () => {
+  const source = memoryHybridWorkspace(), target = memoryHybridWorkspace();
+  await seed(source, make(practice, 40));
+  let fingerprint = sha(Buffer.from('published A'));
+  const provider = async () => [{ identity: asana, releaseId: 'native-release',
+    payloadSha256: sha(Buffer.from('pose')), payloadByteLength: 4, assets: [], snapshotSha256: fingerprint }];
+  const preview = await previewHybridSync('local-to-online', [practice], source, target, provider, native);
+  fingerprint = sha(Buffer.from('published B'));
+  await assert.rejects(commitHybridSync(preview, true, source, target, provider, native), /stale/);
+  assert.equal(await target.readHead(practice), null);
+});
+
+test('multi-record preview counts one shared media object once', async () => {
+  const source = memoryHybridWorkspace(), target = memoryHybridWorkspace();
+  const image = Buffer.from('one shared image');
+  const asset = { assetId: 'image', sha256: sha(image), byteLength: image.length };
+  const second = { ...practice, contentId: 'practice_2' };
+  await seed(source, make(practice, 41, { assets: [asset] }), [image]);
+  await seed(source, make(second, 42, { assets: [asset] }), [image]);
+  const preview = await previewHybridSync('local-to-online', [practice, second], source, target, [], native);
+  assert.equal(preview.rows.flatMap(row => row.assetSha256).length, 1);
+  assert.equal(preview.rows.filter(row => row.assetSha256.length).length, 1);
+});
+
 test('fake adapters: closure order, exact Unicode identity, media, receipt and idempotent reconciliation', async () => {
   const source = memoryHybridWorkspace(), target = memoryHybridWorkspace();
   const image = Buffer.from('image bytes');

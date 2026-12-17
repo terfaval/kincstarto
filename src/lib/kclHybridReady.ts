@@ -1,4 +1,4 @@
-import { HYBRID_MAX_GRAPH_DEPTH, HYBRID_MAX_GRAPH_NODES, hybridIdentityKey, parseHybridRevision,
+import { HYBRID_MAX_DEPENDENCY_NODES, HYBRID_MAX_GRAPH_DEPTH, hybridIdentityKey, parseHybridRevision,
   type HybridDependency, type HybridRevision } from "./kclHybridRevision";
 import type { HybridWorkspace } from "./kclHybridWorkspace";
 
@@ -11,7 +11,7 @@ export async function assertHybridRevisionReady(workspace: HybridWorkspace, root
   async function visit(input: HybridRevision, depth: number): Promise<void> {
     const revision = parseHybridRevision(input);
     const key = `${hybridIdentityKey(revision)}:${revision.revisionId}`;
-    if (depth > HYBRID_MAX_GRAPH_DEPTH || done.size + active.size > HYBRID_MAX_GRAPH_NODES)
+    if (depth > HYBRID_MAX_GRAPH_DEPTH || done.size + active.size >= HYBRID_MAX_DEPENDENCY_NODES)
       throw new Error("Hybrid readiness graph limit");
     if (active.has(key)) throw new Error("Hybrid readiness dependency cycle");
     if (done.has(key)) return;

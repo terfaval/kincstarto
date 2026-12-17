@@ -14,6 +14,8 @@ export type HybridSyncOutcome = { identity: HybridIdentity; state: "skipped" | "
   reason: string | null; receiptId: string | null };
 export type HybridSyncResult = { state: "complete" | "partial" | "blocked"; outcomes: HybridSyncOutcome[] };
 type NativeValidator = (revision: HybridRevision, payload: Uint8Array) => void | Promise<void>;
+type PublishedInput = readonly PublishedHybridRecord[] | (() => Promise<readonly PublishedHybridRecord[]>);
+const resolvePublished = async (input: PublishedInput) => typeof input === "function" ? await input() : input;
 
 const identityOf = (revision: HybridRevision): HybridIdentity => ({ module: revision.module, contentType: revision.contentType, contentId: revision.contentId });
 const equalHead = (a: HybridHead | null, b: HybridHead | null) => a?.revisionId === b?.revisionId && a?.storageSha256 === b?.storageSha256;
@@ -41,9 +43,11 @@ async function history(identity: HybridIdentity, ids: readonly string[], a: Hybr
 
 /** Read-only preview bound to exact source and target head storage generations. */
 export async function previewHybridSync(direction: HybridSyncDirection, selected: readonly HybridIdentity[],
-  source: HybridWorkspace, target: HybridWorkspace, published: readonly PublishedHybridRecord[], validateNative: NativeValidator): Promise<HybridSyncPreview> {
+  source: HybridWorkspace, target: HybridWorkspace, publishedInput: PublishedInput, validateNative: NativeValidator): Promise<HybridSyncPreview> {
   if (direction !== "local-to-online" && direction !== "online-to-local") throw new Error("Invalid hybrid direction");
+  const published = await resolvePublished(publishedInput);
   const rows: HybridSyncRow[] = [];
+  const countedAssets = new Map<string, number>();
   for (const identity of sortedUnique(selected)) {
     const sourceHead = await source.readHead(identity), targetHead = await target.readHead(identity);
     let status: HybridSyncStatus;
@@ -78,7 +82,16 @@ export async function previewHybridSync(direction: HybridSyncDirection, selected
         closureRevisionIds.push(node.revision.revisionId);
         if (!node.targetHasRevision) bytesToCopy += Buffer.byteLength(JSON.stringify(node.revision), "utf8");
         if (node.payload && !(await target.readPayload(node.revision))) bytesToCopy += node.payload.length;
-        for (const asset of node.assets) { assetSha256.push(asset.meta.sha256); bytesToCopy += asset.bytes.length; }
+        for (const asset of node.assets) {
+          const previousSize = countedAssets.get(asset.meta.sha256);
+          if (previousSize !== undefined && previousSize !== asset.meta.byteLength)
+            throw new Error("Hybrid preview asset metadata collision");
+          if (previousSize === undefined) {
+            countedAssets.set(asset.meta.sha256, asset.meta.byteLength);
+            assetSha256.push(asset.meta.sha256);
+            bytesToCopy += asset.bytes.length;
+          }
+        }
       }
     }
     rows.push({ identity, status, sourceHead, targetHead, closureRevisionIds,
@@ -88,6 +101,7 @@ export async function previewHybridSync(direction: HybridSyncDirection, selected
     hybridIdentityKey(a.identity).localeCompare(hybridIdentityKey(b.identity), "en")).map(row => ({
       identity: { module: row.identity.module, contentType: row.identity.contentType, contentId: row.identity.contentId },
       releaseId: row.releaseId, payloadSha256: row.payloadSha256, payloadByteLength: row.payloadByteLength,
+      snapshotSha256: row.snapshotSha256 ?? null,
       assets: row.assets.map(asset => ({ assetId: asset.assetId, sha256: asset.sha256, byteLength: asset.byteLength })),
     }))));
   const body = { schema: "kcl.hybrid-sync-preview.v1" as const, direction, publishedSha256, rows };
@@ -122,8 +136,9 @@ async function writeReceipt(preview: HybridSyncPreview, row: HybridSyncRow, targ
 
 /** Each object is separately durable. Failures report the exact partial boundary. */
 export async function commitHybridSync(preview: HybridSyncPreview, confirmed: boolean, source: HybridWorkspace,
-  target: HybridWorkspace, published: readonly PublishedHybridRecord[], validateNative: NativeValidator): Promise<HybridSyncResult> {
+  target: HybridWorkspace, publishedInput: PublishedInput, validateNative: NativeValidator): Promise<HybridSyncResult> {
   if (!confirmed) throw new Error("Hybrid sync confirmation required");
+  const published = await resolvePublished(publishedInput);
   const current = await previewHybridSync(preview.direction, preview.rows.map(row => row.identity), source, target, published, validateNative);
   if (current.previewSha256 !== preview.previewSha256 || JSON.stringify(current) !== JSON.stringify(preview))
     throw new Error("Hybrid sync preview stale");
